@@ -33,8 +33,11 @@ const uint8_t AES_IV[16] = {
 /**************************************************************************************************
  *                                        FUNCTIONS - Local
  **************************************************************************************************/
-#define CH59X_SDA_PIN								GPIO_Pin_12
-#define CH59X_CLK_PIN								GPIO_Pin_13
+/* Touch bar pins by schematic:
+ * SDA -> PB4, SCL -> PB5, INT -> PB6
+ */
+#define CH59X_SDA_PIN								GPIO_Pin_4
+#define CH59X_CLK_PIN								GPIO_Pin_5
 #define CH59X_INT_PIN                               GPIO_Pin_6
 
 // i2c driver

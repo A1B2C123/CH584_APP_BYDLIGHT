@@ -276,34 +276,34 @@ tmosEvents HAL_ProcessEvent(tmosTaskID task_id, tmosEvents events)
     }
     if(events & HAL_TEST_EVENT)
     {
-				uint8_t act = Touch_Process(Touch_GetCurrPos());
-				
-				switch (act) {
-				    case OP_CLICK:
-				        // 单击，位置 press_pos
-				        printf("单击\n");
-                        ModeControl_OnUserAction(TOUCH_EVENT_CLICK, 0);
+#if (BYD_FEATURE_TOUCH_BAR_ENABLE)
+        uint8_t act = Touch_Process(Touch_GetCurrPos());
 
-				        break;
-				    case OP_DCLICK:
-				        // 双击
-
-				        printf("双击\n");
-                        ModeControl_OnUserAction(TOUCH_EVENT_DOUBLE_CLICK, 0);
-				        break;
-				    case OP_LONG:
-				        // 长按
-				        printf("长按\n");
-                        ModeControl_OnUserAction(TOUCH_EVENT_LONG_PRESS, 0);
-				        break;
-				    case OP_SLIDE:
-				        // 滑动增量
-				        printf("滑动:%d，增量:%d\n", Touch_GetSlideT(), Touch_GetSlideV());
-                        ModeControl_OnUserAction((Touch_GetSlideT() ? TOUCH_EVENT_SLIDE_UP : TOUCH_EVENT_SLIDE_DOWN),
-                                                 Touch_GetSlideV());
-				        break;
-				}
+        switch (act) {
+            case OP_CLICK:
+                // 单击，位置 press_pos
+                printf("单击\n");
+                ModeControl_OnUserAction(TOUCH_EVENT_CLICK, 0);
+                break;
+            case OP_DCLICK:
+                // 双击
+                printf("双击\n");
+                ModeControl_OnUserAction(TOUCH_EVENT_DOUBLE_CLICK, 0);
+                break;
+            case OP_LONG:
+                // 长按
+                printf("长按\n");
+                ModeControl_OnUserAction(TOUCH_EVENT_LONG_PRESS, 0);
+                break;
+            case OP_SLIDE:
+                // 滑动增量
+                printf("滑动:%d，增量:%d\n", Touch_GetSlideT(), Touch_GetSlideV());
+                ModeControl_OnUserAction((Touch_GetSlideT() ? TOUCH_EVENT_SLIDE_UP : TOUCH_EVENT_SLIDE_DOWN),
+                                         Touch_GetSlideV());
+                break;
+        }
         tmos_start_task(halTaskID, HAL_TEST_EVENT, MS1_TO_SYSTEM_TIME(10));
+#endif
         return events ^ HAL_TEST_EVENT;
     }
     return 0;
@@ -333,7 +333,9 @@ void HAL_Init()
 #if(defined BLE_CALIBRATION_ENABLE) && (BLE_CALIBRATION_ENABLE == TRUE)
     tmos_start_task(halTaskID, HAL_REG_INIT_EVENT, 800); // 添加校准任务，500ms启动，单次校准耗时小于10ms
 #endif
+#if (BYD_FEATURE_TOUCH_BAR_ENABLE)
     tmos_start_task( halTaskID, HAL_TEST_EVENT, 1600 );    // 添加一个测试任务
+#endif
 }
 
 /*******************************************************************************

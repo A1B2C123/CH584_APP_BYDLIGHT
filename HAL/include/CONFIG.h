@@ -181,10 +181,10 @@ typedef  enum{
 #define WAKE_UP_RTC_MAX_TIME                US_TO_RTC(1600)
 #endif
 #ifndef HAL_KEY
-#define HAL_KEY                             TRUE
+#define HAL_KEY                             BYD_FEATURE_TOUCH_BAR_ENABLE
 #endif
 #ifndef HAL_LED
-#define HAL_LED                             TRUE
+#define HAL_LED                             BYD_FEATURE_RGB_ENABLE
 #endif
 #ifndef TEM_SAMPLE
 #define TEM_SAMPLE                          TRUE
@@ -230,6 +230,28 @@ typedef  enum{
 #endif
 #ifndef CENTRAL_MAX_CONNECTION
 #define CENTRAL_MAX_CONNECTION              3
+#endif
+
+/* ============================
+ * External peripheral switches
+ * ============================
+ * 0 = disable (safe for blank board)
+ * 1 = enable
+ */
+#ifndef BYD_FEATURE_RGB_ENABLE
+#define BYD_FEATURE_RGB_ENABLE              0
+#endif
+
+#ifndef BYD_FEATURE_TOUCH_BAR_ENABLE
+#define BYD_FEATURE_TOUCH_BAR_ENABLE        0
+#endif
+
+#ifndef BYD_FEATURE_MIC_ENABLE
+#define BYD_FEATURE_MIC_ENABLE              0
+#endif
+
+#ifndef BYD_FEATURE_TEMP_DETECT_ENABLE
+#define BYD_FEATURE_TEMP_DETECT_ENABLE      0
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
@@ -390,7 +412,7 @@ typedef  enum{
  * 当温度高于上限或低于下限时触发关机动作。
  */
 #ifndef BYD_TEMP_PROTECT_ENABLE
-#define BYD_TEMP_PROTECT_ENABLE             1
+#define BYD_TEMP_PROTECT_ENABLE             BYD_FEATURE_TEMP_DETECT_ENABLE
 #endif
 #ifndef BYD_TEMP_PROTECT_SHUTDOWN_ENABLE
 #define BYD_TEMP_PROTECT_SHUTDOWN_ENABLE    1

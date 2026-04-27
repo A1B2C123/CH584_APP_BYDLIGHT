@@ -621,6 +621,7 @@ void Audio_light_side_To_middle(void)
  */
 void HAL_LedInit(void)
 {	
+#if (BYD_FEATURE_RGB_ENABLE)
     /* Initialize all LEDs to OFF */
     GPIOA_ModeCfg(CH59X_DET_PIN, GPIO_ModeIN_Floating);
     GPIOA_SetBits(CH59X_RGB_VCC_ON);
@@ -633,6 +634,7 @@ void HAL_LedInit(void)
     tmos_memset(RGBdataArray, 0, sizeof(RGBdataArray));
     Setting_25Group_RGB();
     tmos_start_task(halTaskID, LED_BLINK_EVENT, HAL_LED_POLLING_VALUE); /* Schedule event */
+#endif
 }
 /*********************************************************************
  * @fn      HalLedUpdate
@@ -644,6 +646,10 @@ void HAL_LedInit(void)
 
 void adc_val_to_rgb_mode(void)
 {
+#if !(BYD_FEATURE_MIC_ENABLE)
+    rgb_color_mode_index = 0u;
+    return;
+#else
     uint16_t average = 0;
     uint16_t smooth;
     uint32_t amp;
@@ -739,6 +745,7 @@ void adc_val_to_rgb_mode(void)
               (unsigned)target_index, (unsigned)rgb_color_mode_index);
     }
 #endif
+#endif
 }
 
 void Audio_Single_Detect(void)
@@ -767,14 +774,13 @@ void Audio_Single_Detect(void)
 
 void HalLedUpdate(void)
 {
+#if (BYD_FEATURE_RGB_ENABLE)
 #if (BYD_TEMP_PROTECT_ENABLE)
     byd_temp_protect_poll();
 #endif
-	//printf("breath_max_percent:%d  \n", breath_max_percent);
 	RGB_Effects_Update();   
-  Setting_25Group_RGB();
-	
-	
+    Setting_25Group_RGB();
+#endif
 }
 
 
