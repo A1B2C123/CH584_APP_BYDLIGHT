@@ -147,7 +147,7 @@
 						"preprocess_only": false,
 						"defined_symbols": [
 							"DEBUG=1",
-							"BLE_BUFF_MAX_LEN=251",
+							"BLE_BUFF_MAX_LEN=512",
 							"CH58xBLE_ROM=1",
 							"LIB_FLASH_BASE_ADDRESSS=0x00040000"
 						],

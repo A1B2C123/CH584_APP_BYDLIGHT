@@ -1326,13 +1326,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (unsigned)peripheralMTU,
                       (unsigned)(peripheralMTU - 3u));
             }
-            /* Spec: if MTU <= 23, disconnect this connection. */
-            if(peripheralMTU <= ATT_MTU_SIZE)
-            {
-                PRINT("BLE link: MTU too small (%u), terminate link\n", (unsigned)peripheralMTU);
-                (void)GAPRole_TerminateLink(event->connectionHandle);
-                break;
-            }
+            /* Keep link even when MTU=23 for phone/app compatibility. */
             tmos_start_task(Peripheral_TaskID, SBP_PERIODIC_EVT, SBP_PERIODIC_EVT_PERIOD);
             /* Ensure 0x0018 read returns current state right after link up. */
             refresh_state2_read_cache(0x00);
@@ -1821,7 +1815,15 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
     attHandleValueNoti_t noti;
     if(len > (peripheralMTU - 3))
     {
-        PRINT("Too large noti\n");
+        static uint8_t s_drop_div = 0;
+        /* Rate-limit to avoid log flooding when MTU is small (e.g. phone MTU=23). */
+        if((s_drop_div++ & 0x0Fu) == 0u)
+        {
+            PRINT("Notify drop: len=%u > max_write=%u (mtu=%u)\n",
+                  (unsigned)len,
+                  (unsigned)(peripheralMTU - 3u),
+                  (unsigned)peripheralMTU);
+        }
         return;
     }
     noti.len = len;

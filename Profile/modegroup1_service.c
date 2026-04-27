@@ -1446,11 +1446,9 @@ static bStatus_t MODEGROUP1_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAt
                     {
                         *pLen = jsonLen;
                         tmos_memcpy(pValue, jsonBuf, *pLen);
-                        PRINT("11111111111111111111\n");// 打印成功
                     }
                     else
                     {
-                        PRINT("222222222222222222222\n");
                         if(maxLen > MODEGROUP1_CHAR6_LEN)
                         {
                             *pLen = MODEGROUP1_CHAR6_LEN;
