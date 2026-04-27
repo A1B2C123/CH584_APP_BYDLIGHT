@@ -295,6 +295,34 @@ typedef  enum{
 #define BYD_TEST_LOG_TOUCH                   0
 #endif
 
+/* ============================
+ * Touch security 联调测试用例
+ * ============================
+ * 开启后：连接状态下每隔 N ms 自动上报 5 个事件：
+ * 单击/双击/长按/上滑/下滑（用于车机核对加密帧）
+ *
+ * 保护策略：
+ * - 分步发送（避免瞬间连发占用链路）
+ * - 若当前需要加密且 MTU 不足以承载单帧，则跳过本轮（不影响正常通信）
+ */
+#ifndef BYD_TOUCH_ENC_TEST_ENABLE
+#define BYD_TOUCH_ENC_TEST_ENABLE            1
+#endif
+
+#ifndef BYD_TOUCH_ENC_TEST_PERIOD_MS
+#define BYD_TOUCH_ENC_TEST_PERIOD_MS         10000u
+#endif
+
+/* 两帧之间的间隔（ms） */
+#ifndef BYD_TOUCH_ENC_TEST_GAP_MS
+#define BYD_TOUCH_ENC_TEST_GAP_MS            25u
+#endif
+
+/* 上滑/下滑的增量值 V（1..6） */
+#ifndef BYD_TOUCH_ENC_TEST_SLIDE_V
+#define BYD_TOUCH_ENC_TEST_SLIDE_V           3u
+#endif
+
 /* 断电记忆存储读写日志 */
 #ifndef BYD_TEST_LOG_PERSIST
 #define BYD_TEST_LOG_PERSIST                 0

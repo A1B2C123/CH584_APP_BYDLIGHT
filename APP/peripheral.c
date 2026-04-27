@@ -173,6 +173,12 @@ static uint8_t g_touchHandshakeDone = 0;
 
 static touch_crypto_session_t g_touchCrypto = {0};
 
+#if (BYD_TOUCH_ENC_TEST_ENABLE)
+static uint8_t g_touchEncTestPending = 0u;
+static uint8_t g_touchEncTestIndex = 0u;
+static uint8_t g_touchEncTestActive = 0u;
+#endif
+
 /* touch security protocol constants are provided by touch_security_proto.h */
 typedef struct
 {
@@ -1130,6 +1136,9 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
         // 启动上报定时器
         tmos_start_task(Peripheral_TaskID, OTA_STATUS_REPORT_EVT, OTA_STATUS_REPORT_PERIOD);
         tmos_start_task(Peripheral_TaskID, BRIGHTNESS_REPORT_EVT, BRIGHTNESS_REPORT_PERIOD);
+#if (BYD_TOUCH_ENC_TEST_ENABLE)
+        tmos_start_task(Peripheral_TaskID, BYD_TOUCH_ENC_TEST_EVT, (uint16_t)BYD_TOUCH_ENC_TEST_PERIOD_MS);
+#endif
         return (events ^ SBP_START_DEVICE_EVT);
     }
 
@@ -1143,6 +1152,81 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
         // Perform periodic application task
        // performPeriodicTask();
         return (events ^ SBP_PERIODIC_EVT);
+    }
+
+    if(events & BYD_TOUCH_ENC_TEST_EVT)
+    {
+#if (BYD_TOUCH_ENC_TEST_ENABLE)
+        tmos_start_task(Peripheral_TaskID, BYD_TOUCH_ENC_TEST_EVT, (uint16_t)BYD_TOUCH_ENC_TEST_PERIOD_MS);
+
+        if(peripheralConnList.connHandle != INVALID_CONNHANDLE)
+        {
+            /* If this round requires encryption, ensure MTU can carry a single encrypted frame. */
+            uint8_t use_encrypt = 0u;
+#if (BYD_TOUCH_EVENT_ENCRYPT_ENABLE)
+  #if (BYD_TOUCH_EVENT_REQUIRE_AUTH)
+            use_encrypt = g_touchSecureReady ? 1u : 0u;
+  #else
+            use_encrypt = 1u;
+  #endif
+#endif
+            if(use_encrypt && (peripheralMTU < 56u))
+            {
+                /* Encrypted frame is ~53B (max); with MTU=23 it will be dropped and wastes airtime. */
+                BYD_TLOG_TOUCH("ENC TEST skip: mtu=%u too small for encrypted notify\n", (unsigned)peripheralMTU);
+            }
+            else if(!g_touchEncTestActive)
+            {
+                g_touchEncTestActive = 1u;
+                g_touchEncTestPending = 5u;
+                g_touchEncTestIndex = 0u;
+                tmos_start_task(Peripheral_TaskID, BYD_TOUCH_ENC_TEST_STEP_EVT, 1u);
+            }
+        }
+#endif
+        return (events ^ BYD_TOUCH_ENC_TEST_EVT);
+    }
+
+    if(events & BYD_TOUCH_ENC_TEST_STEP_EVT)
+    {
+#if (BYD_TOUCH_ENC_TEST_ENABLE)
+        if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
+        {
+            g_touchEncTestActive = 0u;
+            g_touchEncTestPending = 0u;
+            return (events ^ BYD_TOUCH_ENC_TEST_STEP_EVT);
+        }
+
+        if(g_touchEncTestPending == 0u)
+        {
+            g_touchEncTestActive = 0u;
+            return (events ^ BYD_TOUCH_ENC_TEST_STEP_EVT);
+        }
+
+        {
+            uint8_t v = (uint8_t)BYD_TOUCH_ENC_TEST_SLIDE_V;
+            if(v < 1u) v = 1u;
+            if(v > 6u) v = 6u;
+
+            switch(g_touchEncTestIndex)
+            {
+                case 0: Peripheral_ReportTouchEvent(TOUCH_EVENT_CLICK, 0u); break;
+                case 1: Peripheral_ReportTouchEvent(TOUCH_EVENT_DOUBLE_CLICK, 0u); break;
+                case 2: Peripheral_ReportTouchEvent(TOUCH_EVENT_LONG_PRESS, 0u); break;
+                case 3: Peripheral_ReportTouchEvent(TOUCH_EVENT_SLIDE_UP, v); break;
+                default: Peripheral_ReportTouchEvent(TOUCH_EVENT_SLIDE_DOWN, v); break;
+            }
+            g_touchEncTestIndex = (uint8_t)(g_touchEncTestIndex + 1u);
+            if(g_touchEncTestPending > 0u)
+                g_touchEncTestPending--;
+        }
+
+        if(g_touchEncTestPending > 0u)
+            tmos_start_task(Peripheral_TaskID, BYD_TOUCH_ENC_TEST_STEP_EVT, (uint16_t)BYD_TOUCH_ENC_TEST_GAP_MS);
+        else
+            g_touchEncTestActive = 0u;
+#endif
+        return (events ^ BYD_TOUCH_ENC_TEST_STEP_EVT);
     }
 
     if(events & BYD_OTA_ERASE_EVT)
