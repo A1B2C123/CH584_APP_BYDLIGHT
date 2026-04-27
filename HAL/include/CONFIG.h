@@ -1,0 +1,444 @@
+/********************************** (C) COPYRIGHT *******************************
+ * File Name          : CONFIG.h
+ * Author             : WCH
+ * Version            : V1.2
+ * Date               : 2022/01/18
+ * Description        : 配置说明及默认值，建议在工程配置里的预处理中修改当前值
+ *********************************************************************************
+ * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ * Attention: This software (modified or not) and binary are used for 
+ * microcontroller manufactured by Nanjing Qinheng Microelectronics.
+ *******************************************************************************/
+
+/******************************************************************************/
+#ifndef __CONFIG_H
+#define __CONFIG_H
+
+#define CHIP_ID								ID_CH584
+
+#ifdef CH58xBLE_ROM
+#include "CH58xBLE_ROM.h"
+#else
+#include "CH58xBLE_LIB.h"
+#endif
+
+#include "CH58x_common.h"
+
+#ifndef int8
+typedef int8_t                  int8;
+#endif
+#ifndef int16
+typedef int16_t                 int16;
+#endif
+#ifndef BOOL
+typedef uint8_t                 BOOL;
+#endif
+#ifndef s8
+typedef int8_t                  s8;
+#endif
+#ifndef s16
+typedef int16_t                 s16;
+#endif
+#ifndef s32
+typedef int32_t                 s32;
+#endif
+#ifndef u8
+typedef uint8_t                 u8;
+#endif
+#ifndef u16
+typedef uint16_t                u16;
+#endif
+#ifndef u32
+typedef uint32_t                u32;
+#endif
+#ifndef u64
+typedef uint64_t                u64;
+#endif
+#ifndef u8C
+typedef const uint8_t           u8C;
+#endif
+
+#ifndef u8V
+typedef uint8_t volatile        u8V;
+#endif
+#ifndef u32V
+typedef uint32_t volatile       u32V;
+#endif
+
+#ifndef uint8
+typedef uint8_t                 uint8;
+#endif
+#ifndef uint16
+typedef uint16_t                uint16;
+#endif
+#ifndef uint32
+typedef uint32_t                uint32;
+#endif
+
+#define _I2C_BUSY                       0
+#define _I2C_OK                         1
+
+#define _FAIL                           0
+#define _SUCCESS                        1
+
+typedef  enum{
+	Power_On=0,
+	Power_Off,
+	Power_On_Pair,		
+}Power_On_State;
+
+typedef  enum{
+	led_flash_500ms_Red=0,
+	led_flash_250ms,
+	led_flash_500ms_Green,
+	led_Bat_Low_Red,	
+	led_Bat_Full_Green,
+	led_lighting_On,
+	led_lighting_Off,	
+
+}LED_DISPLAY_STATE;
+
+//网头灯光亮起   呼吸渐变							红色常亮
+//熄灭					 N/A
+//呼吸灯渐变		 颜色循环渐变					红色-3s，粉色-3s，蓝色-3s，绿色-3s，黄色-3s，橘红-3s				
+//单色跑马灯		 红色
+//炫彩跑马灯		 颜色循环渐变					红色-0.5s，粉色-0.5s，蓝色-0.5s，绿色-0.5s，黄色-0.5s，橘红-0.5s				
+//爆闪灯				 颜色双闪循环渐变			红色-0.2s(单次)，粉色-0.2s(单次)，蓝色-0.2s(单次)，绿色-0.2s(单次)，黄色-0.2s(单次)，橘红-0.2s(单次)				
+typedef  enum{
+	RGB_All_Off=0,	
+	RGB_Breathe_Red_Display,
+	RGB_Breathe_Cycle_Color,
+	RGB_Cyclic_Red,	
+	RGB_Cycle_All_Color,		
+	RGB_Cycle_Fast_All_Color
+}RGB_DISPLAY_STATE;
+
+/*********************************************************************
+ 【MAC】
+ BLE_MAC                                    - 是否自定义蓝牙Mac地址 ( 默认:FALSE - 使用芯片Mac地址 )，需要在main.c修改Mac地址定义
+
+ 【DCDC】
+ DCDC_ENABLE                                - 是否使能DCDC ( 默认:FALSE )
+
+ 【SLEEP】
+ HAL_SLEEP                                  - 是否开启睡眠功能 ( 默认:FALSE )
+ SLEEP_RTC_MIN_TIME                         - 非空闲模式下睡眠的最小时间（单位：一个RTC周期）
+ SLEEP_RTC_MAX_TIME                         - 非空闲模式下睡眠的最大时间（单位：一个RTC周期）
+ WAKE_UP_RTC_MAX_TIME                       - 等待32M晶振稳定时间（单位：一个RTC周期）
+                                                                                                                            根据不同睡眠类型取值可分为： 睡眠模式/下电模式  - 45 (默认)
+                                                                                                                                                                                                  暂停模式    - 45
+                                                                                                                                                                                                  空闲模式    - 5
+ 【TEMPERATION】
+ TEM_SAMPLE                                 - 是否打开根据温度变化校准的功能，单次校准耗时小于10ms( 默认:TRUE )
+ 
+ 【CALIBRATION】
+ BLE_CALIBRATION_ENABLE                     - 是否打开定时校准的功能，单次校准耗时小于10ms( 默认:TRUE )
+ BLE_CALIBRATION_PERIOD                     - 定时校准的周期，单位ms( 默认:120000 )
+ 
+ 【SNV】
+ BLE_SNV                                    - 是否开启SNV功能，用于储存绑定信息( 默认:TRUE )
+ BLE_SNV_ADDR                               - SNV信息保存地址，使用data flash最后512字节( 默认:0x77E00 )
+ BLE_SNV_BLOCK                              - SNV信息保存块大小( 默认:256 )
+ BLE_SNV_NUM                                - SNV信息保存数量( 默认:1 )
+
+ 【RTC】
+ CLK_OSC32K                                 - RTC时钟选择，如包含主机角色必须使用外部32K( 0 外部(32768Hz)，默认:1：内部(32000Hz)，2：内部(32768Hz) )
+
+ 【MEMORY】
+ BLE_MEMHEAP_SIZE                           - 蓝牙协议栈使用的RAM大小，不小于6K ( 默认:(1024*6) )
+
+ 【DATA】
+ BLE_BUFF_MAX_LEN                           - 单个连接最大包长度( 默认:27 (ATT_MTU=23)，取值范围[27~516] )
+ BLE_BUFF_NUM                               - 控制器缓存的包数量( 默认:5 )
+ BLE_TX_NUM_EVENT                           - 单个连接事件最多可以发多少个数据包( 默认:1 )
+ BLE_TX_POWER                               - 发射功率( 默认:LL_TX_POWEER_0_DBM (0dBm) )
+ 
+ 【MULTICONN】
+ PERIPHERAL_MAX_CONNECTION                  - 最多可同时做多少从机角色( 默认:1 )
+ CENTRAL_MAX_CONNECTION                     - 最多可同时做多少主机角色( 默认:3 )
+
+ **********************************************************************/
+
+/*********************************************************************
+ * 默认配置值
+ */
+#ifndef BLE_MAC
+#define BLE_MAC                             FALSE
+#endif
+#ifndef DCDC_ENABLE
+#define DCDC_ENABLE                         FALSE
+#endif
+#ifndef HAL_SLEEP
+#define HAL_SLEEP                           FALSE
+#endif
+#ifndef SLEEP_RTC_MIN_TIME                   
+#define SLEEP_RTC_MIN_TIME                  US_TO_RTC(1000)
+#endif
+#ifndef SLEEP_RTC_MAX_TIME                   
+#define SLEEP_RTC_MAX_TIME                  (RTC_MAX_COUNT - 1000 * 1000 * 30)
+#endif
+#ifndef WAKE_UP_RTC_MAX_TIME
+#define WAKE_UP_RTC_MAX_TIME                US_TO_RTC(1600)
+#endif
+#ifndef HAL_KEY
+#define HAL_KEY                             TRUE
+#endif
+#ifndef HAL_LED
+#define HAL_LED                             TRUE
+#endif
+#ifndef TEM_SAMPLE
+#define TEM_SAMPLE                          TRUE
+#endif
+#ifndef BLE_CALIBRATION_ENABLE
+#define BLE_CALIBRATION_ENABLE              TRUE
+#endif
+#ifndef BLE_CALIBRATION_PERIOD
+#define BLE_CALIBRATION_PERIOD              120000
+#endif
+#ifndef BLE_SNV
+#define BLE_SNV                             TRUE
+#endif
+#ifndef BLE_SNV_ADDR
+#define BLE_SNV_ADDR                        0x77000-FLASH_ROM_MAX_SIZE
+#endif
+#ifndef BLE_SNV_BLOCK
+#define BLE_SNV_BLOCK                       256
+#endif
+#ifndef BLE_SNV_NUM
+#define BLE_SNV_NUM                         1
+#endif
+#ifndef CLK_OSC32K
+#define CLK_OSC32K                          1   // 该项请勿在此修改，必须在工程配置里的预处理中修改，如包含主机角色必须使用外部32K
+#endif
+#ifndef BLE_MEMHEAP_SIZE
+#define BLE_MEMHEAP_SIZE                    (1024*6)
+#endif
+#ifndef BLE_BUFF_MAX_LEN
+#define BLE_BUFF_MAX_LEN                    512
+#endif
+#ifndef BLE_BUFF_NUM
+#define BLE_BUFF_NUM                        5
+#endif
+#ifndef BLE_TX_NUM_EVENT
+#define BLE_TX_NUM_EVENT                    1
+#endif
+#ifndef BLE_TX_POWER
+#define BLE_TX_POWER                        LL_TX_POWEER_0_DBM
+#endif
+#ifndef PERIPHERAL_MAX_CONNECTION
+#define PERIPHERAL_MAX_CONNECTION           1
+#endif
+#ifndef CENTRAL_MAX_CONNECTION
+#define CENTRAL_MAX_CONNECTION              3
+#endif
+
+/* BYD pickup ambient light side (broadcast Model ID + Device Information):
+ * 0 = left:  Model ID 0x780B73, manufacturer UTF-8 "左拾音氛围灯"
+ * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
+ */
+#ifndef BYD_AMBIENT_RIGHT_SIDE
+#define BYD_AMBIENT_RIGHT_SIDE              0
+#endif
+
+/* State2(0x0018) 同步通知开关：
+ * 1: 开启连接后(flag=0x00)与参数变化(flag=0x01)主动全量同步通知
+ * 0: 关闭主动通知，仅保留写入同步后的响应(flag=0x02)
+ */
+#ifndef BYD_STATE2_SYNC_NOTIFY_ENABLE
+#define BYD_STATE2_SYNC_NOTIFY_ENABLE       1
+#endif
+
+/* ============================
+ * Port validation test switches
+ * ============================
+ * Used to gate Step-3 verification logs and optional self-check behaviors.
+ * Keep them off in release builds.
+ */
+#ifndef BYD_TEST_ENABLE
+#define BYD_TEST_ENABLE                      0
+#endif
+
+/* 连接/同步链路（0x0018）详细日志 */
+#ifndef BYD_TEST_LOG_STATE2
+#define BYD_TEST_LOG_STATE2                  0
+#endif
+
+/* GATT 写入/读回相关日志（modegroup1/modestate1/event） */
+#ifndef BYD_TEST_LOG_GATT
+#define BYD_TEST_LOG_GATT                    0
+#endif
+
+/* 触摸事件上报链路日志（event tv / frame） */
+#ifndef BYD_TEST_LOG_TOUCH
+#define BYD_TEST_LOG_TOUCH                   0
+#endif
+
+/* 断电记忆存储读写日志 */
+#ifndef BYD_TEST_LOG_PERSIST
+#define BYD_TEST_LOG_PERSIST                 0
+#endif
+
+/* 宏工具：统一可控打印（不影响正式 PRINT 的其它用途） */
+#if (BYD_TEST_ENABLE)
+  #define BYD_TLOG_STATE2(...)   do{ if(BYD_TEST_LOG_STATE2)  PRINT(__VA_ARGS__); }while(0)
+  #define BYD_TLOG_GATT(...)     do{ if(BYD_TEST_LOG_GATT)    PRINT(__VA_ARGS__); }while(0)
+  #define BYD_TLOG_TOUCH(...)    do{ if(BYD_TEST_LOG_TOUCH)   PRINT(__VA_ARGS__); }while(0)
+  #define BYD_TLOG_PERSIST(...)  do{ if(BYD_TEST_LOG_PERSIST) PRINT(__VA_ARGS__); }while(0)
+#else
+  #define BYD_TLOG_STATE2(...)   do{}while(0)
+  #define BYD_TLOG_GATT(...)     do{}while(0)
+  #define BYD_TLOG_TOUCH(...)    do{}while(0)
+  #define BYD_TLOG_PERSIST(...)  do{}while(0)
+#endif
+
+/* 触摸事件上报加密（Event Response1 / 0x00000022） */
+#ifndef BYD_TOUCH_EVENT_ENCRYPT_ENABLE
+#define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      0
+#endif
+
+/* 握手完成前是否强制明文上报：
+ * 1: 只有收到 AUTH_RESULT 成功后才加密
+ * 0: 只要加密开关打开就直接加密
+ */
+#ifndef BYD_TOUCH_EVENT_REQUIRE_AUTH
+#define BYD_TOUCH_EVENT_REQUIRE_AUTH        1
+#endif
+
+/* 调试会话密钥（32B，AES-256-GCM）。正式版本需替换为握手派生 k_enc。 */
+#ifndef BYD_TOUCH_EVENT_AES256_KEY
+#define BYD_TOUCH_EVENT_AES256_KEY          \
+{                                           \
+    0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,\
+    0x88,0x99,0xAA,0xBB,0xCC,0xDD,0xEE,0xFF,\
+    0x10,0x21,0x32,0x43,0x54,0x65,0x76,0x87,\
+    0x98,0xA9,0xBA,0xCB,0xDC,0xED,0xFE,0x0F \
+}
+#endif
+
+/* mbedTLS-based handshake and key derivation:
+ * 0 = keep legacy local crypto path only
+ * 1 = enable mbedTLS ECDH/ECDSA/HKDF flow for Event security protocol
+ */
+#ifndef BYD_TOUCH_MBEDTLS_ENABLE
+#define BYD_TOUCH_MBEDTLS_ENABLE            1
+#endif
+
+/* Event security capability suite (fixed by protocol examples). */
+#ifndef BYD_TOUCH_CRYPTO_SUITE
+#define BYD_TOUCH_CRYPTO_SUITE              0x01u
+#endif
+
+/* Device identity fields used in DEV_AUTH_RESP (0x2002). */
+#ifndef BYD_TOUCH_DEV_SN
+#define BYD_TOUCH_DEV_SN                    "CH584-DEV-0001"
+#endif
+
+/* Device long-term identity private key (P-256) for DEV_AUTH_RESP signature.
+ * Test key only. Replace with production burned-in key material.
+ * Must be 32 bytes, big-endian.
+ */
+#ifndef BYD_TOUCH_DEV_LTSK_D
+#define BYD_TOUCH_DEV_LTSK_D                \
+{                                           \
+    0x1F,0x2E,0x3D,0x4C,0x5B,0x6A,0x79,0x88,\
+    0x97,0xA6,0xB5,0xC4,0xD3,0xE2,0xF1,0x10,\
+    0x0F,0x1E,0x2D,0x3C,0x4B,0x5A,0x69,0x78,\
+    0x87,0x96,0xA5,0xB4,0xC3,0xD2,0xE1,0xF0 \
+}
+#endif
+
+/* 麦克风拾音灵敏度（软件增益）：
+ * average = baseline + (average - baseline) * gain
+ * 默认 30
+ * 建议范围：1~100
+ */
+#ifndef BYD_MIC_EFFECT_GAIN
+#define BYD_MIC_EFFECT_GAIN                 20
+#endif
+
+/* 拾音平滑系数（EMA，百分比）：
+ * smooth = smooth*(100-alpha) + raw*alpha
+ * 默认 25：响应和稳定性平衡；越大越跟手，越小越平稳
+ */
+#ifndef BYD_MIC_SMOOTH_ALPHA_PCT
+#define BYD_MIC_SMOOTH_ALPHA_PCT            25
+#endif
+
+/* 拾音攻击/释放步进（档位 0..36）：
+ * 攻击（上升）建议大于释放（下降），获得“上升快，回落慢”的观感
+ */
+#ifndef BYD_MIC_ATTACK_STEP
+#define BYD_MIC_ATTACK_STEP                 4
+#endif
+#ifndef BYD_MIC_RELEASE_STEP
+#define BYD_MIC_RELEASE_STEP                1
+#endif
+
+/* 拾音调试日志开关：
+ * 1 = 打印 raw/smooth/target/index
+ * 0 = 关闭
+ */
+#ifndef BYD_MIC_DEBUG_LOG_ENABLE
+#define BYD_MIC_DEBUG_LOG_ENABLE            0
+#endif
+#ifndef BYD_MIC_DEBUG_LOG_DIV
+#define BYD_MIC_DEBUG_LOG_DIV               20
+#endif
+
+/* DET 温度保护（依据原理图标注点）：
+ * 参考值：75C -> 1.47K, -30C -> 175.8K
+ * 当温度高于上限或低于下限时触发关机动作。
+ */
+#ifndef BYD_TEMP_PROTECT_ENABLE
+#define BYD_TEMP_PROTECT_ENABLE             1
+#endif
+#ifndef BYD_TEMP_PROTECT_SHUTDOWN_ENABLE
+#define BYD_TEMP_PROTECT_SHUTDOWN_ENABLE    1
+#endif
+#ifndef BYD_TEMP_PULLUP_RES_OHM
+#define BYD_TEMP_PULLUP_RES_OHM             1000u
+#endif
+#ifndef BYD_TEMP_HOT_RES_OHM
+#define BYD_TEMP_HOT_RES_OHM                1470u
+#endif
+#ifndef BYD_TEMP_COLD_RES_OHM
+#define BYD_TEMP_COLD_RES_OHM               175800u
+#endif
+/* 10ms LED轮询下，10=100ms检测一次 */
+#ifndef BYD_TEMP_PROTECT_SAMPLE_DIV
+#define BYD_TEMP_PROTECT_SAMPLE_DIV         10u
+#endif
+#ifndef BYD_TEMP_PROTECT_DEBOUNCE_CNT
+#define BYD_TEMP_PROTECT_DEBOUNCE_CNT       3u
+#endif
+#ifndef BYD_TEMP_PROTECT_LOG_ENABLE
+#define BYD_TEMP_PROTECT_LOG_ENABLE         1
+#endif
+
+/* 呼吸模式亮度增强系数（百分比）：
+ * 100 = 不增强（按基础亮度）
+ * 120 = 提亮 20%
+ * 建议范围：100~160
+ */
+#ifndef BYD_BREATH_BRIGHTNESS_BOOST_PCT
+#define BYD_BREATH_BRIGHTNESS_BOOST_PCT     120
+#endif
+
+/* 氛围灯状态断电记忆：
+ * 1 = 开启（参数变更后写入 DataFlash，上电恢复）
+ * 0 = 关闭
+ */
+#ifndef BYD_STATE_PERSIST_ENABLE
+#define BYD_STATE_PERSIST_ENABLE             1
+#endif
+
+/* 氛围灯状态保存地址（DataFlash页地址，需4K对齐且避开其它存储区） */
+#ifndef BYD_STATE_STORE_ADDR
+#define BYD_STATE_STORE_ADDR                 (BLE_SNV_ADDR - EEPROM_PAGE_SIZE)
+#endif
+
+extern uint32_t MEM_BUF[BLE_MEMHEAP_SIZE / 4];
+extern const uint8_t MacAddr[6];
+
+#endif
+

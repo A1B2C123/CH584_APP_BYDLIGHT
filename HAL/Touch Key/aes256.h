@@ -1,0 +1,22 @@
+#ifndef AES256_H
+#define AES256_H
+
+#include <stdint.h>
+#include <string.h>
+
+#define AES256_KEY_SIZE     32
+#define AES256_BLOCK_SIZE   16
+#define AES256_ROUNDS       14
+
+typedef struct {
+    uint32_t rk[4 * (AES256_ROUNDS + 1)];
+} AES256_CTX;
+
+void aes256_init(AES256_CTX *ctx, const uint8_t *key);
+void aes256_encrypt_block(AES256_CTX *ctx, const uint8_t in[16], uint8_t out[16]);
+void aes256_cbc_encrypt(AES256_CTX *ctx, const uint8_t *iv, const uint8_t *in, uint8_t *out, uint32_t len);
+void aes256_cbc_decrypt(AES256_CTX *ctx, const uint8_t *iv, const uint8_t *in, uint8_t *out, uint32_t len);
+uint32_t pkcs7_pad(uint8_t *data, uint32_t data_len, uint32_t block_size);
+uint32_t pkcs7_unpad(const uint8_t *data, uint32_t data_len);
+
+#endif

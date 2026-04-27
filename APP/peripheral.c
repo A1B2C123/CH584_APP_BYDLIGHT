@@ -1,0 +1,3405 @@
+/********************************** (C) COPYRIGHT *******************************
+ * File Name          : Peripheral.C
+ * Author             : WCH
+ * Version            : V1.0
+ * Date               : 2018/12/10
+
+ *********************************************************************************
+ * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ * Attention: This software (modified or not) and binary are used for 
+ * microcontroller manufactured by Nanjing Qinheng Microelectronics.
+ *******************************************************************************/
+
+/*********************************************************************
+ * INCLUDES
+ */
+#include "CONFIG.h"
+#include "touch_utils.h"
+#include "touch_proto.h"
+#include "touch_security_proto.h"
+#include "touch_crypto.h"
+#include "CH58x_common.h"
+#include "CH585SFR.h"
+#include "devinfoservice.h"
+#include "gattprofile.h"
+#include "peripheral.h"
+#include "OTA.h"
+#include "OTAprofile.h"
+#include "HAL.h"
+#include "access.h"
+#include <string.h>
+
+#include "devinfo_service.h"
+#include "ota_service.h"
+#include "event_service.h"
+#include "modegroup1_service.h"
+// #include "modegroup2_service.h"
+#include "modestate1_service.h"
+#include "mode_control.h"
+#include "byd_ota.h"
+
+typedef struct {
+    uint32_t rk[4 * (14 + 1)];
+} AES256_CTX;
+extern void aes256_init(AES256_CTX *ctx, const uint8_t *key);
+extern void aes256_encrypt_block(AES256_CTX *ctx, const uint8_t in[16], uint8_t out[16]);
+
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
+/* Only used by touch_crypto_selftest() here. Core handshake lives in touch_crypto.c. */
+#include "mbedtls/ecdsa.h"
+#include "mbedtls/sha256.h"
+#endif
+
+/*********************************************************************
+ * MACROS
+ */
+
+/* Watchdog/Battery interrupt handler.
+ * If watchdog interrupt is enabled elsewhere, leaving it unhandled can cause trap/reset.
+ */
+void WDOG_BAT_IRQHandler(void)
+{
+    uint8_t ctrl = R8_RST_WDOG_CTRL;
+    PRINT("IRQ: WDOG_BAT ctrl=0x%02X reset_status=0x%02X\n", (unsigned)ctrl, (unsigned)R8_RESET_STATUS);
+    if((ctrl & RB_WDOG_INT_FLAG) != 0u)
+        R8_RST_WDOG_CTRL = RB_WDOG_INT_FLAG; /* RW1C */
+}
+
+/*********************************************************************
+ * CONSTANTS
+ */
+
+// How often to perform periodic event
+#define SBP_PERIODIC_EVT_PERIOD              1000
+
+// 上报周期定义
+#define OTA_STATUS_REPORT_PERIOD             1000 // OTA状态上报周期 1秒
+#define BRIGHTNESS_REPORT_PERIOD             1000 // 亮度上报周期 1秒
+#define TOUCH_SLIDE_REPORT_PERIOD            300  // 触摸滑动条上报周期 300ms
+#define MODEGROUP1_FANOUT_NOTIFY_GAP_MS      8u
+#define MODEGROUP1_FANOUT_RETRY_MS           15u
+#define MODEGROUP1_FANOUT_RETRY_MAX          12u
+#define MODEGROUP1_FANOUT_START_DELAY_MS     20u
+#define BYD_STATE2_CONNECT_SYNC_DELAY_MS     1200u
+#define BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS 300u
+
+
+// What is the advertising interval when device is discoverable (units of 625us, 160=100ms)
+#define DEFAULT_ADVERTISING_INTERVAL         160
+
+// Limited discoverable mode advertises for 30.72s, and then stops
+// General discoverable mode advertises indefinitely
+
+#define DEFAULT_DISCOVERABLE_MODE            GAP_ADTYPE_FLAGS_GENERAL
+
+// Minimum connection interval (units of 1.25ms, 80=100ms) if automatic parameter update request is enabled
+#define DEFAULT_DESIRED_MIN_CONN_INTERVAL    6
+
+// Maximum connection interval (units of 1.25ms, 800=1000ms) if automatic parameter update request is enabled
+#define DEFAULT_DESIRED_MAX_CONN_INTERVAL    12
+
+// Slave latency to use if automatic parameter update request is enabled
+#define DEFAULT_DESIRED_SLAVE_LATENCY        0
+
+// Supervision timeout value (units of 10ms, 1000=10s) if automatic parameter update request is enabled
+#define DEFAULT_DESIRED_CONN_TIMEOUT         1000
+
+// Whether to enable automatic parameter update request when a connection is formed
+#define DEFAULT_ENABLE_UPDATE_REQUEST        TRUE
+
+// Connection Pause Peripheral time value (in seconds)
+#define DEFAULT_CONN_PAUSE_PERIPHERAL        6
+
+// Company Identifier: WCH
+#define WCH_COMPANY_ID                       0x07D7
+
+#define INVALID_CONNHANDLE                   0xFFFF
+
+// Length of bd addr as a string
+#define B_ADDR_STR_LEN                       15
+
+/*********************************************************************
+ * TYPEDEFS
+ */
+
+/*********************************************************************
+ * GLOBAL VARIABLES
+ */
+extern LightFrame_t frame;
+extern TouchFrame_t Tframe;
+/*********************************************************************
+ * EXTERNAL VARIABLES
+ */
+
+/*********************************************************************
+ * EXTERNAL FUNCTIONS
+ */
+
+/*********************************************************************
+ * LOCAL VARIABLES
+ */
+extern uint8_t MODEGROUP1Char7[MODEGROUP1_CHAR7_LEN];
+ extern uint8_t MODEGROUP1Char5[MODEGROUP1_CHAR5_LEN];
+ extern uint8_t MODEGROUP1Char9[MODEGROUP1_CHAR9_LEN];
+ extern uint8_t MODEGROUP1Char11[MODEGROUP1_CHAR11_LEN];
+ extern uint8_t MODEGROUP1Char13[MODEGROUP1_CHAR13_LEN];
+ extern uint8_t MODEGROUP1Char15[MODEGROUP1_CHAR15_LEN];
+ extern uint8_t MODEGROUP1Char17[MODEGROUP1_CHAR17_LEN];   
+  extern uint8_t MODEGROUP1Char19[MODEGROUP1_CHAR19_LEN];    
+static uint8_t Peripheral_TaskID = 0xff; // Task ID for internal task/event processing
+// 全局变量用于上报状态
+static uint8_t g_otaStatus = 0; // 0=Not in ota, 1=In ota
+static uint8_t g_brightness = 65; // 亮度百分比 0~100
+static uint8_t g_touchSlideDirection = 0; // 0=下滑, 1=上滑
+static uint8_t g_touchSlideSteps = 0; // 1~6
+static uint8_t g_touchEvent = 0; // 触摸事件类型
+static uint8_t g_touchEventValue = 0; // 触摸事件值
+static uint8_t g_state2SyncSeq = 0; // State2 同步序号
+static uint8_t g_touchFrameSeq = 0; // 触摸事件帧序号
+static uint8_t g_touchSecureReady = 0; // 收到 AUTH_RESULT 成功后置 1
+static uint8_t g_touchAesInited = 0;
+static uint32_t g_touchIvCounter = 1;
+static AES256_CTX g_touchAesCtx;
+static uint8_t g_touchEncKey[32] = BYD_TOUCH_EVENT_AES256_KEY;
+static uint8_t g_touchDevLtskD[32] = BYD_TOUCH_DEV_LTSK_D;
+static uint8_t g_touchNonceGw[16];
+static uint8_t g_touchNonceDev[16];
+static uint8_t g_touchPubGwEph[33];
+static uint8_t g_touchPubDevEph[33];
+static uint8_t g_touchPubDevId[33];
+static uint8_t g_touchSigDev[80];
+static uint8_t g_touchSigDevLen = 0;
+static uint8_t g_touchHandshakeDone = 0;
+
+static touch_crypto_session_t g_touchCrypto = {0};
+
+/* touch security protocol constants are provided by touch_security_proto.h */
+typedef struct
+{
+    uint8_t which;
+    uint8_t len;
+    uint8_t retry;
+    uint8_t data[18];
+} modegroup1_fanout_item_t;
+static modegroup1_fanout_item_t g_modegroup1FanoutQ[6];
+static uint8_t g_modegroup1FanoutCount = 0;
+static uint8_t g_modegroup1FanoutIndex = 0;
+static uint8_t g_modegroup1FanoutActive = 0;
+static uint8_t g_modegroup1FanoutDirty = 0;
+static uint8_t g_connectSyncSent = 0;
+static uint16_t g_connectSyncCheckCnt = 0;
+// GAP - SCAN RSP data (max size = 31 bytes)   //car ambient light
+static uint8_t scanRspData[31] = {
+
+
+    // complete name
+    0x12, // length of this data
+    GAP_ADTYPE_LOCAL_NAME_COMPLETE,
+    'C', 'a', 'r', ' ', 'a', 'm', 'b', 'i', 'e', 'n', 't', ' ', 'l', 'i', 'g', 'h', 't',
+    // connection interval range
+    0x05, // length of this data
+    GAP_ADTYPE_SLAVE_CONN_INTERVAL_RANGE,
+    LO_UINT16(DEFAULT_DESIRED_MIN_CONN_INTERVAL), // 100ms
+    HI_UINT16(DEFAULT_DESIRED_MIN_CONN_INTERVAL),
+    LO_UINT16(DEFAULT_DESIRED_MAX_CONN_INTERVAL), // 1s
+    HI_UINT16(DEFAULT_DESIRED_MAX_CONN_INTERVAL),
+
+    // Tx power level
+    0x02, // length of this data
+    GAP_ADTYPE_POWER_LEVEL,
+    4 // 0dBm
+};
+
+// GAP - Advertisement data (max size = 31 bytes, though this is
+// best kept short to conserve power while advertisting)
+static uint8_t advertData[] = {
+    // Flags; this sets the device to use limited discoverable
+    // mode (advertises for 30 seconds at a time) instead of general
+    // discoverable mode (advertises indefinitely)
+    0x02, // length of this data
+    GAP_ADTYPE_FLAGS,
+    DEFAULT_DISCOVERABLE_MODE | GAP_ADTYPE_FLAGS_BREDR_NOT_SUPPORTED,
+
+    // service UUID, to notify central devices what services are included
+    // in this peripheral
+    0x03,                  // length of this data
+    GAP_ADTYPE_16BIT_MORE, // some of the UUID's, but not all
+    LO_UINT16(SIMPLEPROFILE_SERV_UUID),
+    HI_UINT16(SIMPLEPROFILE_SERV_UUID),
+
+    0x0c,
+    0xff,
+    0x34,
+    0x0c,
+    0x01,
+    0x01,
+    0x02,
+    0x03,
+    0x15,
+    0x03,
+#if (BYD_AMBIENT_RIGHT_SIDE)
+    0x16, /* Model ID: right 0x167501 */
+    0x75,
+    0x01,
+#else
+    0x78, /* Model ID: left 0x780B73 */
+    0x0b,
+    0x73,
+#endif
+};
+
+// GAP GATT Attributes
+static uint8_t attDeviceName[GAP_DEVICE_NAME_LEN] = "Car ambient light";
+
+// OTA IAP VARIABLES
+/* OTAͨѶ��֡ */
+OTA_IAP_CMD_t iap_rec_data;
+
+/* OTA������� */
+uint32_t OpParaDataLen = 0;
+uint32_t OpAdd = 0;
+
+/* flash��������ʱ�洢 */
+__attribute__((aligned(8))) uint8_t block_buf[16];
+
+/* Image��ת������ַ���� */
+typedef int (*pImageTaskFn)(void);
+pImageTaskFn user_image_tasks;
+
+/* Flash �������� */
+uint32_t EraseAdd = 0;      //������ַ
+uint32_t EraseBlockNum = 0; //��Ҫ�����Ŀ���
+uint32_t EraseBlockCnt = 0; //�����Ŀ����
+
+/* FLASH У����� */
+uint8_t VerifyStatus = 0;
+
+// Connection item list
+static peripheralConnItem_t peripheralConnList;
+
+static uint16_t peripheralMTU = ATT_MTU_SIZE;
+/*********************************************************************
+ * LOCAL FUNCTIONS
+ */
+static void Peripheral_ProcessTMOSMsg(tmos_event_hdr_t *pMsg);
+void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue);
+void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps);
+void Peripheral_SetBrightness(uint8_t brightness);
+void Peripheral_SetOTAStatus(uint8_t status);
+static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEvent_t *pEvent);
+static void performPeriodicTask(void);
+static void simpleProfileChangeCB(uint8_t paramID);
+void        OTA_IAPReadDataComplete(unsigned char index);
+void        OTA_IAPWriteData(unsigned char index, unsigned char *p_data, unsigned char w_len);
+void        Rec_OTA_IAP_DataDeal(void);
+void        OTA_IAP_SendCMDDealSta(uint8_t deal_status);
+
+static void OTAChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
+static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
+static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
+static void MODEGROUP2ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
+static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
+static void OTA_Char2Notify(uint8_t *pValue, uint16_t len);
+static void OTA_Char3Notify(uint8_t *pValue, uint16_t len);
+static void OTA_Char4Notify(uint8_t *pValue, uint16_t len);
+static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char5Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char7Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char9Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char11Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char13Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char15Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char17Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char19Notify(uint8_t *pValue, uint16_t len);
+static void MODEGROUP1_Char20Notify(uint8_t *pValue, uint16_t len);
+
+// static void MODEGROUP2_Char1Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char3Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char5Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char7Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char9Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char11Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char13Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char15Notify(uint8_t *pValue, uint16_t len);
+// static void MODEGROUP2_Char16Notify(uint8_t *pValue, uint16_t len);
+static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len);
+static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len);
+static void fill_state2_payload_from_runtime(uint8_t out16[16]);
+static void notify_state2_sync_snapshot(uint8_t flag);
+static void refresh_state2_read_cache(uint8_t flag);
+static void notify_modegroup1_sync_params_all(void);
+static void notify_state2_and_params(uint8_t flag);
+static void modegroup1_fanout_notify_step(void);
+/* touch_parse_frame_header is provided by touch_proto.c */
+/* touch_find_tlv is provided by touch_utils.c */
+/* touch_build_frame is provided by touch_proto.c */
+static void touch_send_crypto_error(uint8_t seq, uint8_t err_code);
+static void touch_send_dev_cap_resp(uint8_t seq);
+static void touch_send_dev_auth_resp(uint8_t seq);
+static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len, uint8_t seq);
+static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payload_len, uint8_t *plain, uint16_t *plain_len);
+static uint8_t touch_crypto_generate_auth_material_local(void);
+static void touch_crypto_selftest(void);
+/*********************************************************************
+ * PROFILE CALLBACKS
+ */
+
+static void touch_fill_pid(uint8_t pid[3])
+{
+#if (BYD_AMBIENT_RIGHT_SIDE)
+    pid[0] = 0x16u;
+    pid[1] = 0x75u;
+    pid[2] = 0x01u;
+#else
+    pid[0] = 0x78u;
+    pid[1] = 0x0Bu;
+    pid[2] = 0x73u;
+#endif
+}
+
+static void touch_reset_handshake_state(void)
+{
+    g_touchSecureReady = 0u;
+    g_touchHandshakeDone = 0u;
+    tmos_memset(g_touchNonceGw, 0, sizeof(g_touchNonceGw));
+    tmos_memset(g_touchNonceDev, 0, sizeof(g_touchNonceDev));
+    tmos_memset(g_touchPubGwEph, 0, sizeof(g_touchPubGwEph));
+    tmos_memset(g_touchPubDevEph, 0, sizeof(g_touchPubDevEph));
+    tmos_memset(g_touchEncKey, 0, sizeof(g_touchEncKey));
+    g_touchAesInited = 0u;
+}
+
+static void touch_send_crypto_error(uint8_t seq, uint8_t err_code)
+{
+    uint8_t out[32];
+    uint16_t n = touch_sec_build_error_frame(out, sizeof(out), seq, err_code);
+    if(n > 0u)
+        EVENT_Char3Notify(out, n);
+}
+
+static void touch_send_dev_cap_resp(uint8_t seq)
+{
+    uint8_t out[32];
+    uint16_t n = touch_sec_build_dev_cap_resp_frame(out, sizeof(out), seq, BYD_TOUCH_CRYPTO_SUITE);
+    if(n > 0u)
+        EVENT_Char3Notify(out, n);
+}
+
+static void touch_rng_fill(uint8_t *buf, uint16_t len)
+{
+    uint32_t x = TMOS_GetSystemClock() ^ (uint32_t)R16_TMR3_COUNT;
+    uint16_t i;
+    for(i = 0u; i < len; i++)
+    {
+        x = x * 1664525u + 1013904223u;
+        buf[i] = (uint8_t)(x >> 24);
+    }
+}
+
+static uint8_t touch_crypto_generate_auth_material_local(void)
+{
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
+    uint8_t pid[3];
+    uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
+    uint8_t sig_len = 0u;
+    uint8_t k_enc[32];
+    touch_fill_pid(pid);
+    if(touch_crypto_generate_auth_material(&g_touchCrypto,
+                                          g_touchDevLtskD,
+                                          g_touchNonceGw,
+                                          g_touchPubGwEph,
+                                          BYD_TOUCH_DEV_SN, sn_len,
+                                          pid,
+                                          g_touchNonceDev,
+                                          g_touchPubDevId,
+                                          g_touchPubDevEph,
+                                          g_touchSigDev, (uint8_t)sizeof(g_touchSigDev),
+                                          &sig_len,
+                                          k_enc) == 0u)
+        return 0u;
+    tmos_memcpy(g_touchEncKey, k_enc, 32u);
+    g_touchAesInited = 0u;
+    g_touchSigDevLen = sig_len;
+    return sig_len;
+#else
+    touch_rng_fill(g_touchNonceDev, sizeof(g_touchNonceDev));
+    touch_fill_pid(g_touchPubDevId); /* keep deterministic non-zero debug payload */
+    touch_rng_fill(g_touchPubDevEph, sizeof(g_touchPubDevEph));
+    g_touchPubDevEph[0] = 0x02u;
+    g_touchPubDevId[0] = 0x02u;
+    g_touchSigDevLen = 2u;
+    g_touchSigDev[0] = 0x30u;
+    g_touchSigDev[1] = 0x00u;
+    return g_touchSigDevLen;
+#endif
+}
+
+static void touch_send_dev_auth_resp(uint8_t seq)
+{
+    uint8_t pid[3];
+    uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
+    uint8_t sig_len = touch_crypto_generate_auth_material_local();
+    uint8_t out[240];
+    uint16_t n;
+
+    touch_fill_pid(pid);
+    if(sig_len == 0u)
+    {
+        touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
+        return;
+    }
+
+    n = touch_sec_build_dev_auth_resp_frame(out, sizeof(out), seq,
+                                           g_touchNonceDev,
+                                           BYD_TOUCH_DEV_SN, sn_len,
+                                           pid,
+                                           g_touchPubDevId,
+                                           g_touchPubDevEph,
+                                           g_touchSigDev, sig_len);
+    if(n > 0u)
+        EVENT_Char3Notify(out, n);
+}
+
+static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len, uint8_t seq)
+{
+    uint8_t suite_present = 0u;
+    uint8_t suite = 0u;
+    uint8_t nonce_tmp[16];
+    uint8_t pub_tmp[33];
+    uint8_t r = touch_sec_parse_gw_init_payload(payload, payload_len, BYD_TOUCH_CRYPTO_SUITE,
+                                                nonce_tmp, pub_tmp,
+                                                &suite_present, &suite);
+    if(r == 0u)
+    {
+        touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_PUBKEY_FORMAT_ERROR);
+        return 0u;
+    }
+    if(r == 2u)
+    {
+        touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_SUITE_NOT_SUPPORTED);
+        return 0u;
+    }
+    touch_reset_handshake_state();
+    tmos_memcpy(g_touchNonceGw, nonce_tmp, 16u);
+    tmos_memcpy(g_touchPubGwEph, pub_tmp, 33u);
+    touch_send_dev_auth_resp((uint8_t)(seq + 1u));
+    return 1u;
+}
+
+static void xor_block_16(uint8_t out[16], const uint8_t a[16], const uint8_t b[16])
+{
+    uint8_t i;
+    for(i = 0; i < 16u; i++)
+        out[i] = (uint8_t)(a[i] ^ b[i]);
+}
+
+static void right_shift_1(uint8_t v[16])
+{
+    uint8_t i;
+    uint8_t carry = 0;
+    for(i = 0; i < 16u; i++)
+    {
+        uint8_t idx = (uint8_t)(15u - i);
+        uint8_t b = v[idx];
+        v[idx] = (uint8_t)((b >> 1) | (carry ? 0x80u : 0x00u));
+        carry = (uint8_t)(b & 1u);
+    }
+}
+
+static void gcm_gf_mult(const uint8_t x[16], const uint8_t y[16], uint8_t out[16])
+{
+    uint8_t z[16] = {0};
+    uint8_t v[16];
+    uint8_t i, j;
+
+    tmos_memcpy(v, y, 16);
+    for(i = 0; i < 16u; i++)
+    {
+        for(j = 0; j < 8u; j++)
+        {
+            if((x[i] & (uint8_t)(0x80u >> j)) != 0u)
+            {
+                uint8_t k;
+                for(k = 0; k < 16u; k++)
+                    z[k] ^= v[k];
+            }
+            {
+                uint8_t lsb = (uint8_t)(v[15] & 1u);
+                right_shift_1(v);
+                if(lsb)
+                    v[0] ^= 0xE1u;
+            }
+        }
+    }
+    tmos_memcpy(out, z, 16);
+}
+
+static void gcm_inc32(uint8_t ctr[16])
+{
+    uint32_t n = ((uint32_t)ctr[12] << 24) | ((uint32_t)ctr[13] << 16) | ((uint32_t)ctr[14] << 8) | ctr[15];
+    n++;
+    ctr[12] = (uint8_t)(n >> 24);
+    ctr[13] = (uint8_t)(n >> 16);
+    ctr[14] = (uint8_t)(n >> 8);
+    ctr[15] = (uint8_t)n;
+}
+
+static void touch_event_encrypt_gcm(const uint8_t *plain, uint16_t plain_len,
+                                    const uint8_t iv[12], uint8_t *cipher, uint8_t tag[16])
+{
+    uint8_t h[16] = {0};
+    uint8_t j0[16] = {0};
+    uint8_t ctr[16];
+    uint8_t stream[16];
+    uint8_t s[16] = {0};
+    uint8_t block[16] = {0};
+    uint8_t tmp[16];
+    uint16_t off = 0;
+    uint16_t chunk;
+
+    if(!g_touchAesInited)
+    {
+        aes256_init(&g_touchAesCtx, g_touchEncKey);
+        g_touchAesInited = 1;
+    }
+
+    aes256_encrypt_block(&g_touchAesCtx, h, h); /* H = E(K,0^128) */
+    tmos_memcpy(j0, iv, 12);
+    j0[15] = 0x01; /* 96-bit IV fast path */
+    tmos_memcpy(ctr, j0, 16);
+
+    while(off < plain_len)
+    {
+        gcm_inc32(ctr);
+        aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
+        chunk = (uint16_t)((plain_len - off) > 16u ? 16u : (plain_len - off));
+        {
+            uint16_t i;
+            for(i = 0; i < chunk; i++)
+                cipher[off + i] = (uint8_t)(plain[off + i] ^ stream[i]);
+        }
+        off = (uint16_t)(off + chunk);
+    }
+
+    off = 0;
+    while(off < plain_len)
+    {
+        chunk = (uint16_t)((plain_len - off) > 16u ? 16u : (plain_len - off));
+        tmos_memset(block, 0, 16);
+        tmos_memcpy(block, &cipher[off], chunk);
+        xor_block_16(tmp, s, block);
+        gcm_gf_mult(tmp, h, s);
+        off = (uint16_t)(off + chunk);
+    }
+
+    tmos_memset(block, 0, 16);
+    /* AAD length = 0, ciphertext length = plain_len*8 (big-endian 64-bit) */
+    block[8]  = (uint8_t)(((uint32_t)plain_len >> 29) & 0xFFu);
+    block[9]  = (uint8_t)(((uint32_t)plain_len >> 21) & 0xFFu);
+    block[10] = (uint8_t)(((uint32_t)plain_len >> 13) & 0xFFu);
+    block[11] = (uint8_t)(((uint32_t)plain_len >> 5) & 0xFFu);
+    block[12] = (uint8_t)(((uint32_t)plain_len & 0x1Fu) << 3);
+    xor_block_16(tmp, s, block);
+    gcm_gf_mult(tmp, h, s);
+
+    aes256_encrypt_block(&g_touchAesCtx, j0, tmp);
+    xor_block_16(tag, tmp, s);
+}
+
+static uint8_t touch_event_decrypt_gcm(const uint8_t *cipher, uint16_t cipher_len,
+                                       const uint8_t iv[12], const uint8_t tag[16], uint8_t *plain)
+{
+    /* Standard AES-GCM decrypt:
+     * 1) compute expected tag over ciphertext
+     * 2) verify tag
+     * 3) decrypt ciphertext using AES-CTR (same keystream as encrypt)
+     */
+    uint8_t h[16] = {0};
+    uint8_t j0[16] = {0};
+    uint8_t ctr[16];
+    uint8_t stream[16];
+    uint8_t s[16] = {0};
+    uint8_t block[16] = {0};
+    uint8_t tmp[16];
+    uint8_t calc_tag[16];
+    uint16_t off = 0;
+    uint16_t chunk;
+    uint16_t i;
+
+    if(!g_touchAesInited)
+    {
+        aes256_init(&g_touchAesCtx, g_touchEncKey);
+        g_touchAesInited = 1;
+    }
+
+    aes256_encrypt_block(&g_touchAesCtx, h, h); /* H = E(K,0^128) */
+    tmos_memcpy(j0, iv, 12);
+    j0[15] = 0x01;
+    tmos_memcpy(ctr, j0, 16);
+
+    /* GHASH over ciphertext */
+    while(off < cipher_len)
+    {
+        chunk = (uint16_t)((cipher_len - off) > 16u ? 16u : (cipher_len - off));
+        tmos_memset(block, 0, 16);
+        tmos_memcpy(block, &cipher[off], chunk);
+        xor_block_16(tmp, s, block);
+        gcm_gf_mult(tmp, h, s);
+        off = (uint16_t)(off + chunk);
+    }
+
+    /* lengths block (AAD=0, C=cipher_len*8) */
+    tmos_memset(block, 0, 16);
+    block[8]  = (uint8_t)(((uint32_t)cipher_len >> 29) & 0xFFu);
+    block[9]  = (uint8_t)(((uint32_t)cipher_len >> 21) & 0xFFu);
+    block[10] = (uint8_t)(((uint32_t)cipher_len >> 13) & 0xFFu);
+    block[11] = (uint8_t)(((uint32_t)cipher_len >> 5) & 0xFFu);
+    block[12] = (uint8_t)(((uint32_t)cipher_len & 0x1Fu) << 3);
+    xor_block_16(tmp, s, block);
+    gcm_gf_mult(tmp, h, s);
+
+    aes256_encrypt_block(&g_touchAesCtx, j0, tmp);
+    xor_block_16(calc_tag, tmp, s);
+
+    for(i = 0u; i < 16u; i++)
+    {
+        if(calc_tag[i] != tag[i])
+            return 0u;
+    }
+
+    /* CTR decrypt */
+    off = 0;
+    while(off < cipher_len)
+    {
+        gcm_inc32(ctr);
+        aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
+        chunk = (uint16_t)((cipher_len - off) > 16u ? 16u : (cipher_len - off));
+        for(i = 0u; i < chunk; i++)
+            plain[off + i] = (uint8_t)(cipher[off + i] ^ stream[i]);
+        off = (uint16_t)(off + chunk);
+    }
+
+    return 1u;
+}
+
+static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payload_len, uint8_t *plain, uint16_t *plain_len)
+{
+    uint16_t iv_len = 0u, tag_len = 0u, c_len = 0u;
+    const uint8_t *p_iv = touch_find_tlv(payload, payload_len, TOUCH_TLV_IV, &iv_len);
+    const uint8_t *p_tag = touch_find_tlv(payload, payload_len, TOUCH_TLV_TAG, &tag_len);
+    const uint8_t *p_c = touch_find_tlv(payload, payload_len, TOUCH_TLV_CIPHER, &c_len);
+    if(!p_iv || !p_tag || !p_c || iv_len != 12u || tag_len != 16u || c_len == 0u || c_len > 16u)
+        return 0u;
+    if(!g_touchSecureReady)
+        return 0u;
+    if(!touch_event_decrypt_gcm(p_c, c_len, p_iv, p_tag, plain))
+        return 0u;
+    *plain_len = c_len;
+    return 1u;
+}
+
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
+static void touch_crypto_selftest(void)
+{
+    /* Vector source: document short link -> CyberChef AES-GCM decrypt recipe (AAD empty). */
+    static uint8_t ran = 0u;
+    if(ran)
+        return;
+    ran = 1u;
+
+    /* AES-256-GCM decrypt test */
+    {
+        static const uint8_t key[32] = {
+            0x62,0x60,0xC1,0x7E,0x70,0x7D,0xE6,0xCC,0xD0,0x77,0xFD,0x09,0x55,0x79,0xBC,0xEB,
+            0xEB,0xEF,0x28,0x8B,0x73,0x3B,0xBA,0x8D,0x79,0xBA,0x24,0xFE,0x64,0x97,0x7B,0x43
+        };
+        static const uint8_t iv[12] = { 0x05,0x4F,0x01,0x62,0x76,0x52,0x29,0x8B,0x22,0x41,0xB6,0x1D };
+        static const uint8_t tag[16] = { 0x15,0x83,0xD9,0x2E,0x8F,0xFC,0x8C,0x7D,0x2A,0x88,0xD0,0x13,0x31,0x17,0x45,0x0F };
+        static const uint8_t ct[] = {
+            0x67,0x88,0xE6,0xE8,0x45,0xD0,0xF7,0x98,0xCE,0xB2,0x16,0x42,0x54,0xB7,0xEE,0x23,
+            0x18,0xAC,0xAE,0x0C,0xA9,0x82,0x34,0xF3,0xE8,0x73,0xC6,0x2E,0xDE,0x89,0xC2,0x70,
+            0xEB,0x76,0xF8,0x39,0x14,0x7A,0x27,0xF1,0x56,0x63,0xC2,0x01,0x49,0xB2,0xF3,0xE6,
+            0xE2,0xC0,0xFE,0x8E,0xA1,0x9A,0xBF,0x87,0x4B,0x9D,0x40,0x83,0x45,0x40,0x01,0x90,
+            0x3D,0xDB,0xEF,0x0C,0x2B,0xE0,0x02,0x89,0x24,0xBA,0xC0,0x9C,0xC3,0x79,0xA6,0xB1,
+            0x11,0x8C,0x21,0x1D,0xB1,0x2F,0x96,0x92,0x92,0x65,0xE8,0x21,0x87,0x10,0x02,0xEC,
+            0x82,0x1B,0xE9,0xD2,0x1A,0x7D,0x02,0xB6,0xDF,0x1C,0x50,0x2A,0x9D,0x2C,0x58,0xE5,
+            0x27,0xD6,0x19,0x02,0x37,0x7A,0x03,0x01,0x95,0x19,0x38,0x4A,0xE7,0x7F,0x21,0xF6,
+            0x9D,0xEF,0x23,0xD4,0x2F,0x53,0x29,0xF1,0x6D,0x13,0x22,0xD6,0x5E,0x61,0x18,0x95,
+            0xDD,0xB7,0x59,0x71,0xAF,0xC8,0xAD,0xB0,0x49,0x35,0x32,0x81
+        };
+        uint8_t pt[sizeof(ct)];
+        uint8_t ok;
+        uint16_t i;
+
+        tmos_memcpy(g_touchEncKey, key, 32);
+        g_touchAesInited = 0u;
+        ok = touch_event_decrypt_gcm(ct, (uint16_t)sizeof(ct), iv, tag, pt);
+        PRINT("TOUCH CRYPTO SELFTEST: AES-256-GCM decrypt=%u len=%u\n", (unsigned)ok, (unsigned)sizeof(ct));
+        if(ok)
+        {
+            PRINT("TOUCH CRYPTO SELFTEST: PT_HEX=");
+            for(i = 0u; i < (uint16_t)sizeof(ct); i++)
+                PRINT("%02X", (unsigned)pt[i]);
+            PRINT("\n");
+        }
+    }
+
+    /* ECDSA sign+verify sanity test (uses BYD_TOUCH_DEV_LTSK_D) */
+    {
+        int ret;
+        mbedtls_ecp_keypair kp;
+        mbedtls_ecdsa_context ecdsa;
+        uint8_t hash[32];
+        uint8_t sig[80];
+        size_t sig_len = 0u;
+        const uint8_t msg[] = { 'B','Y','D','_','T','O','U','C','H' };
+
+        (void)touch_crypto_prepare_session(&g_touchCrypto);
+        mbedtls_ecp_keypair_init(&kp);
+        mbedtls_ecdsa_init(&ecdsa);
+
+        ret = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &kp, g_touchDevLtskD, 32);
+        if(ret == 0)
+            ret = mbedtls_ecdsa_from_keypair(&ecdsa, &kp);
+        if(ret == 0)
+        {
+            mbedtls_sha256_context sha;
+            mbedtls_sha256_init(&sha);
+            (void)mbedtls_sha256_starts(&sha, 0);
+            (void)mbedtls_sha256_update(&sha, msg, sizeof(msg));
+            (void)mbedtls_sha256_finish(&sha, hash);
+            mbedtls_sha256_free(&sha);
+        }
+        if(ret == 0)
+            ret = mbedtls_ecdsa_write_signature(&ecdsa, MBEDTLS_MD_SHA256, hash, 32,
+                                                sig, sizeof(sig), &sig_len,
+                                                mbedtls_ctr_drbg_random, &g_touchCrypto.ctr_drbg);
+        if(ret == 0)
+            ret = mbedtls_ecdsa_read_signature(&ecdsa, hash, 32, sig, sig_len);
+
+        PRINT("TOUCH CRYPTO SELFTEST: ECDSA sign+verify ret=%d sig_len=%u\n", ret, (unsigned)sig_len);
+        mbedtls_ecdsa_free(&ecdsa);
+        mbedtls_ecp_keypair_free(&kp);
+    }
+}
+#else
+static void touch_crypto_selftest(void) { }
+#endif
+
+void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
+{
+    uint8_t tv[2];
+    uint8_t frameBuf[64];
+    uint8_t cipher[16];
+    uint8_t iv[12];
+    uint8_t tag[16];
+    uint8_t use_encrypt = 0;
+    uint16_t outLen;
+    uint16_t payloadLen;
+    uint16_t crc;
+    uint16_t frameLen;
+    uint16_t i;
+    uint8_t seq;
+
+    g_touchEvent = eventType;
+    g_touchEventValue = eventValue;
+
+    if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
+        return;
+
+    if(eventType == TOUCH_EVENT_SLIDE_UP || eventType == TOUCH_EVENT_SLIDE_DOWN)
+    {
+        /* 文档 5.3：滑动采用 TV（大端），按字节顺序发送 [T,V] */
+        tv[0] = eventType;
+        tv[1] = eventValue;
+        outLen = 2;
+        PRINT("EVENT TV notify: T=0x%02X V=%u\n", (unsigned)tv[0], (unsigned)tv[1]);
+    }
+    else
+    {
+        /* 文档 5.3：单击/双击/长按只发送 [T] */
+        tv[0] = eventType;
+        outLen = 1;
+        PRINT("EVENT TV notify: T=0x%02X\n", (unsigned)tv[0]);
+    }
+
+#if (BYD_TOUCH_EVENT_ENCRYPT_ENABLE)
+  #if (BYD_TOUCH_EVENT_REQUIRE_AUTH)
+    use_encrypt = g_touchSecureReady ? 1u : 0u;
+  #else
+    use_encrypt = 1u;
+  #endif
+#endif
+
+    seq = g_touchFrameSeq++;
+
+    frameBuf[0] = 0xA9u;
+    frameBuf[1] = 0xCEu;
+    frameBuf[2] = 0x31u;
+    frameBuf[3] = 0x10u;                 /* Ver v1.0 */
+    frameBuf[4] = 0x02u;                 /* BizID */
+    frameBuf[5] = use_encrypt ? 0x40u : 0x00u; /* ENC=1/0 */
+    frameBuf[6] = seq;
+    frameBuf[7] = 0x20u;                 /* Opcode 0x2010 (BE) */
+    frameBuf[8] = 0x10u;
+
+    if(use_encrypt)
+    {
+        /* TLV: 23(IV12) + 24(TAG16) + 25(CIPHER_N) */
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
+        if(touch_crypto_prepare_session(&g_touchCrypto))
+        {
+            (void)mbedtls_ctr_drbg_random(&g_touchCrypto.ctr_drbg, iv, sizeof(iv));
+        }
+        else
+        {
+            touch_rng_fill(iv, sizeof(iv));
+        }
+#else
+        uint32_t ivCtr = g_touchIvCounter++;
+        iv[0] = 0x54; iv[1] = 0x4F; iv[2] = 0x55; iv[3] = 0x43;
+        iv[4] = seq;
+        iv[5] = eventType;
+        iv[6] = (uint8_t)(eventValue);
+        iv[7] = 0x00;
+        iv[8] = (uint8_t)(ivCtr >> 24);
+        iv[9] = (uint8_t)(ivCtr >> 16);
+        iv[10] = (uint8_t)(ivCtr >> 8);
+        iv[11] = (uint8_t)ivCtr;
+#endif
+
+        touch_event_encrypt_gcm(tv, outLen, iv, cipher, tag);
+
+        frameBuf[11] = 0x23u;
+        touch_write_be16(&frameBuf[12], 12u);
+        tmos_memcpy(&frameBuf[14], iv, 12);
+
+        frameBuf[26] = 0x24u;
+        touch_write_be16(&frameBuf[27], 16u);
+        tmos_memcpy(&frameBuf[29], tag, 16);
+
+        frameBuf[45] = 0x25u;
+        touch_write_be16(&frameBuf[46], outLen);
+        tmos_memcpy(&frameBuf[48], cipher, outLen);
+
+        payloadLen = (uint16_t)(37u + outLen + 2u); /* tlv + crc */
+        touch_write_be16(&frameBuf[9], payloadLen);
+        crc = touch_crc16_modbus(&frameBuf[11], (uint16_t)(37u + outLen));
+        touch_write_be16(&frameBuf[48 + outLen], crc);
+        frameLen = (uint16_t)(51u + outLen);
+    }
+    else
+    {
+        payloadLen = (uint16_t)(outLen + 2u); /* TV + CRC */
+        touch_write_be16(&frameBuf[9], payloadLen);
+        for(i = 0; i < outLen; i++)
+            frameBuf[11 + i] = tv[i];
+        crc = touch_crc16_modbus(&frameBuf[11], outLen);
+        touch_write_be16(&frameBuf[11 + outLen], crc);
+        frameLen = (uint16_t)(14u + outLen);
+    }
+    frameBuf[frameLen - 1u] = 0x4Eu;
+
+    PRINT("EVENT frame notify: seq=%u len=%u tv_len=%u enc=%u crc=0x%04X\n",
+          (unsigned)seq, (unsigned)frameLen, (unsigned)outLen, (unsigned)use_encrypt, (unsigned)crc);
+    EVENT_Char3Notify(frameBuf, frameLen);
+}
+
+void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps)
+{
+    g_touchSlideDirection = direction;
+    if(steps < 1u)
+        steps = 1u;
+    else if(steps > 6u)
+        steps = 6u;
+    g_touchSlideSteps = steps;
+}
+
+// GAP Role Callbacks
+static gapRolesCBs_t Peripheral_PeripheralCBs = {
+    peripheralStateNotificationCB, // Profile State Change Callbacks
+    NULL,                          // When a valid RSSI is read from controller (not used by application)
+    NULL};
+
+// GAP Bond Manager Callbacks
+static gapBondCBs_t Peripheral_BondMgrCBs = {
+    NULL, // Passcode callback (not used by application)
+    NULL  // Pairing / Bonding state Callback (not used by application)
+};
+
+// // Simple GATT Profile Callbacks
+// static simpleProfileCBs_t Peripheral_SimpleProfileCBs = {
+//     simpleProfileChangeCB // Charactersitic value change callback
+// };
+
+// Simple GATT Profile Callbacks
+static OTAProfileCBs_t Peripheral_OTA_IAPProfileCBs = {
+    OTA_IAPReadDataComplete, // Charactersitic value change callback
+    OTA_IAPWriteData
+};
+
+// Callback when the connection parameteres are updated.
+void PeripheralParamUpdate(uint16_t connInterval, uint16_t connSlaveLatency, uint16_t connTimeout);
+
+gapRolesParamUpdateCB_t PeripheralParamUpdate_t = NULL;
+
+
+// Simple GATT Profile Callbacks
+static OTACBs_t Peripheral_OTACBs = {
+       OTAChangeCB // Characteristic value change callback
+};
+
+static EVENTCBs_t Peripheral_EVENTCBs = {
+       EVENTChangeCB // Characteristic value change callback
+};
+
+static MODEGROUP1CBs_t Peripheral_MODEGROUP1CBs = {
+       MODEGROUP1ChangeCB // Characteristic value change callback
+};
+
+// static MODEGROUP2CBs_t Peripheral_MODEGROUP2CBs = {
+//        MODEGROUP2ChangeCB // Characteristic value change callback
+// };
+
+static MODESTATE1CBs_t Peripheral_MODESTATE1CBs = {
+       MODESTATE1ChangeCB // Characteristic value change callback
+};
+/*********************************************************************
+ * PUBLIC FUNCTIONS
+ */
+
+/*********************************************************************
+ * @fn      Peripheral_Init
+ *
+ * @brief   Initialization function for the Peripheral App Task.
+ *          This is called during initialization and should contain
+ *          any application specific initialization (ie. hardware
+ *          initialization/setup, table initialization, power up
+ *          notificaiton ... ).
+ *
+ * @param   task_id - the ID assigned by TMOS.  This ID should be
+ *                    used to send messages and set timers.
+ *
+ * @return  none
+ */
+void Peripheral_Init()
+{
+    Peripheral_TaskID = TMOS_ProcessEventRegister(Peripheral_ProcessEvent);
+
+    /* Early boot diagnostics: reset reason / watchdog control / current image flag */
+    PRINT("APP BOOT: reset_status=0x%02X reset_flag=%u wdog_ctrl=0x%02X curr_image=%u\n",
+          (unsigned)R8_RESET_STATUS,
+          (unsigned)(R8_RESET_STATUS & RB_RESET_FLAG),
+          (unsigned)R8_RST_WDOG_CTRL,
+          (unsigned)CurrImageFlag);
+
+    touch_crypto_selftest();
+
+    // Setup the GAP Peripheral Role Profile
+    {
+        // For other hardware platforms, device starts advertising upon initialization
+        uint8_t initial_advertising_enable = TRUE;
+
+        // Set the GAP Role Parameters
+        GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(uint8_t), &initial_advertising_enable);
+        GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
+        GAPRole_SetParameter(GAPROLE_ADVERT_DATA, sizeof(advertData), advertData);
+
+        //PeripheralParamUpdate_t = (gapRolesParamUpdateCB_t *)PeripheralParamUpdate;
+
+        //PRINT( "PeripheralParamUpdate_t %08x \n",(int)PeripheralParamUpdate_t );
+
+        //GAPRole_PeripheralRegisterAppCBs( (gapRolesParamUpdateCB_t *)&PeripheralParamUpdate );
+    }
+
+    // Set advertising interval
+    {
+        uint16_t advInt = DEFAULT_ADVERTISING_INTERVAL;
+
+        GAP_SetParamValue(TGAP_DISC_ADV_INT_MIN, advInt);
+        GAP_SetParamValue(TGAP_DISC_ADV_INT_MAX, advInt);
+    }
+
+    // Setup the GAP Bond Manager
+  {
+      uint32_t passkey = 0; // passkey "000000"
+        uint8_t pairMode = GAPBOND_PAIRING_MODE_WAIT_FOR_REQ; // helan GAPBOND_PAIRING_MODE_WAIT_FOR_REQ;
+      uint8_t  mitm = FALSE;
+      uint8_t  bonding = FALSE;
+      uint8_t  ioCap = GAPBOND_IO_CAP_NO_INPUT_NO_OUTPUT;//GAPBOND_IO_CAP_DISPLAY_ONLY;
+      
+        GAPBondMgr_SetParameter(GAPBOND_PERI_DEFAULT_PASSCODE, sizeof(uint32_t), &passkey);
+        GAPBondMgr_SetParameter(GAPBOND_PERI_PAIRING_MODE, sizeof(uint8_t), &pairMode);
+        GAPBondMgr_SetParameter(GAPBOND_PERI_MITM_PROTECTION, sizeof(uint8_t), &mitm);
+        GAPBondMgr_SetParameter(GAPBOND_PERI_IO_CAPABILITIES, sizeof(uint8_t), &ioCap);
+        GAPBondMgr_SetParameter(GAPBOND_PERI_BONDING_ENABLED, sizeof(uint8_t), &bonding);
+    }
+
+
+    DevInfo_AddService();
+    OTA_AddService(GATT_ALL_SERVICES);
+    EVENT_AddService(GATT_ALL_SERVICES);
+    MODEGROUP1_AddService(GATT_ALL_SERVICES);
+    // MODEGROUP2_AddService(GATT_ALL_SERVICES);
+    MODESTATE1_AddService(GATT_ALL_SERVICES);
+    OTAProfile_AddService(GATT_ALL_SERVICES);
+
+    // Set the GAP Characteristics
+    GGS_SetParameter(GGS_DEVICE_NAME_ATT, GAP_DEVICE_NAME_LEN, attDeviceName);
+    
+    // 初始化特性000D（车机自定义名称）为设备名称
+    uint8_t customName[MODEGROUP1_CHAR1_LEN];
+    MODEGROUP1_GetParameter(MODEGROUP1_CHAR1, customName);
+    
+    // 如果特性000D为空，则设置为默认设备名称
+    if(customName[0] == 0)
+    {
+        MODEGROUP1_SetParameter(MODEGROUP1_CHAR1, strlen((char *)attDeviceName), attDeviceName);
+    }
+    
+    // 同步特性000D到设备名称
+    MODEGROUP1_GetParameter(MODEGROUP1_CHAR1, customName);
+    GGS_SetParameter(GGS_DEVICE_NAME_ATT, strlen((char *)customName), customName);
+
+//////////////////////////////////////////////////////////////////////
+    ModeControl_Init();
+    /* BYD OTA: init protocol state, bind task for ERASE/PARSE events, register CHAR2 notify */
+    BYD_OTA_Init();
+    BYD_OTA_SetTaskId(Peripheral_TaskID);
+
+//////////////////////////////////////////////////////////////////////
+    OTA_RegisterAppCBs(&Peripheral_OTACBs);
+    BYD_OTA_RegisterNotify(OTA_Char2Notify);
+    EVENT_RegisterAppCBs(&Peripheral_EVENTCBs);
+    MODEGROUP1_RegisterAppCBs(&Peripheral_MODEGROUP1CBs);
+    // MODEGROUP2_RegisterAppCBs(&Peripheral_MODEGROUP2CBs);
+    MODESTATE1_RegisterAppCBs(&Peripheral_MODESTATE1CBs);
+    //  Register callback with OTAGATTprofile
+    OTAProfile_RegisterAppCBs(&Peripheral_OTA_IAPProfileCBs);
+
+    // Setup a delayed profile startup
+    tmos_set_event(Peripheral_TaskID, SBP_START_DEVICE_EVT);
+}
+
+void PeripheralParamUpdate(uint16_t connInterval, uint16_t connSlaveLatency, uint16_t connTimeout)
+{
+    PRINT("update %d %d %d \n", connInterval, connSlaveLatency, connTimeout);
+
+    //		GAPRole_SendUpdateParam( DEFAULT_DESIRED_MIN_CONN_INTERVAL, DEFAULT_DESIRED_MAX_CONN_INTERVAL,
+    //                                 DEFAULT_DESIRED_SLAVE_LATENCY, DEFAULT_DESIRED_CONN_TIMEOUT, GAPROLE_NO_ACTION );
+}
+
+/*********************************************************************
+ * @fn      Peripheral_ProcessEvent
+ *
+ * @brief   Peripheral Application Task event processor.  This function
+ *          is called to process all events for the task.  Events
+ *          include timers, messages and any other user defined events.
+ *
+ * @param   task_id  - The TMOS assigned task ID.
+ * @param   events - events to process.  This is a bit map and can
+ *                   contain more than one event.
+ *
+ * @return  events not processed
+ */
+uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
+{
+    //  VOID task_id; // TMOS required parameter that isn't used in this function
+
+    if(events & SYS_EVENT_MSG)
+    {
+        uint8_t *pMsg;
+
+        if((pMsg = tmos_msg_receive(Peripheral_TaskID)) != NULL)
+        {
+            Peripheral_ProcessTMOSMsg((tmos_event_hdr_t *)pMsg);
+            // Release the TMOS message
+            tmos_msg_deallocate(pMsg);
+        }
+        // return unprocessed events
+        return (events ^ SYS_EVENT_MSG);
+    }
+
+    if(events & SBP_START_DEVICE_EVT)
+    {
+        // Start the Device
+        GAPRole_PeripheralStartDevice(Peripheral_TaskID, &Peripheral_BondMgrCBs, &Peripheral_PeripheralCBs);
+        // Set timer for first periodic event
+        tmos_start_task(Peripheral_TaskID, SBP_PERIODIC_EVT, SBP_PERIODIC_EVT_PERIOD);
+        // 启动上报定时器
+        tmos_start_task(Peripheral_TaskID, OTA_STATUS_REPORT_EVT, OTA_STATUS_REPORT_PERIOD);
+        tmos_start_task(Peripheral_TaskID, BRIGHTNESS_REPORT_EVT, BRIGHTNESS_REPORT_PERIOD);
+        return (events ^ SBP_START_DEVICE_EVT);
+    }
+
+    if(events & SBP_PERIODIC_EVT)
+    {
+        // Restart timer
+        if(SBP_PERIODIC_EVT_PERIOD)
+        {
+            tmos_start_task(Peripheral_TaskID, SBP_PERIODIC_EVT, SBP_PERIODIC_EVT_PERIOD);
+        }
+        // Perform periodic application task
+       // performPeriodicTask();
+        return (events ^ SBP_PERIODIC_EVT);
+    }
+
+    if(events & BYD_OTA_ERASE_EVT)
+    {
+        /* BYD OTA: erase one block per task tick; re-arm event until completed */
+        if(BYD_OTA_ProcessEraseEvent())
+            BYD_OTA_ArmEraseEvent();
+        return (events ^ BYD_OTA_ERASE_EVT);
+    }
+
+    if(events & BYD_OTA_PARSE_EVT)
+    {
+        /* BYD OTA: frame assembly, CRC, flash write, and response in task context */
+        BYD_OTA_ProcessParseEvent();
+        return (events ^ BYD_OTA_PARSE_EVT);
+    }
+
+    if(events & MODEGROUP1_FANOUT_NOTIFY_EVT)
+    {
+        modegroup1_fanout_notify_step();
+        return (events ^ MODEGROUP1_FANOUT_NOTIFY_EVT);
+    }
+
+    if(events & BYD_STATE2_CONNECT_SYNC_EVT)
+    {
+#if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
+        if(peripheralConnList.connHandle != INVALID_CONNHANDLE && !g_connectSyncSent)
+        {
+            uint16_t cccd = MODESTATE1_GetChar3NotifyCfg(peripheralConnList.connHandle);
+            if(cccd & GATT_CLIENT_CFG_NOTIFY)
+            {
+                BYD_TLOG_STATE2("State2 connect notify: CHAR3 CCCD ready, send one full sync\n");
+                /* Connect-time requirement: only one full State2 notify (0x0018), no 6-param fanout. */
+                notify_state2_sync_snapshot(0x00);
+                g_connectSyncSent = 1u;
+            }
+            else
+            {
+                g_connectSyncCheckCnt++;
+                if((g_connectSyncCheckCnt <= 5u) || ((g_connectSyncCheckCnt % 20u) == 0u))
+                {
+                    BYD_TLOG_STATE2("State2 connect notify wait CCCD: cfg=0x%04X try=%u\n",
+                          (unsigned)cccd,
+                          (unsigned)g_connectSyncCheckCnt);
+                }
+                tmos_start_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT, BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS);
+            }
+        }
+#endif
+        return (events ^ BYD_STATE2_CONNECT_SYNC_EVT);
+    }
+
+    /* WCH 原厂 OTA IAP：与 11 示例工程 OTA_FLASH_ERASE_EVT 逻辑一致（未完成时 return(events) 保持事件位） */
+    if(events & OTA_FLASH_ERASE_EVT)
+    {
+        uint8_t status;
+
+        PRINT("ERASE:%08x num:%d\r\n", (int)(EraseAdd + EraseBlockCnt * FLASH_BLOCK_SIZE), (int)EraseBlockCnt);
+        status = FLASH_ROM_ERASE(EraseAdd + EraseBlockCnt * FLASH_BLOCK_SIZE, FLASH_BLOCK_SIZE);
+
+        if(status != SUCCESS)
+        {
+            OTA_IAP_SendCMDDealSta(status);
+            return (events ^ OTA_FLASH_ERASE_EVT);
+        }
+
+        EraseBlockCnt++;
+
+        if(EraseBlockCnt >= EraseBlockNum)
+        {
+            PRINT("ERASE Complete\r\n");
+            OTA_IAP_SendCMDDealSta(status);
+            return (events ^ OTA_FLASH_ERASE_EVT);
+        }
+
+        return (events);
+    }
+
+    // OTA状态上报事件
+    if(0)//(events & OTA_STATUS_REPORT_EVT)
+    {
+        // 每一秒主动上报OTA状态
+        if(peripheralConnList.connHandle != INVALID_CONNHANDLE)
+        {
+            OTA_Char4Notify(&g_otaStatus, 1);
+        }
+        // 重启定时器
+        tmos_start_task(Peripheral_TaskID, OTA_STATUS_REPORT_EVT, OTA_STATUS_REPORT_PERIOD);
+        return (events ^ OTA_STATUS_REPORT_EVT);
+    }
+
+    // 亮度上报事件
+    if(0)//(events & BRIGHTNESS_REPORT_EVT)
+    {
+        // 主动上报亮度百分比
+        if(peripheralConnList.connHandle != INVALID_CONNHANDLE)
+        {
+            MODEGROUP1_Char15Notify(&g_brightness, 1);
+        }
+        // 重启定时器
+        tmos_start_task(Peripheral_TaskID, BRIGHTNESS_REPORT_EVT, BRIGHTNESS_REPORT_PERIOD);
+        return (events ^ BRIGHTNESS_REPORT_EVT);
+    }
+
+    // 触摸滑动条上报事件
+    if(0)//(events & TOUCH_SLIDE_REPORT_EVT)
+    {
+        // 每300ms上报一次增量值
+        if(peripheralConnList.connHandle != INVALID_CONNHANDLE && g_touchSlideSteps > 0)
+        {
+            uint8_t slideData[2] = {g_touchSlideDirection, g_touchSlideSteps};
+            MODEGROUP1_Char19Notify(slideData, 2);
+            g_touchSlideSteps = 0; // 清零，等待下一次滑动
+        }
+        // 重启定时器
+        tmos_start_task(Peripheral_TaskID, TOUCH_SLIDE_REPORT_EVT, TOUCH_SLIDE_REPORT_PERIOD);
+        return (events ^ TOUCH_SLIDE_REPORT_EVT);
+    }
+    return 0;
+}
+/*********************************************************************
+ * @fn      Peripheral_ProcessTMOSMsg
+ *
+ * @brief   Process an incoming task message.
+ *
+ * @param   pMsg - message to process
+ *
+ * @return  none
+ */
+static void Peripheral_ProcessTMOSMsg(tmos_event_hdr_t *pMsg)
+{
+    switch(pMsg->event)
+    {
+        default:
+            break;
+    }
+}
+
+/*********************************************************************
+ * @fn      peripheralStateNotificationCB
+ *
+ * @brief   Notification from the profile of a state change.
+ *
+ * @param   newState - new state
+ *
+ * @return  none
+ */
+static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEvent_t *pEvent)
+{
+    switch(newState)
+    {
+        case GAPROLE_STARTED:
+            PRINT("Initialized..\n");
+            break;
+
+        case GAPROLE_ADVERTISING:
+            PRINT("Advertising..\n");
+            break;
+
+        case GAPROLE_CONNECTED:
+        {
+            gapEstLinkReqEvent_t *event = (gapEstLinkReqEvent_t *)pEvent;
+            uint16_t              conn_interval = 0;
+
+            conn_interval = event->connInterval;
+            PRINT("Connected.. \n");
+            peripheralConnList.connHandle = event->connectionHandle;
+            peripheralConnList.connInterval = event->connInterval;
+            peripheralConnList.connSlaveLatency = event->connLatency;
+            peripheralConnList.connTimeout = event->connTimeout;
+            peripheralMTU = ATT_MTU_SIZE;
+            {
+                uint16_t m = ATT_GetMTU(event->connectionHandle);
+                if(m >= ATT_MTU_SIZE)
+                    peripheralMTU = m;
+                PRINT("BLE link: conn=0x%04X interval=%u latency=%u timeout=%u mtu=%u max_write=%u\n",
+                      (unsigned)event->connectionHandle,
+                      (unsigned)event->connInterval,
+                      (unsigned)event->connLatency,
+                      (unsigned)event->connTimeout,
+                      (unsigned)peripheralMTU,
+                      (unsigned)(peripheralMTU - 3u));
+            }
+            /* Spec: if MTU <= 23, disconnect this connection. */
+            if(peripheralMTU <= ATT_MTU_SIZE)
+            {
+                PRINT("BLE link: MTU too small (%u), terminate link\n", (unsigned)peripheralMTU);
+                (void)GAPRole_TerminateLink(event->connectionHandle);
+                break;
+            }
+            tmos_start_task(Peripheral_TaskID, SBP_PERIODIC_EVT, SBP_PERIODIC_EVT_PERIOD);
+            /* Ensure 0x0018 read returns current state right after link up. */
+            refresh_state2_read_cache(0x00);
+            /* 连接后等待 0x0018 CCCD 就绪，再单次发送全量同步。 */
+            g_connectSyncSent = 0u;
+            g_connectSyncCheckCnt = 0u;
+            tmos_start_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT, BYD_STATE2_CONNECT_SYNC_DELAY_MS);
+            // if(conn_interval > DEFAULT_DESIRED_MAX_CONN_INTERVAL)
+            // {
+            //     PRINT("Send Update\r\n");
+            //     GAPRole_PeripheralConnParamUpdateReq(event->connectionHandle,
+            //                                          DEFAULT_DESIRED_MIN_CONN_INTERVAL,
+            //                                          DEFAULT_DESIRED_MAX_CONN_INTERVAL,
+            //                                          DEFAULT_DESIRED_SLAVE_LATENCY,
+            //                                          DEFAULT_DESIRED_CONN_TIMEOUT,
+            //                                          Peripheral_TaskID);
+            // }
+            break;
+        }
+        case GAPROLE_CONNECTED_ADV:
+            PRINT("Connected Advertising..\n");
+            break;
+        case GAPROLE_WAITING:
+        {
+            BYD_OTA_OnLinkDisconnected();
+
+             peripheralConnList.connHandle = GAP_CONNHANDLE_INIT;
+             peripheralConnList.connInterval = 0;
+             peripheralConnList.connSlaveLatency = 0;
+             peripheralConnList.connTimeout = 0;
+            uint8_t initial_advertising_enable = TRUE;
+            // Set the GAP Role Parameters
+            GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(uint8_t), &initial_advertising_enable);
+             tmos_stop_task(Peripheral_TaskID, SBP_PERIODIC_EVT);
+             tmos_stop_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT);
+             g_connectSyncSent = 0u;
+             g_connectSyncCheckCnt = 0u;
+
+            PRINT("Disconnected..\n");
+        }
+        break;
+
+        case GAPROLE_ERROR:
+            PRINT("Error..\n");
+            break;
+
+        default:
+            break;
+    }
+}
+
+/*********************************************************************
+ * @fn      performPeriodicTask
+ *
+ * @brief   Perform a periodic application task. This function gets
+ *          called every five seconds as a result of the SBP_PERIODIC_EVT
+ *          TMOS event. In this example, the value of the third
+ *          characteristic in the SimpleGATTProfile service is retrieved
+ *          from the profile, and then copied into the value of the
+ *          the fourth characteristic.
+ *
+ * @param   none
+ *
+ * @return  none
+ */
+static void performPeriodicTask(void)
+{
+    uint8_t test_char[1] = {0x55};
+    OTA_Char2Notify(test_char, 1);
+    OTA_Char3Notify(test_char, 1);
+    OTA_Char4Notify(test_char, 1);
+    EVENT_Char3Notify(test_char, 1);
+    MODEGROUP1_Char1Notify(test_char, 1);
+    MODEGROUP1_Char5Notify(test_char, 1);
+    MODEGROUP1_Char7Notify(test_char, 1);
+    MODEGROUP1_Char9Notify(test_char, 1);
+    {
+        uint8_t test_char11[18] = "FFFFFF0000FFFFFF00";
+        MODEGROUP1_Char11Notify(test_char11, 18);
+    }
+    MODEGROUP1_Char13Notify(test_char, 1);
+    MODEGROUP1_Char15Notify(test_char, 1);
+    MODEGROUP1_Char17Notify(test_char, 1);
+    MODEGROUP1_Char19Notify(test_char, 1);
+    MODEGROUP1_Char20Notify(test_char, 1);
+    MODESTATE1_Char1Notify(test_char, 1);
+    MODESTATE1_Char3Notify(test_char, 1);
+}
+
+
+
+/*********************************************************************
+ * @fn      simpleProfileChangeCB
+ *
+ * @brief   Callback from Profile indicating a value change
+ *
+ * @param   paramID - parameter ID of the value that was changed.
+ *
+ * @return  none
+ */
+static void simpleProfileChangeCB(uint8_t paramID)
+{
+    uint8_t newValue;
+
+    switch(paramID)
+    {
+        case SIMPLEPROFILE_CHAR1:
+            PRINT("profile ChangeCB CHAR1..\n");
+            SimpleProfile_GetParameter(SIMPLEPROFILE_CHAR1, &newValue);
+            break;
+
+        case SIMPLEPROFILE_CHAR3:
+            PRINT("profile ChangeCB CHAR3..\n");
+            SimpleProfile_GetParameter(SIMPLEPROFILE_CHAR3, &newValue);
+            break;
+
+        default:
+            // should not reach here!
+            break;
+    }
+}
+
+/*********************************************************************
+ * @fn      OTA_IAP_SendData
+ *
+ * @brief   OTA IAP�������ݣ�ʹ��ʱ����20�ֽ�����
+ *
+ * @param   p_send_data - �������ݵ�ָ��
+ * @param   send_len    - �������ݵĳ���
+ *
+ * @return  none
+ */
+void OTA_IAP_SendData(uint8_t *p_send_data, uint8_t send_len)
+{
+    OTAProfile_SendData(OTAPROFILE_CHAR, p_send_data, send_len);
+}
+
+/*********************************************************************
+ * @fn      OTA_IAP_SendCMDDealSta
+ *
+ * @brief   OTA IAPִ�е�״̬����
+ *
+ * @param   deal_status - ���ص�״̬
+ *
+ * @return  none
+ */
+void OTA_IAP_SendCMDDealSta(uint8_t deal_status)
+{
+    uint8_t send_buf[2];
+
+    send_buf[0] = deal_status;
+    send_buf[1] = 0;
+    OTA_IAP_SendData(send_buf, 2);
+}
+
+/*********************************************************************
+ * @fn      OTA_IAP_CMDErrDeal
+ *
+ * @brief   OTA IAP�쳣�����봦��
+ *
+ * @return  none
+ */
+void OTA_IAP_CMDErrDeal(void)
+{
+    OTA_IAP_SendCMDDealSta(0xfe);
+}
+
+/*********************************************************************
+ * @fn      SwitchImageFlag
+ *
+ * @brief   �л�dataflash���ImageFlag
+ *
+ * @param   new_flag    - �л���ImageFlag
+ *
+ * @return  none
+ */
+void SwitchImageFlag(uint8_t new_flag)
+{
+    uint16_t i;
+    uint32_t ver_flag;
+
+    /* ��ȡ��һ�� */
+    EEPROM_READ(OTA_DATAFLASH_ADD, (uint32_t *)&block_buf[0], 4);
+
+    /* ������һ�� */
+    EEPROM_ERASE(OTA_DATAFLASH_ADD, EEPROM_PAGE_SIZE);
+
+    /* ����Image��Ϣ */
+    block_buf[0] = new_flag;
+
+    /* ���DataFlash */
+    EEPROM_WRITE(OTA_DATAFLASH_ADD, (uint32_t *)&block_buf[0], 4);
+}
+
+/*********************************************************************
+ * @fn      DisableAllIRQ
+ *
+ * @brief   �ر����е��ж�
+ *
+ * @return  none
+ */
+void DisableAllIRQ(void)
+{
+    SYS_DisableAllIrq(NULL);
+}
+
+/*********************************************************************
+ * @fn      Rec_OTA_IAP_DataDeal
+ *
+ * @brief   ���յ�OTA���ݰ�����
+ *
+ * @return  none
+ */
+void Rec_OTA_IAP_DataDeal(void)
+{
+    switch(iap_rec_data.other.buf[0])
+    {
+        /* ��� */
+        case CMD_IAP_PROM:
+        {
+            uint32_t i;
+            uint8_t  status;
+
+            OpParaDataLen = iap_rec_data.program.len;
+            OpAdd = (uint32_t)(iap_rec_data.program.addr[0]);
+            OpAdd |= ((uint32_t)(iap_rec_data.program.addr[1]) << 8);
+            OpAdd = OpAdd * 16;
+
+            OpAdd += IMAGE_A_SIZE;
+
+            PRINT("IAP_PROM: %08x len:%d \r\n", (int)OpAdd, (int)OpParaDataLen);
+
+            /* ��ǰ��ImageA��ֱ�ӱ�� */
+            status = FLASH_ROM_WRITE(OpAdd, iap_rec_data.program.buf, (uint16_t)OpParaDataLen);
+            if(status)             PRINT("IAP_PROM err \r\n");
+            OTA_IAP_SendCMDDealSta(status);
+            break;
+        }
+        /* ���� -- ������������������ */
+        case CMD_IAP_ERASE:
+        {
+            OpAdd = (uint32_t)(iap_rec_data.erase.addr[0]);
+            OpAdd |= ((uint32_t)(iap_rec_data.erase.addr[1]) << 8);
+            OpAdd = OpAdd * 16;
+
+            OpAdd += IMAGE_A_SIZE;
+
+            EraseBlockNum = (uint32_t)(iap_rec_data.erase.block_num[0]);
+            EraseBlockNum |= ((uint32_t)(iap_rec_data.erase.block_num[1]) << 8);
+            EraseAdd = OpAdd;
+            EraseBlockCnt = 0;
+
+            /* ����ͷ��ڲ�������0 */
+            VerifyStatus = 0;
+
+            PRINT("IAP_ERASE start:%08x num:%d\r\n", (int)OpAdd, (int)EraseBlockNum);
+
+            if(EraseAdd < IMAGE_B_START_ADD || (EraseAdd + (EraseBlockNum - 1) * FLASH_BLOCK_SIZE) > IMAGE_ROM_START_ADD)
+            {
+                OTA_IAP_SendCMDDealSta(0xFF);
+            }
+            else
+            {
+                /* �������� */
+                tmos_set_event(Peripheral_TaskID, OTA_FLASH_ERASE_EVT);
+            }
+            break;
+        }
+        /* У�� */
+        case CMD_IAP_VERIFY:
+        {
+            uint32_t i;
+            uint8_t  status = 0;
+
+            OpParaDataLen = iap_rec_data.verify.len;
+
+            OpAdd = (uint32_t)(iap_rec_data.verify.addr[0]);
+            OpAdd |= ((uint32_t)(iap_rec_data.verify.addr[1]) << 8);
+            OpAdd = OpAdd * 16;
+
+            OpAdd += IMAGE_A_SIZE;
+            PRINT("IAP_VERIFY: %08x len:%d \r\n", (int)OpAdd, (int)OpParaDataLen);
+
+            /* ��ǰ��ImageA��ֱ�Ӷ�ȡImageBУ�� */
+            status = FLASH_ROM_VERIFY(OpAdd, iap_rec_data.verify.buf, OpParaDataLen);
+            if(status)
+            {
+                PRINT("IAP_VERIFY err \r\n");
+            }
+            VerifyStatus |= status;
+            OTA_IAP_SendCMDDealSta(VerifyStatus);
+            break;
+        }
+        /* ��̽��� */
+        case CMD_IAP_END:
+        {
+            PRINT("IAP_END \r\n");
+
+            /* ��ǰ����ImageA */
+            /* �رյ�ǰ����ʹ���жϣ����߷���һ��ֱ��ȫ���ر� */
+            DisableAllIRQ();
+
+            /* �޸�DataFlash���л���ImageIAP */
+            SwitchImageFlag(IMAGE_IAP_FLAG);
+
+            /* �ȴ���ӡ��� ����λ*/
+            mDelaymS(10);
+            SYS_ResetExecute();
+
+            break;
+        }
+        case CMD_IAP_INFO:
+        {
+            uint8_t send_buf[20];
+
+            PRINT("IAP_INFO \r\n");
+
+            /* IMAGE FLAG（与 WCH 示例一致：固定上报 IMAGE_B_FLAG） */
+            send_buf[0] = IMAGE_B_FLAG;
+
+            /* IMAGE_SIZE */
+            send_buf[1] = (uint8_t)(IMAGE_SIZE & 0xff);
+            send_buf[2] = (uint8_t)((IMAGE_SIZE >> 8) & 0xff);
+            send_buf[3] = (uint8_t)((IMAGE_SIZE >> 16) & 0xff);
+            send_buf[4] = (uint8_t)((IMAGE_SIZE >> 24) & 0xff);
+
+            /* BLOCK SIZE */
+            send_buf[5] = (uint8_t)(FLASH_BLOCK_SIZE & 0xff);
+            send_buf[6] = (uint8_t)((FLASH_BLOCK_SIZE >> 8) & 0xff);
+
+            send_buf[7] = CHIP_ID&0xFF;
+            send_buf[8] = (CHIP_ID>>8)&0xFF;
+            /* ����Ҫ������ */
+
+            /* ������Ϣ */
+            OTA_IAP_SendData(send_buf, 20);
+
+            break;
+        }
+
+        default:
+        {
+            OTA_IAP_CMDErrDeal();
+            break;
+        }
+    }
+}
+
+/*********************************************************************
+ * @fn      OTA_IAPReadDataComplete
+ *
+ * @brief   OTA ���ݶ�ȡ��ɴ���
+ *
+ * @param   index   - OTA ͨ�����
+ *
+ * @return  none
+ */
+void OTA_IAPReadDataComplete(unsigned char index)
+{
+    PRINT("OTA Send Comp \r\n");
+}
+
+/*********************************************************************
+ * @fn      OTA_IAPWriteData
+ *
+ * @brief   OTA ͨ�����ݽ�����ɴ���
+ *
+ * @param   index   - OTA ͨ�����
+ * @param   p_data  - д�������
+ * @param   w_len   - д��ĳ���
+ *
+ * @return  none
+ */
+void OTA_IAPWriteData(unsigned char index, unsigned char *p_data, unsigned char w_len)
+{
+    unsigned char  rec_len;
+    unsigned char *rec_data;
+
+    rec_len = w_len;
+    rec_data = p_data;
+    tmos_memcpy((unsigned char *)&iap_rec_data, rec_data, rec_len);
+    Rec_OTA_IAP_DataDeal();
+}
+
+
+
+
+static void OTA_Char2Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    uint16_t effMtu = ATT_MTU_SIZE;
+
+    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+       peripheralConnList.connHandle != INVALID_CONNHANDLE)
+    {
+        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+        if(m >= ATT_MTU_SIZE)
+            effMtu = m;
+    }
+    else if(peripheralMTU >= ATT_MTU_SIZE)
+        effMtu = peripheralMTU;
+
+    if(len > (effMtu - 3u))
+    {
+        PRINT("BYD OTA CHAR2 notify drop: len=%u effMtu=%u max_pdu=%u\n",
+              (unsigned)len, (unsigned)effMtu, (unsigned)(effMtu - 3u));
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(OTA_Notify_CHAR2(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            PRINT("BYD OTA CHAR2 notify send fail len=%u\n", (unsigned)len);
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+    else
+        PRINT("BYD OTA CHAR2 GATT_bm_alloc fail len=%u\n", (unsigned)len);
+}
+
+static void OTA_Char3Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if(len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(OTA_Notify_CHAR3(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+}
+
+static void OTA_Char4Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if(len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(OTA_Notify_CHAR4(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+}
+
+static void EVENT_Char2Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if(len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(EVENT_Notify_CHAR2(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+}
+
+static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if(len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(EVENT_Notify_CHAR3(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+}
+
+static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if(len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(MODEGROUP1_Notify_CHAR1(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char5Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        {
+            bStatus_t st = MODEGROUP1_Notify_CHAR5(peripheralConnList.connHandle, &noti);
+            if(st != SUCCESS)
+            {
+                PRINT("MODEGROUP1 notify CHAR5 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
+                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            }
+            else
+            {
+                PRINT("MODEGROUP1 notify CHAR5 ok: v=%u\n", (unsigned)pValue[0]);
+            }
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char7Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        {
+            bStatus_t st = MODEGROUP1_Notify_CHAR7(peripheralConnList.connHandle, &noti);
+            if(st != SUCCESS)
+            {
+                PRINT("MODEGROUP1 notify CHAR7 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
+                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            }
+            else
+            {
+                PRINT("MODEGROUP1 notify CHAR7 ok: v=%u\n", (unsigned)pValue[0]);
+            }
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char9Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        {
+            bStatus_t st = MODEGROUP1_Notify_CHAR9(peripheralConnList.connHandle, &noti);
+            if(st != SUCCESS)
+            {
+                PRINT("MODEGROUP1 notify CHAR9 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
+                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            }
+            else
+            {
+                PRINT("MODEGROUP1 notify CHAR9 ok: v=%u\n", (unsigned)pValue[0]);
+            }
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char11Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        {
+            bStatus_t st = MODEGROUP1_Notify_CHAR11(peripheralConnList.connHandle, &noti);
+            if(st != SUCCESS)
+            {
+                PRINT("MODEGROUP1 notify CHAR11 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
+                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            }
+            else
+            {
+                PRINT("MODEGROUP1 notify CHAR11 ok: %.18s\n", (char *)pValue);
+            }
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char13Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        {
+            bStatus_t st = MODEGROUP1_Notify_CHAR13(peripheralConnList.connHandle, &noti);
+            if(st != SUCCESS)
+            {
+                PRINT("MODEGROUP1 notify CHAR13 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
+                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            }
+            else
+            {
+                PRINT("MODEGROUP1 notify CHAR13 ok: v=%u\n", (unsigned)pValue[0]);
+            }
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char15Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        {
+            bStatus_t st = MODEGROUP1_Notify_CHAR15(peripheralConnList.connHandle, &noti);
+            if(st != SUCCESS)
+            {
+                PRINT("MODEGROUP1 notify CHAR15 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
+                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            }
+            else
+            {
+                PRINT("MODEGROUP1 notify CHAR15 ok: v=%u\n", (unsigned)pValue[0]);
+            }
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char17Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(MODEGROUP1_Notify_CHAR17(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char19Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(MODEGROUP1_Notify_CHAR19(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+
+}
+
+static void MODEGROUP1_Char20Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(MODEGROUP1_Notify_CHAR20(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+}
+
+
+static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    if (len > (peripheralMTU - 3))
+    {
+        PRINT("Too large noti\n");
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(MODESTATE1_Notify_CHAR1(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+    }
+
+}
+
+static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    uint16_t effMtu = ATT_MTU_SIZE;
+    bStatus_t st;
+    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+       peripheralConnList.connHandle != INVALID_CONNHANDLE)
+    {
+        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+        if(m >= ATT_MTU_SIZE)
+            effMtu = m;
+    }
+    else if(peripheralMTU >= ATT_MTU_SIZE)
+        effMtu = peripheralMTU;
+
+    if(len > (effMtu - 3u))
+    {
+        BYD_TLOG_STATE2("State2 notify drop: len=%u effMtu=%u max_pdu=%u\n",
+              (unsigned)len, (unsigned)effMtu, (unsigned)(effMtu - 3u));
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        st = MODESTATE1_Notify_CHAR3(peripheralConnList.connHandle, &noti);
+        if(st != SUCCESS)
+        {
+            BYD_TLOG_STATE2("State2 notify send failed: st=0x%02X len=%u\n",
+                  (unsigned)st, (unsigned)len);
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+        else
+        {
+            BYD_TLOG_STATE2("State2 notify send ok: len=%u\n", (unsigned)len);
+        }
+    }
+
+}
+
+void Peripheral_SetOTAStatus(uint8_t status)
+{
+    g_otaStatus = status;
+}
+
+/*********************************************************************
+ * @fn      OTAChangeCB
+ *
+ * @brief   BYD OTA: CHAR1 receives FE FE protocol frames; responses via CHAR2 notify.
+ *          Parsing and flash writes are executed in task events.
+ */
+static void OTAChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
+{
+    switch(paramID)
+    {
+        case OTA_CHAR1:
+        {
+            uint16_t mtu_now = ATT_MTU_SIZE;
+            if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+               peripheralConnList.connHandle != INVALID_CONNHANDLE)
+            {
+                uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+                if(m >= ATT_MTU_SIZE)
+                    mtu_now = m;
+            }
+            PRINT("BYD OTA CHAR1 write: len=%u mtu=%u max_write=%u\n",
+                  (unsigned)len, (unsigned)mtu_now, (unsigned)(mtu_now - 3u));
+            BYD_OTA_OnChar1Write(pValue, len);
+            break;
+        }
+
+        case OTA_CHAR3:
+            PRINT("OTA ChangeCB CHAR3 (OTA能力) capability=%d\n", pValue[0]);
+            OTA_SetParameter(OTA_CHAR3, 1, pValue);
+            OTA_Char3Notify(pValue, 1);
+            break;
+
+        case OTA_CHAR5:
+            PRINT("OTA ChangeCB CHAR5 partition=%d\n", pValue[0]);
+            OTA_SetParameter(OTA_CHAR5, 1, pValue);
+            break;
+
+        case OTA_CHAR2:
+            PRINT("OTA CHAR2 write len=%d (unexpected)\n", len);
+            break;
+    }
+}
+
+
+static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
+{
+    switch(paramID)
+    {
+        case EVENT_CHAR1: // 触摸滑动条请求，具体定义见事件类型（单击/双击/长按/上滑/下滑）
+        {
+            uint8_t newValue[OTA_CHAR1_LEN];
+            tmos_memcpy(newValue, pValue, len);
+            PRINT("EVENT ChangeCB CHAR1 (触摸滑动条请求).. \n");
+            
+            PRINT("EventData: len=%d\n",len);
+            for(int i = 0; i < len && i < 16; i++)
+            {
+                PRINT("  [%d]: 0x%02X\n", i, newValue[i]);
+            }
+
+            if(len >= 14u && newValue[0] == TOUCH_FRM_HDR0 && newValue[1] == TOUCH_FRM_HDR1 && newValue[2] == TOUCH_FRM_HDR2)
+            {
+                uint8_t flags = 0u;
+                uint8_t seq = 0u;
+                uint16_t opcode = 0u;
+                uint16_t payload_len = 0u;
+                const uint8_t *payload = NULL;
+                if(!touch_parse_frame_header(newValue, len, &flags, &seq, &opcode, &payload, &payload_len))
+                {
+                    touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
+                    break;
+                }
+                if(opcode == TOUCH_OP_QUERY_CAP)
+                {
+                    touch_send_dev_cap_resp(seq);
+                }
+                else if(opcode == TOUCH_OP_GW_INIT_CHL)
+                {
+                    if(!touch_handle_gw_init(payload, payload_len, seq))
+                        PRINT("EVENT GW_INIT_CHL handle failed\n");
+                }
+                else if(opcode == TOUCH_OP_AUTH_RESULT)
+                {
+                    uint16_t l = 0u;
+                    const uint8_t *p = touch_find_tlv(payload, payload_len, TOUCH_TLV_AUTH_RESULT, &l);
+                    if(p && l == 1u && p[0] == 0x01u)
+                    {
+                        g_touchSecureReady = 1u;
+                        g_touchHandshakeDone = 1u;
+                        PRINT("EVENT AUTH_RESULT: secure_ready=1\n");
+                    }
+                    else
+                    {
+                        touch_reset_handshake_state();
+                        PRINT("EVENT AUTH_RESULT: secure_ready=0\n");
+                    }
+                }
+                else if(opcode == TOUCH_OP_DEV_OP_PUSH)
+                {
+                    if((flags & TOUCH_FLAG_ENC) != 0u)
+                    {
+                        uint8_t plain[16];
+                        uint16_t plain_len = 0u;
+                        if(!touch_decrypt_event_payload(payload, payload_len, plain, &plain_len))
+                        {
+                            touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_HANDSHAKE_INCOMPLETE);
+                            break;
+                        }
+                        PRINT("EVENT Request1 decrypt ok, len=%u\n", (unsigned)plain_len);
+                    }
+                    else
+                    {
+                        PRINT("EVENT Request1 plaintext payload len=%u\n", (unsigned)payload_len);
+                    }
+                }
+                else
+                {
+                    touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
+                }
+            }
+            
+            // 处理触摸事件
+            // TODO: 根据具体的事件类型实现相应的功能
+            break;
+        }
+        default:
+            // should not reach here!
+            break;
+    }
+}
+
+/* 车机将 9 字节 RGB 以 UTF-8 或十六进制文本下发时可能变为 18 字节：
+ * - 方式 A：18 个 ASCII 十六进制字符（如 "FF00AA..."），每 2 字符还原 1 字节；
+ * - 方式 B：9 个 Unicode 码点经 UTF-8 编码共 18 字节（常见于每字节≥0x80 时为 2 字节/码点），
+ *   解码后取各码点低 8 位作为 RGB 字节。
+ * len==9 时仍按原始二进制兼容旧行为。
+ */
+static uint8_t char11_hex_nibble(uint8_t c)
+{
+    if (c >= '0' && c <= '9')
+        return (uint8_t)(c - '0');
+    if (c >= 'A' && c <= 'F')
+        return (uint8_t)(c - 'A' + 10);
+    if (c >= 'a' && c <= 'f')
+        return (uint8_t)(c - 'a' + 10);
+    return 0xFF;
+}
+
+static uint16_t sync_crc16_payload16(const uint8_t *data16)
+{
+    uint16_t crc = 0xFFFF;
+    uint8_t i, j;
+    for(i = 0; i < 16u; i++)
+    {
+        crc ^= data16[i];
+        for(j = 0; j < 8u; j++)
+        {
+            if(crc & 1u)
+                crc = (uint16_t)((crc >> 1) ^ 0xA001u);
+            else
+                crc >>= 1;
+        }
+    }
+    return crc;
+}
+
+static uint16_t read_be16_u8(const uint8_t *p)
+{
+    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
+}
+
+static void write_be16_u8(uint8_t *p, uint16_t v)
+{
+    p[0] = (uint8_t)(v >> 8);
+    p[1] = (uint8_t)(v & 0xFFu);
+}
+
+static uint8_t parse_state2_sync_payload(const uint8_t *in, uint16_t len, uint8_t out16[16], uint8_t *seq, uint8_t *hadFrame)
+{
+    if(len >= 30u &&
+       in[0] == 0xA9u && in[1] == 0xCEu && in[2] == 0x31u &&
+       in[len - 1u] == 0x4Eu)
+    {
+        uint16_t payloadLen = read_be16_u8(&in[9]);
+        uint16_t totalLen = (uint16_t)(11u + payloadLen + 1u);
+        if(payloadLen >= 18u && totalLen == len)
+        {
+            uint16_t rxCrc = read_be16_u8(&in[27]);
+            uint16_t calcCrc = sync_crc16_payload16(&in[11]);
+            if(rxCrc == calcCrc)
+            {
+                tmos_memcpy(out16, &in[11], 16);
+                *seq = in[6];
+                *hadFrame = 1u;
+                return 1u;
+            }
+        }
+        /* Frame-shaped payload with bad CRC/len must be rejected.
+         * Do not fall back to raw16, otherwise header bytes may be mis-applied as state.
+         */
+        return 0u;
+    }
+
+    /* Raw payload mode: only accept exact 16 bytes. */
+    if(len == 16u)
+    {
+        tmos_memcpy(out16, in, 16);
+        *seq = 0u;
+        *hadFrame = 0u;
+        return 1u;
+    }
+    return 0u;
+}
+
+static uint16_t build_state2_sync_response_frame(uint8_t *out, uint8_t seq, const uint8_t payload16[16])
+{
+    uint16_t crc = sync_crc16_payload16(payload16);
+    out[0] = 0xA9u;
+    out[1] = 0xCEu;
+    out[2] = 0x31u;
+    out[3] = 0x10u;
+    out[4] = 0x02u;      /* 氛围灯同步参数定义手册：BizID=0x02 */
+    out[5] = 0x02u;      /* 同步完成响应 */
+    out[6] = seq;        /* 写入和响应序号一致 */
+    write_be16_u8(&out[7], 0x0001u);
+    write_be16_u8(&out[9], 18u); /* payload16 + crc16 */
+    tmos_memcpy(&out[11], payload16, 16);
+    write_be16_u8(&out[27], crc);
+    out[29] = 0x4Eu;
+    return 30u;
+}
+
+static uint16_t build_state2_sync_frame(uint8_t *out, uint8_t seq, uint8_t flag, const uint8_t payload16[16])
+{
+    uint16_t n = build_state2_sync_response_frame(out, seq, payload16);
+    out[5] = flag;
+    return n;
+}
+
+static void dump_hex_prefix(const char *tag, const uint8_t *buf, uint16_t len, uint16_t maxDump)
+{
+    uint16_t i;
+    uint16_t n = (len < maxDump) ? len : maxDump;
+    PRINT("%s len=%u:", tag, (unsigned)len);
+    for(i = 0; i < n; i++)
+        PRINT(" %02X", (unsigned)buf[i]);
+    if(n < len)
+        PRINT(" ...");
+    PRINT("\n");
+}
+
+/* Maintain 0x0018 readback cache even if connect-time notify is disabled. */
+static void refresh_state2_read_cache(uint8_t flag)
+{
+    uint8_t payload16[16];
+    uint8_t frameBuf[30];
+    uint16_t n;
+    bStatus_t st;
+
+    fill_state2_payload_from_runtime(payload16);
+    n = build_state2_sync_frame(frameBuf, g_state2SyncSeq, flag, payload16);
+    st = MODESTATE1_SetParameter(MODESTATE1_CHAR3, (uint8_t)n, frameBuf);
+    if(st != SUCCESS)
+    {
+        BYD_TLOG_STATE2("State2 read cache refresh failed: st=0x%02X len=%u\n",
+              (unsigned)st, (unsigned)n);
+    }
+}
+
+/* Keep notify payload shape aligned with MODEGROUP1_ReadAttrCB contract. */
+static uint16_t modegroup1_build_notify_from_read_contract(uint8_t which, uint8_t *out, uint16_t outMax)
+{
+    uint16_t expectedLen = 0;
+
+    if(out == NULL || outMax == 0u)
+        return 0u;
+
+    switch(which)
+    {
+    case MODEGROUP1_CHAR5:
+        expectedLen = 1u;
+        if(outMax < expectedLen) return 0u;
+        out[0] = MODEGROUP1Char5[0];
+        break;
+    case MODEGROUP1_CHAR7:
+        expectedLen = 1u;
+        if(outMax < expectedLen) return 0u;
+        out[0] = MODEGROUP1Char7[0];
+        break;
+    case MODEGROUP1_CHAR9:
+        expectedLen = 1u;
+        if(outMax < expectedLen) return 0u;
+        out[0] = MODEGROUP1Char9[0];
+        break;
+    case MODEGROUP1_CHAR11:
+        expectedLen = 18u; /* ReadAttrCB uses fixed 18-byte ASCII hex text. */
+        if(outMax < expectedLen) return 0u;
+        tmos_memcpy(out, MODEGROUP1Char11, expectedLen);
+        break;
+    case MODEGROUP1_CHAR13:
+        expectedLen = 1u;
+        if(outMax < expectedLen) return 0u;
+        out[0] = MODEGROUP1Char13[0];
+        break;
+    case MODEGROUP1_CHAR15:
+        expectedLen = 1u;
+        if(outMax < expectedLen) return 0u;
+        out[0] = MODEGROUP1Char15[0];
+        break;
+    default:
+        expectedLen = 0u;
+        break;
+    }
+    return expectedLen;
+}
+
+static bStatus_t modegroup1_notify_by_which(uint8_t which, uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    bStatus_t st;
+    if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
+        return bleNotConnected;
+    if(len == 0u)
+        return INVALIDPARAMETER;
+    if(len > (peripheralMTU - 3u))
+        return bleInvalidRange;
+
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue == NULL)
+        return bleMemAllocError;
+
+    tmos_memcpy(noti.pValue, pValue, noti.len);
+    switch(which)
+    {
+    case MODEGROUP1_CHAR5:  st = MODEGROUP1_Notify_CHAR5(peripheralConnList.connHandle, &noti); break;
+    case MODEGROUP1_CHAR7:  st = MODEGROUP1_Notify_CHAR7(peripheralConnList.connHandle, &noti); break;
+    case MODEGROUP1_CHAR9:  st = MODEGROUP1_Notify_CHAR9(peripheralConnList.connHandle, &noti); break;
+    case MODEGROUP1_CHAR11: st = MODEGROUP1_Notify_CHAR11(peripheralConnList.connHandle, &noti); break;
+    case MODEGROUP1_CHAR13: st = MODEGROUP1_Notify_CHAR13(peripheralConnList.connHandle, &noti); break;
+    case MODEGROUP1_CHAR15: st = MODEGROUP1_Notify_CHAR15(peripheralConnList.connHandle, &noti); break;
+    default:
+        st = INVALIDPARAMETER;
+        break;
+    }
+
+    /* Follow original notify wrappers: free bm buffer on any send failure. */
+    if(st != SUCCESS)
+    {
+        GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+    }
+    return st;
+}
+
+static void modegroup1_fanout_notify_step(void)
+{
+    modegroup1_fanout_item_t *it;
+    bStatus_t st;
+    if(!g_modegroup1FanoutActive)
+        return;
+    if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
+    {
+        g_modegroup1FanoutActive = 0u;
+        return;
+    }
+    if(g_modegroup1FanoutIndex >= g_modegroup1FanoutCount)
+    {
+        BYD_TLOG_STATE2("State2 fanout queue done: count=%u\n", (unsigned)g_modegroup1FanoutCount);
+        g_modegroup1FanoutActive = 0u;
+        if(g_modegroup1FanoutDirty)
+        {
+            g_modegroup1FanoutDirty = 0u;
+            BYD_TLOG_STATE2("State2 fanout queue restart: apply coalesced latest snapshot\n");
+            notify_modegroup1_sync_params_all();
+        }
+        return;
+    }
+
+    it = &g_modegroup1FanoutQ[g_modegroup1FanoutIndex];
+    st = modegroup1_notify_by_which(it->which, it->data, it->len);
+    if(st == SUCCESS)
+    {
+        BYD_TLOG_STATE2("State2 fanout queue send ok: idx=%u which=0x%02X len=%u\n",
+              (unsigned)g_modegroup1FanoutIndex, (unsigned)it->which, (unsigned)it->len);
+        g_modegroup1FanoutIndex++;
+        tmos_start_task(Peripheral_TaskID, MODEGROUP1_FANOUT_NOTIFY_EVT, MODEGROUP1_FANOUT_NOTIFY_GAP_MS);
+        return;
+    }
+
+    if(st == blePending && it->retry < MODEGROUP1_FANOUT_RETRY_MAX)
+    {
+        uint16_t retryDelay;
+        it->retry++;
+        retryDelay = (uint16_t)(MODEGROUP1_FANOUT_RETRY_MS + ((uint16_t)it->retry * 4u));
+        BYD_TLOG_STATE2("State2 fanout queue pending: idx=%u which=0x%02X retry=%u/%u\n",
+              (unsigned)g_modegroup1FanoutIndex, (unsigned)it->which,
+              (unsigned)it->retry, (unsigned)MODEGROUP1_FANOUT_RETRY_MAX);
+        tmos_start_task(Peripheral_TaskID, MODEGROUP1_FANOUT_NOTIFY_EVT, retryDelay);
+        return;
+    }
+
+    BYD_TLOG_STATE2("State2 fanout queue drop: idx=%u which=0x%02X st=0x%02X retry=%u\n",
+          (unsigned)g_modegroup1FanoutIndex, (unsigned)it->which, (unsigned)st, (unsigned)it->retry);
+    g_modegroup1FanoutIndex++;
+    tmos_start_task(Peripheral_TaskID, MODEGROUP1_FANOUT_NOTIFY_EVT, MODEGROUP1_FANOUT_NOTIFY_GAP_MS);
+}
+
+static void fill_state2_payload_from_runtime(uint8_t out16[16])
+{
+    out16[0]  = frame.payload.sleep_switch;
+    out16[1]  = frame.payload.color_mode;
+    out16[2]  = frame.payload.run_mode;
+    out16[3]  = frame.payload.light_dir;
+    out16[4]  = frame.payload.auto_bright_switch;
+    out16[5]  = frame.payload.auto_bright_val;
+    out16[6]  = frame.payload.manual_bright_val;
+    out16[7]  = frame.payload.custom_rgb[0];
+    out16[8]  = frame.payload.custom_rgb[1];
+    out16[9]  = frame.payload.custom_rgb[2];
+    out16[10] = frame.payload.grad_start_rgb[0];
+    out16[11] = frame.payload.grad_start_rgb[1];
+    out16[12] = frame.payload.grad_start_rgb[2];
+    out16[13] = frame.payload.grad_end_rgb[0];
+    out16[14] = frame.payload.grad_end_rgb[1];
+    out16[15] = frame.payload.grad_end_rgb[2];
+}
+
+static void notify_state2_sync_snapshot(uint8_t flag)
+{
+#if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
+    uint8_t payload16[16];
+    uint8_t frameBuf[30];
+    uint16_t n;
+    uint8_t seq = g_state2SyncSeq++;
+    uint16_t effMtu = ATT_MTU_SIZE;
+
+    if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
+        return;
+
+    {
+        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+        if(m >= ATT_MTU_SIZE)
+            effMtu = m;
+        else if(peripheralMTU >= ATT_MTU_SIZE)
+            effMtu = peripheralMTU;
+    }
+
+    fill_state2_payload_from_runtime(payload16);
+    n = build_state2_sync_frame(frameBuf, seq, flag, payload16);
+    /* Read(0x0018) should return the latest sync content, not stale zeros.
+     * Keep CHAR3 value aligned with the framed State2 payload (includes current flag).
+     */
+    {
+        bStatus_t st = MODESTATE1_SetParameter(MODESTATE1_CHAR3, (uint8_t)n, frameBuf);
+        if(st != SUCCESS)
+        {
+            BYD_TLOG_STATE2("State2 readback cache update failed: st=0x%02X len=%u\n",
+                  (unsigned)st, (unsigned)n);
+        }
+    }
+    if((uint16_t)(effMtu - 3u) < n)
+    {
+        /* 按手册：State2 业务帧固定 30B（含 A9 CE 31...CRC...4E），但 notify 单包上限为 (ATT_MTU-3)。
+         * 这里每次发送前都用 ATT_GetMTU() 获取当前协商 MTU（effMtu），若不足以承载 30B 业务帧，
+         * 则降级发送 16B 裸 payload（不带 header/opcode/len/crc/tail），保证默认 MTU=23 也能收到同步数据。
+         */
+        BYD_TLOG_STATE2("State2 sync notify downgrade: flag=0x%02X seq=%u frame_len=%u -> raw16 (mtu=%u)\n",
+              (unsigned)flag, (unsigned)seq, (unsigned)n, (unsigned)effMtu);
+        dump_hex_prefix("State2 notify(raw16)", payload16, 16u, 16u);
+        MODESTATE1_Char3Notify(payload16, 16);
+    }
+    else
+    {
+        BYD_TLOG_STATE2("State2 sync notify: flag=0x%02X seq=%u len=%u mtu=%u\n",
+              (unsigned)flag, (unsigned)seq, (unsigned)n, (unsigned)effMtu);
+        dump_hex_prefix("State2 notify(frame30)", frameBuf, n, n);
+        MODESTATE1_Char3Notify(frameBuf, n);
+    }
+#else
+    (void)flag;
+#endif
+}
+
+/* 同步参数对应的 6 个特性（ModeGroup1）：
+ * - 0x000F MODEGROUP1_CHAR5  : 运行模式
+ * - 0x0010 MODEGROUP1_CHAR7  : 光效方向
+ * - 0x0011 MODEGROUP1_CHAR9  : 颜色方式
+ * - 0x0012 MODEGROUP1_CHAR11 : 颜色参数（18字节 hex string）
+ * - 0x0013 MODEGROUP1_CHAR13 : 自动亮度开关
+ * - 0x0014 MODEGROUP1_CHAR15 : 手动亮度值（0~100）
+ */
+static void notify_modegroup1_sync_params_all(void)
+{
+#if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
+    uint8_t c5[1];
+    uint8_t c7[1];
+    uint8_t c9[1];
+    uint8_t c13[1];
+    uint8_t c15[1];
+    uint8_t c11[18];
+
+    if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
+        return;
+
+    /* If a previous fanout round is still draining, coalesce to latest snapshot
+     * and replay once after current round completes. This avoids queue rebuild storms.
+     */
+    if(g_modegroup1FanoutActive)
+    {
+        g_modegroup1FanoutDirty = 1u;
+        BYD_TLOG_STATE2("State2 fanout queue coalesce: active idx=%u/%u\n",
+              (unsigned)g_modegroup1FanoutIndex, (unsigned)g_modegroup1FanoutCount);
+        return;
+    }
+
+    /* Build payload exactly by read contract, then notify with returned length. */
+    {
+        uint16_t l5  = modegroup1_build_notify_from_read_contract(MODEGROUP1_CHAR5,  c5,  sizeof(c5));
+        uint16_t l7  = modegroup1_build_notify_from_read_contract(MODEGROUP1_CHAR7,  c7,  sizeof(c7));
+        uint16_t l9  = modegroup1_build_notify_from_read_contract(MODEGROUP1_CHAR9,  c9,  sizeof(c9));
+        uint16_t l11 = modegroup1_build_notify_from_read_contract(MODEGROUP1_CHAR11, c11, sizeof(c11));
+        uint16_t l13 = modegroup1_build_notify_from_read_contract(MODEGROUP1_CHAR13, c13, sizeof(c13));
+        uint16_t l15 = modegroup1_build_notify_from_read_contract(MODEGROUP1_CHAR15, c15, sizeof(c15));
+
+        BYD_TLOG_STATE2("State2 fanout notify(read-ref): c5=%u c7=%u c9=%u c13=%u c15=%u c11=%c%c%c%c%c%c...\n",
+              (unsigned)c5[0],
+              (unsigned)c7[0],
+              (unsigned)c9[0],
+              (unsigned)c13[0],
+              (unsigned)c15[0],
+              c11[0], c11[1], c11[2], c11[3], c11[4], c11[5]);
+        BYD_TLOG_STATE2("State2 fanout notify(read-ref): len c5=%u c7=%u c9=%u c11=%u c13=%u c15=%u\n",
+              (unsigned)l5, (unsigned)l7, (unsigned)l9, (unsigned)l11, (unsigned)l13, (unsigned)l15);
+
+        g_modegroup1FanoutCount = 0u;
+        g_modegroup1FanoutIndex = 0u;
+        g_modegroup1FanoutActive = 0u;
+
+        if(l5 > 0u)
+        {
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].which = MODEGROUP1_CHAR5;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].len = (uint8_t)l5;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].retry = 0u;
+            tmos_memcpy(g_modegroup1FanoutQ[g_modegroup1FanoutCount].data, c5, l5);
+            g_modegroup1FanoutCount++;
+        }
+        if(l7 > 0u)
+        {
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].which = MODEGROUP1_CHAR7;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].len = (uint8_t)l7;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].retry = 0u;
+            tmos_memcpy(g_modegroup1FanoutQ[g_modegroup1FanoutCount].data, c7, l7);
+            g_modegroup1FanoutCount++;
+        }
+        if(l9 > 0u)
+        {
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].which = MODEGROUP1_CHAR9;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].len = (uint8_t)l9;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].retry = 0u;
+            tmos_memcpy(g_modegroup1FanoutQ[g_modegroup1FanoutCount].data, c9, l9);
+            g_modegroup1FanoutCount++;
+        }
+        if(l11 > 0u)
+        {
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].which = MODEGROUP1_CHAR11;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].len = (uint8_t)l11;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].retry = 0u;
+            tmos_memcpy(g_modegroup1FanoutQ[g_modegroup1FanoutCount].data, c11, l11);
+            g_modegroup1FanoutCount++;
+        }
+        if(l13 > 0u)
+        {
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].which = MODEGROUP1_CHAR13;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].len = (uint8_t)l13;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].retry = 0u;
+            tmos_memcpy(g_modegroup1FanoutQ[g_modegroup1FanoutCount].data, c13, l13);
+            g_modegroup1FanoutCount++;
+        }
+        if(l15 > 0u)
+        {
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].which = MODEGROUP1_CHAR15;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].len = (uint8_t)l15;
+            g_modegroup1FanoutQ[g_modegroup1FanoutCount].retry = 0u;
+            tmos_memcpy(g_modegroup1FanoutQ[g_modegroup1FanoutCount].data, c15, l15);
+            g_modegroup1FanoutCount++;
+        }
+
+        if(g_modegroup1FanoutCount > 0u)
+        {
+            g_modegroup1FanoutActive = 1u;
+            BYD_TLOG_STATE2("State2 fanout queue arm: count=%u\n", (unsigned)g_modegroup1FanoutCount);
+            tmos_start_task(Peripheral_TaskID, MODEGROUP1_FANOUT_NOTIFY_EVT, MODEGROUP1_FANOUT_START_DELAY_MS);
+        }
+    }
+#endif
+}
+
+/* 新需求：在以下场景都要“State2 全量 + 6个特性”一起 notify
+ * 1) 连接建立（flag=0x00）
+ * 2) 任一同步参数变化（flag=0x01）
+ * 3) 对端同步写入处理完成/响应（flag=0x02，seq 对齐在回包里）
+ */
+static void notify_state2_and_params(uint8_t flag)
+{
+    if(flag == 0x01u)
+        ModeControl_SaveState();
+    notify_state2_sync_snapshot(flag);
+    notify_modegroup1_sync_params_all();
+}
+
+static int char11_try_parse_hexN(const uint8_t *p, uint8_t hex_len, uint8_t *out, uint8_t out_len)
+{
+    uint8_t i;
+
+    for (i = 0; i < hex_len; i++)
+    {
+        if (char11_hex_nibble(p[i]) > 15)
+            return -1;
+    }
+    for (i = 0; i < out_len; i++)
+    {
+        uint8_t hi = char11_hex_nibble(p[2 * i]);
+        uint8_t lo = char11_hex_nibble(p[2 * i + 1]);
+        out[i] = (uint8_t)((hi << 4) | lo);
+    }
+    return 0;
+}
+
+static int char11_utf8_decode_next(const uint8_t *buf, uint16_t len, uint16_t *pos, uint32_t *cp)
+{
+    uint16_t i = *pos;
+
+    if (i >= len)
+        return -1;
+    {
+        uint8_t c0 = buf[i];
+        if (c0 < 0x80u)
+        {
+            *cp = c0;
+            *pos = (uint16_t)(i + 1);
+            return 0;
+        }
+        if ((c0 & 0xE0u) == 0xC0u)
+        {
+            if (i + 1 >= len)
+                return -1;
+            {
+                uint8_t c1 = buf[i + 1];
+                if ((c1 & 0xC0u) != 0x80u)
+                    return -1;
+                *cp = ((uint32_t)(c0 & 0x1Fu) << 6) | (c1 & 0x3Fu);
+                if (*cp < 0x80u)
+                    return -1;
+                *pos = (uint16_t)(i + 2);
+                return 0;
+            }
+        }
+        if ((c0 & 0xF0u) == 0xE0u)
+        {
+            if (i + 2 >= len)
+                return -1;
+            {
+                uint8_t c1 = buf[i + 1];
+                uint8_t c2 = buf[i + 2];
+                if (((c1 | c2) & 0xC0u) != 0x80u)
+                    return -1;
+                *cp = ((uint32_t)(c0 & 0x0Fu) << 12) | ((uint32_t)(c1 & 0x3Fu) << 6) | (c2 & 0x3Fu);
+                if (*cp < 0x800u)
+                    return -1;
+                *pos = (uint16_t)(i + 3);
+                return 0;
+            }
+        }
+        if ((c0 & 0xF8u) == 0xF0u)
+        {
+            if (i + 3 >= len)
+                return -1;
+            {
+                uint8_t c1 = buf[i + 1];
+                uint8_t c2 = buf[i + 2];
+                uint8_t c3 = buf[i + 3];
+                if (((c1 | c2 | c3) & 0xC0u) != 0x80u)
+                    return -1;
+                *cp = ((uint32_t)(c0 & 0x07u) << 18) | ((uint32_t)(c1 & 0x3Fu) << 12) | ((uint32_t)(c2 & 0x3Fu) << 6) | (c3 & 0x3Fu);
+                if (*cp < 0x10000u || *cp > 0x10FFFFu)
+                    return -1;
+                *pos = (uint16_t)(i + 4);
+                return 0;
+            }
+        }
+    }
+    return -1;
+}
+
+static int char11_try_parse_utf8_18(const uint8_t *p, uint8_t out[9])
+{
+    uint16_t pos = 0;
+    uint8_t n;
+
+    for (n = 0; n < 9; n++)
+    {
+        uint32_t cp;
+
+        if (char11_utf8_decode_next(p, 18, &pos, &cp) != 0)
+            return -1;
+        out[n] = (uint8_t)(cp & 0xFFu);
+    }
+    if (pos != 18)
+        return -1;
+    return 0;
+}
+
+/* Parse CHAR11 payload into a normalized 9-byte RGB tuple; return 0 on success.
+ * Strategy (order-preserving, length-tolerant):
+ * 1) Scan incoming bytes sequentially and collect hex chars only.
+ * 2) Prefer hex decode in this priority:
+ *    - >=18 hex chars -> 9-byte full payload
+ *    - >=12 hex chars -> 6-byte compact payload (expanded to 9 bytes)
+ *    - >=6  hex chars -> 3-byte single color (expanded to 9 bytes)
+ *    - ==3  hex chars -> shorthand RGB nibble (expanded to 9 bytes)
+ * 3) If hex chars are insufficient, fallback to raw slicing:
+ *    - len>=9 -> first 9 raw bytes
+ *    - len>=3 -> first 3 raw bytes (expanded to 9 bytes)
+ */
+static int char11_parse_color_payload(const uint8_t *p, uint16_t len, uint8_t out[9])
+{
+    uint8_t hexbuf[18];
+    uint8_t tmp6[6];
+    uint8_t tmp3[3];
+    uint8_t hex_n = 0u;
+    uint8_t i;
+
+    /* expand 6-byte compact color into 9-byte tuple:
+     * custom[0..2], grad_start[0..2], grad_end=grad_start
+     */
+#define CHAR11_EXPAND_6_TO_9()   \
+    do {                         \
+        out[0] = tmp6[0];        \
+        out[1] = tmp6[1];        \
+        out[2] = tmp6[2];        \
+        out[3] = tmp6[3];        \
+        out[4] = tmp6[4];        \
+        out[5] = tmp6[5];        \
+        out[6] = tmp6[3];        \
+        out[7] = tmp6[4];        \
+        out[8] = tmp6[5];        \
+    } while(0)
+
+    /* expand single RGB (3-byte) into 9-byte tuple:
+     * custom=grad_start=grad_end=RGB
+     */
+#define CHAR11_EXPAND_3_TO_9()   \
+    do {                         \
+        out[0] = tmp3[0];        \
+        out[1] = tmp3[1];        \
+        out[2] = tmp3[2];        \
+        out[3] = tmp3[0];        \
+        out[4] = tmp3[1];        \
+        out[5] = tmp3[2];        \
+        out[6] = tmp3[0];        \
+        out[7] = tmp3[1];        \
+        out[8] = tmp3[2];        \
+    } while(0)
+
+    if (len == 0u)
+        return -1;
+
+    /* General strategy: sequentially collect hex chars from incoming stream.
+     * Length may be variable and payload may contain extra bytes.
+     */
+    for (i = 0u; i < len && hex_n < 18u; i++)
+    {
+        if (char11_hex_nibble(p[i]) <= 15u)
+            hexbuf[hex_n++] = p[i];
+    }
+    if (hex_n >= 18u)
+    {
+        if (char11_try_parse_hexN(hexbuf, 18u, out, 9u) == 0)
+            return 0;
+    }
+    if (hex_n >= 12u)
+    {
+        if (char11_try_parse_hexN(hexbuf, 12u, tmp6, 6u) == 0)
+        {
+            CHAR11_EXPAND_6_TO_9();
+            return 0;
+        }
+    }
+    if (hex_n >= 6u)
+    {
+        if (char11_try_parse_hexN(hexbuf, 6u, tmp3, 3u) == 0)
+        {
+            CHAR11_EXPAND_3_TO_9();
+            return 0;
+        }
+    }
+    if (hex_n == 3u)
+    {
+        /* shorthand RGB nibble text, e.g. "f62" -> FF 66 22 */
+        tmp3[0] = (uint8_t)((char11_hex_nibble(hexbuf[0]) << 4) | char11_hex_nibble(hexbuf[0]));
+        tmp3[1] = (uint8_t)((char11_hex_nibble(hexbuf[1]) << 4) | char11_hex_nibble(hexbuf[1]));
+        tmp3[2] = (uint8_t)((char11_hex_nibble(hexbuf[2]) << 4) | char11_hex_nibble(hexbuf[2]));
+        CHAR11_EXPAND_3_TO_9();
+        return 0;
+    }
+
+    /* Raw fallback: sequential slicing. */
+    if (len >= 9u)
+    {
+        tmos_memcpy(out, p, 9u);
+        return 0;
+    }
+    if (len >= 3u)
+    {
+        tmos_memcpy(tmp3, p, 3u);
+        CHAR11_EXPAND_3_TO_9();
+        return 0;
+    }
+
+#undef CHAR11_EXPAND_6_TO_9
+#undef CHAR11_EXPAND_3_TO_9
+    return -1;
+}
+
+static void char11_encode_hex18(const uint8_t in9[9], uint8_t out18[18])
+{
+    static const uint8_t hex_lut[16] = "0123456789abcdef";
+    uint8_t i;
+
+    for(i = 0; i < 9u; i++)
+    {
+        out18[(uint8_t)(i * 2u)] = hex_lut[(uint8_t)(in9[i] >> 4)];
+        out18[(uint8_t)(i * 2u + 1u)] = hex_lut[(uint8_t)(in9[i] & 0x0Fu)];
+    }
+}
+
+static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
+{
+    switch(paramID)
+    {
+        case MODEGROUP1_CHAR1:
+        {
+            PRINT("MODEGROUP1 ChangeCB CHAR1 (车机自定义名称).. \n");
+            PRINT("New name: %s\n", pValue);
+            
+            // 同步更新GATT设备名称
+            GGS_SetParameter(GGS_DEVICE_NAME_ATT, len, pValue);
+            
+            // 同步更新扫描响应数据中的设备名称
+            uint8_t nameLen = len;
+            if(nameLen > 29) nameLen = 29; // 扫描响应数据最大29字节
+            
+            scanRspData[0] = nameLen + 1; // 长度字段
+            tmos_memcpy(&scanRspData[2], pValue, nameLen);
+            
+            // 更新扫描响应数据
+            GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
+            MODEGROUP1_Char1Notify(pValue, len);
+            PRINT("Device name updated in advertisement\n");
+            break;
+        }
+
+        case MODEGROUP1_CHAR5: // 0x000F - 氛围灯模式（常亮/呼吸/拾音/速度）
+        {
+         uint8_t newValue[OTA_CHAR1_LEN];
+        tmos_memcpy(newValue, pValue, len);
+        PRINT("MODEGROUP1 ChangeCB CHAR5 (氛围灯模式).. \n");
+        
+        frame.payload.run_mode = (AmbientLightMode)(newValue[0] & 0x03);
+        MODEGROUP1Char5[0] = frame.payload.run_mode;
+        PRINT("frame.payload.run_mode.. \n");
+        // 回复车机
+        MODEGROUP1_Char5Notify(pValue, len);
+        notify_state2_sync_snapshot(0x01);
+        PRINT("frame.payload.run_mode:%d,MODEGROUP1Char5[0]:%d\n", frame.payload.run_mode, MODEGROUP1Char5[0]);
+        break;
+        }
+
+        case MODEGROUP1_CHAR7: // 0x0010 - 光效方向（拾音渐变方向）
+        {
+        uint8_t newValue[OTA_CHAR1_LEN];
+        tmos_memcpy(newValue, pValue, len);
+        PRINT("MODEGROUP1 ChangeCB CHAR7 (光效方向).. \n");
+        
+        frame.payload.light_dir = (uint8_t)(newValue[0] & 0x03);
+        
+        MODEGROUP1Char7[0] = frame.payload.light_dir;
+        // 回复车机
+        MODEGROUP1_Char7Notify(pValue, len);
+        notify_state2_sync_snapshot(0x01);
+        break;
+        }
+
+    case MODEGROUP1_CHAR9: // 0x0011 - 灯效选择（运动/浪漫/冥想/森系/奇幻/单色/渐变色）
+    {
+                uint8_t newValue[OTA_CHAR1_LEN];
+        tmos_memcpy(newValue, pValue, len);
+        PRINT("MODEGROUP1 ChangeCB CHAR9 (灯效选择).. \n");
+        
+        frame.payload.color_mode = (LightEffect)(newValue[0] & 0x07);
+        MODEGROUP1Char9[0] = frame.payload.color_mode;
+        // 回复车机
+        MODEGROUP1_Char9Notify(pValue, len);
+        notify_state2_sync_snapshot(0x01);
+        break;
+
+
+        }
+
+    case MODEGROUP1_CHAR11: // 0x0012 - 颜色调节（单色 + 渐变色起止）
+    {
+        uint8_t newValue[OTA_CHAR1_LEN];
+        uint8_t rgb9[9];
+        uint8_t rgb_hex18[18];
+
+        tmos_memcpy(newValue, pValue, len);
+        PRINT("MODEGROUP1 ChangeCB CHAR11 (颜色调节) len=%d\n", len);
+
+        if (char11_parse_color_payload(newValue, len, rgb9) != 0)
+        {
+            PRINT("CHAR11: unsupported len or bad payload (need 9 raw, 12/13 hex, or 18 utf8/hex)\n");
+            break;
+        }
+
+        frame.payload.custom_rgb[0] = rgb9[0];
+        frame.payload.custom_rgb[1] = rgb9[1];
+        frame.payload.custom_rgb[2] = rgb9[2];
+        frame.payload.grad_start_rgb[0] = rgb9[3];
+        frame.payload.grad_start_rgb[1] = rgb9[4];
+        frame.payload.grad_start_rgb[2] = rgb9[5];
+        frame.payload.grad_end_rgb[0] = rgb9[6];
+        frame.payload.grad_end_rgb[1] = rgb9[7];
+        frame.payload.grad_end_rgb[2] = rgb9[8];
+
+        PRINT("Color values: custom_rgb=[0x%02X, 0x%02X, 0x%02X], grad_start=[0x%02X, 0x%02X, 0x%02X], grad_end=[0x%02X, 0x%02X, 0x%02X]\n",
+              frame.payload.custom_rgb[0], frame.payload.custom_rgb[1], frame.payload.custom_rgb[2],
+              frame.payload.grad_start_rgb[0], frame.payload.grad_start_rgb[1], frame.payload.grad_start_rgb[2],
+              frame.payload.grad_end_rgb[0], frame.payload.grad_end_rgb[1], frame.payload.grad_end_rgb[2]);
+
+        char11_encode_hex18(rgb9, rgb_hex18);
+        tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
+        tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
+        
+        MODEGROUP1_Char11Notify(MODEGROUP1Char11, 18);
+        notify_state2_sync_snapshot(0x01);
+
+        break;
+    }
+    
+    case MODEGROUP1_CHAR13: // 0x0013 - 自动/手动亮度切换
+    {
+        uint8_t newValue[OTA_CHAR1_LEN];
+        tmos_memcpy(newValue, pValue, len);
+        PRINT("MODEGROUP1 ChangeCB CHAR13 (自动/手动亮度切换).. \n");
+
+        frame.payload.auto_bright_switch = (BrightnessMode)(newValue[0] & 0x01);
+        PRINT("frame.payload.auto_bright_switch:%d)\n",frame.payload.auto_bright_switch);
+        MODEGROUP1Char13[0] = frame.payload.auto_bright_switch;
+        
+        // 回复车机
+        MODEGROUP1_Char13Notify(pValue, len);
+        ModeControl_SaveState();
+        notify_state2_sync_snapshot(0x01);
+
+        break;
+
+
+    }
+
+    case MODEGROUP1_CHAR15: // 0x0014 - 亮度调整（0-100）
+    {
+        uint8_t newValue[OTA_CHAR1_LEN];
+        uint8_t Brightness;
+        uint16_t i;
+        uint16_t dec = 0;
+
+        tmos_memcpy(newValue, pValue, len);
+        PRINT("MODEGROUP1 ChangeCB CHAR15 (亮度调整).. \n");
+
+        if(len == 1)
+        {
+            Brightness = newValue[0];
+        }
+        else
+        {
+            for(i = 0; i < len; i++)
+            {
+                if(newValue[i] < '0' || newValue[i] > '9')
+                {
+                    dec = 0;
+                    break;
+                }
+                dec = (uint16_t)(dec * 10u + (uint16_t)(newValue[i] - '0'));
+            }
+            Brightness = (dec > 255u) ? 255u : (uint8_t)dec;
+        }
+        if(Brightness > 100u)
+            Brightness = 100u;
+        PRINT("Brightness parsed=%u (len=%u)\n", (unsigned)Brightness, (unsigned)len);
+        frame.payload.manual_bright_val = Brightness;
+        MODEGROUP1Char15[0] = Brightness;
+        
+        // 回复车机
+        MODEGROUP1_Char15Notify(MODEGROUP1Char15, 1);
+        ModeControl_SaveState();
+        notify_state2_sync_snapshot(0x01);
+
+
+        break;
+        
+    }
+
+    case MODEGROUP1_CHAR17: // 0x0015 智慧物联控制
+    {
+        uint8_t newValue[OTA_CHAR1_LEN];
+        ALLTouchAction action;
+
+        tmos_memcpy(newValue, pValue, len);
+        PRINT("MODEGROUP1 ChangeCB CHAR17 (智慧物联控制).. \n");
+
+        action = (ALLTouchAction)(newValue[0] & 0x01u); /* 0=双击, 1=长按 */
+        PRINT("Touch action:%d (0=双击, 1=长按)\n", (int)action);
+        ModeControl_SetTouchAction(action);
+        MODEGROUP1Char17[0] = action;
+        
+        // 回复车机
+        MODEGROUP1_Char17Notify(pValue, len);
+
+
+        break;
+    }
+
+    case MODEGROUP1_CHAR19: // 0x0016 智慧物联控制 - 模式切换（单色 + 渐变色起止）/
+    {
+
+                uint8_t newValue[OTA_CHAR1_LEN];
+        tmos_memcpy(newValue, pValue, len);
+            BYD_TLOG_GATT("MODEGROUP1 ChangeCB CHAR19 (模式切换).. \n");
+
+        if(len >= 2)
+        {
+            uint8_t direction = newValue[0]; // 0=下滑, 1=上滑
+            uint8_t steps = newValue[1];     // 1~6
+            BYD_TLOG_TOUCH("TouchSlide: direction=%d (0=下滑, 1=上滑), steps=%d\n",direction,steps);
+            ModeControl_SetTouchSlide(direction, steps);
+            MODEGROUP1Char19[0] = direction;                            
+        }
+        
+        // 回复车机
+        MODEGROUP1_Char19Notify(pValue, len);
+
+
+        break;
+    }
+
+        default:
+            // should not reach here!
+            break;
+    }
+}
+
+static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
+{
+    switch (paramID)
+    {
+        case MODESTATE1_CHAR1: // State1 (0x0017) - 虚拟按键
+        {
+            uint8_t newValue[OTA_CHAR1_LEN];
+            tmos_memcpy(newValue, pValue, len);
+            BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR1 (虚拟按键).. \n");
+            
+            uint8_t action = newValue[0] & 0x01;
+            BYD_TLOG_GATT("VirtualButton:%d (0=关闭/休眠灯灭通讯不断, 1=打开恢复亮灯)\n",action);
+            
+            if(action == 1)
+            {
+                //ModeControl_SetPower(TRUE);
+                 frame.payload.sleep_switch =1;
+            }
+            else
+            {
+                //ModeControl_SetPower(FALSE);
+                 frame.payload.sleep_switch =0;
+            }
+            
+            // 回复车机
+            MODESTATE1_Char1Notify(pValue, len);
+            ModeControl_SaveState();
+            notify_state2_sync_snapshot(0x01);
+            break;
+        }
+
+        case MODESTATE1_CHAR3: // State2 (0x0018) - 左右灯同步设置项
+        {
+            uint8_t newValue[MODESTATE1_CHAR3_LEN];
+            uint8_t syncPayload[16];
+            uint8_t appliedPayload[16];
+            uint8_t syncSeq = 0;
+            uint8_t hadFrame = 0;
+            uint8_t notifyBuf[32];
+            uint16_t notifyLen = len;
+            tmos_memcpy(newValue, pValue, len);
+            BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR3 (左右灯同步设置).. \n");
+            
+            BYD_TLOG_STATE2("SyncData: len=%d\n",len);
+            for(int i = 0; i < len; i++)
+            {
+                BYD_TLOG_STATE2("  [%d]: 0x%02X\n", i, newValue[i]);
+            }
+            if(len >= 30u && newValue[0] == 0xA9u && newValue[1] == 0xCEu && newValue[2] == 0x31u)
+            {
+                uint16_t rxCrc = (uint16_t)(((uint16_t)newValue[27] << 8) | newValue[28]);
+                uint16_t calcCrc = sync_crc16_payload16(&newValue[11]);
+                BYD_TLOG_STATE2("SyncData frame check: flag=0x%02X seq=%u opcode=0x%02X%02X plen=0x%02X%02X rx_crc=0x%04X calc_crc=0x%04X tail=0x%02X\n",
+                      (unsigned)newValue[5], (unsigned)newValue[6],
+                      (unsigned)newValue[7], (unsigned)newValue[8],
+                      (unsigned)newValue[9], (unsigned)newValue[10],
+                      (unsigned)rxCrc, (unsigned)calcCrc, (unsigned)newValue[29]);
+            }
+            if(!parse_state2_sync_payload(newValue, len, syncPayload, &syncSeq, &hadFrame))
+            {
+                BYD_TLOG_STATE2("SyncData parse failed: len=%u (need >=16 payload or 30-byte frame)\n", (unsigned)len);
+                break;
+            }
+            if(hadFrame)
+            {
+                BYD_TLOG_STATE2("SyncData parsed as framed payload, seq=%u\n", (unsigned)syncSeq);
+            }
+            else
+            {
+                BYD_TLOG_STATE2("SyncData parsed as raw16 payload (no frame)\n");
+            }
+//////////////////////////////////// 按照 State2 协议载荷格式解析并同步到本地控制结构 /////////////////////////////////////
+				    memset(&frame, 0, sizeof(frame));
+				    
+				    // ================== 基础控制 ==================
+				    frame.payload.sleep_switch        = syncPayload[0]; // 休眠开关
+				    frame.payload.color_mode          = syncPayload[1]; // 颜色模式
+				    frame.payload.run_mode            = syncPayload[2]; // 运行模式（常亮/呼吸/拾音）
+				    frame.payload.light_dir           = syncPayload[3]; // 拾音方向
+				    
+				    frame.payload.auto_bright_switch  = syncPayload[4]; // 自动亮度开关
+				    frame.payload.auto_bright_val     = syncPayload[5]; // 自动亮度值
+				    frame.payload.manual_bright_val   = syncPayload[6]; // 手动亮度值
+				    
+				    // 自定义单色
+				    frame.payload.custom_rgb[0] 			= syncPayload[7];
+				    frame.payload.custom_rgb[1] 			= syncPayload[8];
+				    frame.payload.custom_rgb[2] 			= syncPayload[9];
+				    
+				    // 渐变色起止
+				    frame.payload.grad_start_rgb[0]		= syncPayload[10];				    
+				    frame.payload.grad_start_rgb[1]		= syncPayload[11];
+				    frame.payload.grad_start_rgb[2]		= syncPayload[12];	
+				    frame.payload.grad_end_rgb[0] 		= syncPayload[13]; 				    
+				    frame.payload.grad_end_rgb[1] 		= syncPayload[14]; 				    			    
+				    frame.payload.grad_end_rgb[2] 		= syncPayload[15]; 
+				    
+				    ModeControl_SyncSettings(&frame, syncSeq);
+///////////////////////////////////////////////////////////////////////////////////////////				               
+            /* Build reply from actual runtime payload to keep car-side state
+             * strictly consistent with what this lamp really applied.
+             */
+            fill_state2_payload_from_runtime(appliedPayload);
+            if(memcmp(syncPayload, appliedPayload, 16u) != 0)
+            {
+                BYD_TLOG_STATE2("State2 applied differs from RX: "
+                      "rx[m=%u c=%u d=%u br=%u] -> ap[m=%u c=%u d=%u br=%u]\n",
+                      (unsigned)syncPayload[2], (unsigned)syncPayload[1], (unsigned)syncPayload[3], (unsigned)syncPayload[6],
+                      (unsigned)appliedPayload[2], (unsigned)appliedPayload[1], (unsigned)appliedPayload[3], (unsigned)appliedPayload[6]);
+            }
+
+            /* 同步写入完成后：按需求除了 State2 回包外，还要把 6 个同步特性也 notify 一遍。
+             * 这里先把 ModeGroup1 当前值更新到同步后的值，再统一 notify。
+             */
+            MODEGROUP1Char5[0] = frame.payload.run_mode;
+            MODEGROUP1Char7[0] = frame.payload.light_dir;
+            MODEGROUP1Char9[0] = frame.payload.color_mode;
+            MODEGROUP1Char13[0] = frame.payload.auto_bright_switch;
+            {
+                uint8_t br = frame.payload.manual_bright_val;
+                if(br > 100u)
+                    br = 100u;
+                MODEGROUP1Char15[0] = br;
+            }
+            {
+                uint8_t rgb9[9];
+                rgb9[0] = frame.payload.custom_rgb[0];
+                rgb9[1] = frame.payload.custom_rgb[1];
+                rgb9[2] = frame.payload.custom_rgb[2];
+                rgb9[3] = frame.payload.grad_start_rgb[0];
+                rgb9[4] = frame.payload.grad_start_rgb[1];
+                rgb9[5] = frame.payload.grad_start_rgb[2];
+                rgb9[6] = frame.payload.grad_end_rgb[0];
+                rgb9[7] = frame.payload.grad_end_rgb[1];
+                rgb9[8] = frame.payload.grad_end_rgb[2];
+                char11_encode_hex18(rgb9, MODEGROUP1Char11);
+            }
+
+            // 左右灯同步：车机一次下发全量状态（颜色、亮度、模式等）
+            // 当前按 payload 映射到 frame 后，再统一执行同步
+            //ModeControl_SyncSettings(newValue, len);
+            // 回复车机
+            if(hadFrame)
+            {
+                notifyLen = build_state2_sync_response_frame(notifyBuf, syncSeq, appliedPayload);
+                MODESTATE1_Char3Notify(notifyBuf, notifyLen);
+            }
+            else
+            {
+                MODESTATE1_Char3Notify(appliedPayload, 16);
+            }
+
+            /* 车机写入 0x0018 全量同步时：0018 仅 notify 一次（上面已回包）。
+             * 这里不再发送第二条 flag=0x02 的全量快照，只扇出 6 个参数通道。
+             */
+            ModeControl_SaveState();
+            notify_modegroup1_sync_params_all();
+            break;
+        }
+
+        default:
+            // should not reach here!
+            break;
+    }   
+}
+
+/*********************************************************************
+ * @fn      Peripheral_OTAComplete
+ *
+ * @brief   OTA完成后的状态重置
+ *
+ * @return  none
+ */
+void Peripheral_OTAComplete(void)
+{
+    VerifyStatus = 0;
+    PRINT("OTA Complete, status reset\n");
+}
+
+/*********************************************************************
+*********************************************************************/

@@ -1,0 +1,97 @@
+/*
+ * Touch security handshake protocol helpers.
+ */
+#include "touch_security_proto.h"
+#include "touch_proto.h"
+#include "touch_utils.h"
+
+#include <string.h>
+
+uint16_t touch_sec_build_error_frame(uint8_t *out, uint16_t out_max, uint8_t seq, uint8_t err_code)
+{
+    /* Payload is a minimal TLV-like tuple used by existing implementation:
+     * [0x02][0x00][0x01][err_code]
+     */
+    uint8_t p[4];
+    p[0] = 0x02u;
+    p[1] = 0x00u;
+    p[2] = 0x01u;
+    p[3] = err_code;
+    return touch_build_frame(out, out_max, TOUCH_FLAG_ERR, seq, TOUCH_OP_ERROR, p, (uint16_t)sizeof(p));
+}
+
+uint16_t touch_sec_build_dev_cap_resp_frame(uint8_t *out, uint16_t out_max, uint8_t seq, uint8_t suite)
+{
+    uint8_t p[4];
+    p[0] = TOUCH_TLV_SUITES;
+    p[1] = 0x00u;
+    p[2] = 0x01u;
+    p[3] = suite;
+    return touch_build_frame(out, out_max, 0x00u, seq, TOUCH_OP_QUERY_CAP, p, (uint16_t)sizeof(p));
+}
+
+uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
+                                             uint8_t seq,
+                                             const uint8_t nonce_dev[16],
+                                             const char *sn, uint16_t sn_len,
+                                             const uint8_t pid[3],
+                                             const uint8_t pub_dev[33],
+                                             const uint8_t pub_dev_eph[33],
+                                             const uint8_t *sig_dev, uint8_t sig_len)
+{
+    uint8_t p[210];
+    uint16_t pos = 0u;
+
+    if(!out || !nonce_dev || !sn || !pid || !pub_dev || !pub_dev_eph || !sig_dev)
+        return 0u;
+    if(sn_len == 0u || sn_len > 64u)
+        return 0u;
+    if(sig_len == 0u || sig_len > 80u)
+        return 0u;
+
+    /* TLV encode */
+    p[pos++] = TOUCH_TLV_NONCE_DEV; touch_write_be16(&p[pos], 16u); pos = (uint16_t)(pos + 2u); memcpy(&p[pos], nonce_dev, 16u); pos = (uint16_t)(pos + 16u);
+    p[pos++] = TOUCH_TLV_SN;        touch_write_be16(&p[pos], sn_len); pos = (uint16_t)(pos + 2u); memcpy(&p[pos], sn, sn_len); pos = (uint16_t)(pos + sn_len);
+    p[pos++] = TOUCH_TLV_PID;       touch_write_be16(&p[pos], 3u);     pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pid, 3u); pos = (uint16_t)(pos + 3u);
+    p[pos++] = TOUCH_TLV_PUB_DEV;   touch_write_be16(&p[pos], 33u);    pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pub_dev, 33u); pos = (uint16_t)(pos + 33u);
+    p[pos++] = TOUCH_TLV_PUB_DEV_EPH; touch_write_be16(&p[pos], 33u);  pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pub_dev_eph, 33u); pos = (uint16_t)(pos + 33u);
+    p[pos++] = TOUCH_TLV_SIG_DEV;   touch_write_be16(&p[pos], sig_len);pos = (uint16_t)(pos + 2u); memcpy(&p[pos], sig_dev, sig_len); pos = (uint16_t)(pos + sig_len);
+
+    return touch_build_frame(out, out_max, 0x00u, seq, TOUCH_OP_DEV_AUTH_RESP, p, pos);
+}
+
+uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload_len,
+                                        uint8_t expected_suite,
+                                        uint8_t nonce_gw_out[16],
+                                        uint8_t pub_gw_eph_out[33],
+                                        uint8_t *suite_present,
+                                        uint8_t *suite_out)
+{
+    uint16_t nonce_len = 0u;
+    uint16_t pub_len = 0u;
+    uint16_t suite_len = 0u;
+    const uint8_t *p_nonce = touch_find_tlv(payload, payload_len, TOUCH_TLV_NONCE_GW, &nonce_len);
+    const uint8_t *p_pub = touch_find_tlv(payload, payload_len, TOUCH_TLV_PUB_GW_EPH, &pub_len);
+    const uint8_t *p_suite = touch_find_tlv(payload, payload_len, TOUCH_TLV_SUITES, &suite_len);
+
+    if(suite_present) *suite_present = 0u;
+    if(suite_out) *suite_out = 0u;
+
+    if(!p_nonce || nonce_len != 16u)
+        return 0u;
+    if(!p_pub || pub_len != 33u)
+        return 0u;
+
+    if(p_suite && suite_len == 1u)
+    {
+        if(suite_present) *suite_present = 1u;
+        if(suite_out) *suite_out = p_suite[0];
+        if(p_suite[0] != expected_suite)
+            return 2u;
+    }
+
+    memcpy(nonce_gw_out, p_nonce, 16u);
+    memcpy(pub_gw_eph_out, p_pub, 33u);
+    return 1u;
+}
+

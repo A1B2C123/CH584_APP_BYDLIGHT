@@ -1,0 +1,107 @@
+/********************************** (C) COPYRIGHT *******************************
+ * File Name          : main.c
+ * Author             : WCH
+ * Version            : V1.0
+ * Date               : 2020/08/06
+ * Description        : ??��????????????????????????
+ *********************************************************************************
+ * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
+ * Attention: This software (modified or not) and binary are used for 
+ * microcontroller manufactured by Nanjing Qinheng Microelectronics.
+ *******************************************************************************/
+
+/******************************************************************************/
+/* ???????? */
+#include "CONFIG.h"
+#include "CH58x_common.h"
+#include "HAL.h"
+#include "gattprofile.h"
+#include "peripheral.h"
+#include "OTA.h"
+#include "OTAprofile.h"
+
+/* ????????Image */
+unsigned char CurrImageFlag = 0xff;
+/*********************************************************************
+ * GLOBAL TYPEDEFS
+ */
+__attribute__((aligned(4))) uint32_t MEM_BUF[BLE_MEMHEAP_SIZE / 4];
+
+#if(defined(BLE_MAC)) && (BLE_MAC == TRUE)
+const uint8_t MacAddr[6] = {0x84, 0xC2, 0xE4, 0x03, 0x02, 0x02};
+#endif
+
+/* ????APP?��??????��?? */
+const uint32_t Address = 0xFFFFFFFF;
+__attribute__((aligned(4))) uint32_t Image_Flag __attribute__((section(".ImageFlag"))) = (uint32_t)&Address;
+/* ????????????????flash?????????????��????????��??��??????????��????? */
+/*********************************************************************
+ * @fn      ReadImageFlag
+ *
+ * @brief   ????????????Image?????DataFlash??????????????ImageA
+ *
+ * @return  none
+ */
+void ReadImageFlag(void)
+{
+    OTADataFlashInfo_t p_image_flash;
+
+    EEPROM_READ(OTA_DATAFLASH_ADD, &p_image_flash, 4);
+    CurrImageFlag = p_image_flash.ImageFlag;
+
+    /* 程序第一次执行，或者没有更新过，以后更新后在擦除DataFlash */
+    if((CurrImageFlag != IMAGE_A_FLAG) && (CurrImageFlag != IMAGE_B_FLAG))
+    {
+        CurrImageFlag = IMAGE_A_FLAG;
+    }
+}
+/*********************************************************************
+ * @fn      main
+ *
+ * @brief   ??????
+ *
+ * @return  none
+ */
+__attribute__((section(".highcode")))
+__attribute__((noinline))
+void Main_Circulation(void)
+{
+    while(1)
+    {
+        TMOS_SystemProcess();
+    }
+}
+
+int main(void)
+{
+#if(defined(DCDC_ENABLE)) && (DCDC_ENABLE == TRUE)
+    PWR_DCDCCfg(ENABLE);
+#endif
+    HSECFG_Capacitance(HSECap_18p);
+    SetSysClock(SYSCLK_FREQ);
+#if (defined(HAL_SLEEP)) && (HAL_SLEEP == TRUE)
+    GPIOA_ModeCfg(GPIO_Pin_All, GPIO_ModeIN_PU);
+    GPIOB_ModeCfg(GPIO_Pin_All, GPIO_ModeIN_PU);
+#endif
+#ifdef DEBUG
+    /* BYD RGB MCU(1).pdf debug header:
+     * TXD1 -> PB13, RXD1 -> PB12
+     */
+    GPIOPinRemap(ENABLE, RB_PIN_UART1);
+    GPIOB_SetBits(GPIO_Pin_13);
+    GPIOB_ModeCfg(GPIO_Pin_12, GPIO_ModeIN_PU);
+    GPIOB_ModeCfg(GPIO_Pin_13, GPIO_ModeOut_PP_5mA);
+    UART1_DefInit();
+#endif   
+    PRINT("%s\n", VER_LIB);
+    ReadImageFlag();
+    CH58x_BLEInit();
+    HAL_Init();		       
+    GAPRole_PeripheralInit();
+    Peripheral_Init();
+	  //app?��?????��????
+//	  SwitchImageFlag(0xff);
+    Main_Circulation();
+}
+
+/******************************** endfile @ main ******************************/
