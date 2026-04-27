@@ -310,7 +310,7 @@ typedef  enum{
 #endif
 
 #ifndef BYD_TOUCH_ENC_TEST_PERIOD_MS
-#define BYD_TOUCH_ENC_TEST_PERIOD_MS         10000u
+#define BYD_TOUCH_ENC_TEST_PERIOD_MS         5000u
 #endif
 
 /* 两帧之间的间隔（ms） */
@@ -343,7 +343,7 @@ typedef  enum{
 
 /* 触摸事件上报加密（Event Response1 / 0x00000022） */
 #ifndef BYD_TOUCH_EVENT_ENCRYPT_ENABLE
-#define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      0
+#define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      1
 #endif
 
 /* 握手完成前是否强制明文上报：

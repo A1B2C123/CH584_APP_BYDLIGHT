@@ -1166,6 +1166,11 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
 #if (BYD_TOUCH_EVENT_ENCRYPT_ENABLE)
   #if (BYD_TOUCH_EVENT_REQUIRE_AUTH)
             use_encrypt = g_touchSecureReady ? 1u : 0u;
+            if(!g_touchSecureReady)
+            {
+                BYD_TLOG_TOUCH("ENC TEST skip: secure_ready=0 (wait AUTH_RESULT)\n");
+                return (events ^ BYD_TOUCH_ENC_TEST_EVT);
+            }
   #else
             use_encrypt = 1u;
   #endif
