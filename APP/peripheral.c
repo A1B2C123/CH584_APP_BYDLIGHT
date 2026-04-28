@@ -346,6 +346,7 @@ static void touch_send_dev_auth_resp(uint8_t seq);
 static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len, uint8_t seq);
 static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payload_len, uint8_t *plain, uint16_t *plain_len);
 static uint8_t touch_crypto_generate_auth_material_local(void);
+static void touch_crypto_warmup_async(void);
 static void touch_crypto_selftest(void);
 /*********************************************************************
  * PROFILE CALLBACKS
@@ -441,6 +442,13 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
 #endif
 }
 
+static void touch_crypto_warmup_async(void)
+{
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
+    (void)touch_crypto_warmup_identity(&g_touchCrypto, g_touchDevLtskD);
+#endif
+}
+
 static void touch_send_dev_auth_resp(uint8_t seq)
 {
     uint8_t pid[3];
@@ -452,6 +460,7 @@ static void touch_send_dev_auth_resp(uint8_t seq)
     touch_fill_pid(pid);
     if(sig_len == 0u)
     {
+        PRINT("DEV_AUTH_RESP build skip: sig_len=0\n");
         touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
         return;
     }
@@ -464,7 +473,14 @@ static void touch_send_dev_auth_resp(uint8_t seq)
                                            g_touchPubDevEph,
                                            g_touchSigDev, sig_len);
     if(n > 0u)
+    {
+        PRINT("DEV_AUTH_RESP built: seq=%u len=%u\n", (unsigned)seq, (unsigned)n);
         EVENT_Char3Notify(out, n);
+    }
+    else
+    {
+        PRINT("DEV_AUTH_RESP build failed: seq=%u out_max=%u\n", (unsigned)seq, (unsigned)sizeof(out));
+    }
 }
 
 static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len, uint8_t seq)
@@ -764,6 +780,10 @@ static void touch_crypto_selftest(void)
         (void)touch_crypto_prepare_session(&g_touchCrypto);
         mbedtls_ecp_keypair_init(&kp);
         mbedtls_ecdsa_init(&ecdsa);
+        PRINT("TOUCH CRYPTO SELFTEST: LTSK tail=%02X%02X%02X%02X len=%u\n",
+              (unsigned)g_touchDevLtskD[28], (unsigned)g_touchDevLtskD[29],
+              (unsigned)g_touchDevLtskD[30], (unsigned)g_touchDevLtskD[31],
+              (unsigned)sizeof(g_touchDevLtskD));
 
         ret = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &kp, g_touchDevLtskD, 32);
         if(ret == 0)
@@ -1001,6 +1021,7 @@ void Peripheral_Init()
           (unsigned)CurrImageFlag);
 
     touch_crypto_selftest();
+    touch_crypto_warmup_async();
 
     // Setup the GAP Peripheral Role Profile
     {
@@ -1402,6 +1423,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
             peripheralConnList.connInterval = event->connInterval;
             peripheralConnList.connSlaveLatency = event->connLatency;
             peripheralConnList.connTimeout = event->connTimeout;
+            touch_reset_handshake_state();
             peripheralMTU = ATT_MTU_SIZE;
             {
                 uint16_t m = ATT_GetMTU(event->connectionHandle);
@@ -1415,7 +1437,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (unsigned)peripheralMTU,
                       (unsigned)(peripheralMTU - 3u));
             }
-            /* Keep link even when MTU=23 for phone/app compatibility. */
+            /* MTU gating is checked on EVENT secure-channel frames (after central performs MTU exchange). */
             tmos_start_task(Peripheral_TaskID, SBP_PERIODIC_EVT, SBP_PERIODIC_EVT_PERIOD);
             /* Ensure 0x0018 read returns current state right after link up. */
             refresh_state2_read_cache(0x00);
@@ -1902,7 +1924,12 @@ static void EVENT_Char2Notify(uint8_t *pValue, uint16_t len)
 static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
-    if(len > (peripheralMTU - 3))
+    uint16_t eff_mtu = ATT_GetMTU(peripheralConnList.connHandle);
+    if(eff_mtu < ATT_MTU_SIZE)
+        eff_mtu = peripheralMTU;
+    if(eff_mtu < ATT_MTU_SIZE)
+        eff_mtu = ATT_MTU_SIZE;
+    if(len > (eff_mtu - 3u))
     {
         static uint8_t s_drop_div = 0;
         /* Rate-limit to avoid log flooding when MTU is small (e.g. phone MTU=23). */
@@ -1910,8 +1937,8 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
         {
             PRINT("Notify drop: len=%u > max_write=%u (mtu=%u)\n",
                   (unsigned)len,
-                  (unsigned)(peripheralMTU - 3u),
-                  (unsigned)peripheralMTU);
+                  (unsigned)(eff_mtu - 3u),
+                  (unsigned)eff_mtu);
         }
         return;
     }
@@ -1919,11 +1946,25 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
     noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
     if(noti.pValue)
     {
+        bStatus_t st;
         tmos_memcpy(noti.pValue, pValue, noti.len);
-        if(EVENT_Notify_CHAR3(peripheralConnList.connHandle, &noti) != SUCCESS)
+        st = EVENT_Notify_CHAR3(peripheralConnList.connHandle, &noti);
+        if(st != SUCCESS)
         {
+            PRINT("EVENT notify fail: status=0x%02X len=%u mtu=%u conn=0x%04X\n",
+                  (unsigned)st, (unsigned)noti.len, (unsigned)eff_mtu, (unsigned)peripheralConnList.connHandle);
             GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
         }
+        else
+        {
+            PRINT("EVENT notify ok: len=%u mtu=%u conn=0x%04X\n",
+                  (unsigned)noti.len, (unsigned)eff_mtu, (unsigned)peripheralConnList.connHandle);
+        }
+    }
+    else
+    {
+        PRINT("EVENT notify alloc fail: len=%u conn=0x%04X\n",
+              (unsigned)len, (unsigned)peripheralConnList.connHandle);
     }
 }
 
@@ -2295,8 +2336,8 @@ static void OTAChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
     }
 }
 
-
-static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
+__attribute__((section(".highcode")))
+void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 {
     switch(paramID)
     {
@@ -2304,13 +2345,7 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         {
             uint8_t newValue[OTA_CHAR1_LEN];
             tmos_memcpy(newValue, pValue, len);
-            PRINT("EVENT ChangeCB CHAR1 (触摸滑动条请求).. \n");
-            
-            PRINT("EventData: len=%d\n",len);
-            for(int i = 0; i < len && i < 16; i++)
-            {
-                PRINT("  [%d]: 0x%02X\n", i, newValue[i]);
-            }
+            PRINT("EVENT ChangeCB CHAR1: len=%u\n", (unsigned)len);
 
             if(len >= 14u && newValue[0] == TOUCH_FRM_HDR0 && newValue[1] == TOUCH_FRM_HDR1 && newValue[2] == TOUCH_FRM_HDR2)
             {
@@ -2319,17 +2354,34 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 uint16_t opcode = 0u;
                 uint16_t payload_len = 0u;
                 const uint8_t *payload = NULL;
+                uint16_t mtu_now = ATT_GetMTU(peripheralConnList.connHandle);
+                if(mtu_now < ATT_MTU_SIZE)
+                    mtu_now = peripheralMTU;
+                /* ATT_GetMTU can still report 23 briefly after link-up.
+                 * If we already received a long write on this channel, infer a larger effective MTU.
+                 */
+                if((uint16_t)(len + 3u) > mtu_now)
+                    mtu_now = (uint16_t)(len + 3u);
+                if(mtu_now <= 23u)
+                {
+                    PRINT("EVENT secure-channel wait MTU: mtu=%u <= 23, ignore frame and wait re-send\n", (unsigned)mtu_now);
+                    touch_reset_handshake_state();
+                    break;
+                }
                 if(!touch_parse_frame_header(newValue, len, &flags, &seq, &opcode, &payload, &payload_len))
                 {
                     touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
                     break;
                 }
+                PRINT("EVENT secure-channel frame: seq=%u flags=0x%02X opcode=0x%04X payload_len=%u mtu=%u\n",
+                      (unsigned)seq, (unsigned)flags, (unsigned)opcode, (unsigned)payload_len, (unsigned)mtu_now);
                 if(opcode == TOUCH_OP_QUERY_CAP)
                 {
                     touch_send_dev_cap_resp(seq);
                 }
                 else if(opcode == TOUCH_OP_GW_INIT_CHL)
                 {
+                    PRINT("EVENT GW_INIT_CHL recv: seq=%u payload_len=%u\n", (unsigned)seq, (unsigned)payload_len);
                     if(!touch_handle_gw_init(payload, payload_len, seq))
                         PRINT("EVENT GW_INIT_CHL handle failed\n");
                 }

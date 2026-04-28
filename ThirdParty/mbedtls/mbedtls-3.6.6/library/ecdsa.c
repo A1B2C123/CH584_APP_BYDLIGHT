@@ -241,6 +241,7 @@ int mbedtls_ecdsa_can_do(mbedtls_ecp_group_id gid)
  * Compute ECDSA signature of a hashed message (SEC1 4.1.3)
  * Obviously, compared to SEC1 4.1.3, we skip step 4 (hash message)
  */
+__attribute__((section(".highcode")))
 int mbedtls_ecdsa_sign_restartable(mbedtls_ecp_group *grp,
                                    mbedtls_mpi *r, mbedtls_mpi *s,
                                    const mbedtls_mpi *d, const unsigned char *buf, size_t blen,
@@ -627,6 +628,7 @@ static int ecdsa_signature_to_asn1(const mbedtls_mpi *r, const mbedtls_mpi *s,
 /*
  * Compute and write signature
  */
+__attribute__((section(".highcode")))
 int mbedtls_ecdsa_write_signature_restartable(mbedtls_ecdsa_context *ctx,
                                               mbedtls_md_type_t md_alg,
                                               const unsigned char *hash, size_t hlen,

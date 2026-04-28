@@ -4,6 +4,7 @@
 #include "touch_crypto.h"
 
 #include <string.h>
+#include "CH58x_common.h"
 
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
 #include "mbedtls/ecdh.h"
@@ -13,6 +14,28 @@
 #include "mbedtls/md.h"
 #include "mbedtls/private_access.h"
 #endif
+
+#if (BYD_TOUCH_CRYPTO_DEBUG_LOG_ENABLE)
+#define TOUCH_CRYPTO_LOG(...) PRINT(__VA_ARGS__)
+#else
+#define TOUCH_CRYPTO_LOG(...) do{}while(0)
+#endif
+
+#define TOUCH_CRYPTO_FAIL(stage, code) \
+    do { TOUCH_CRYPTO_LOG("TOUCH CRYPTO FAIL: %s ret=%d\n", stage, (int)(code)); } while(0)
+
+static void touch_crypto_log_dt(const char *tag, uint32_t start_tick)
+{
+#if (BYD_TOUCH_CRYPTO_DEBUG_LOG_ENABLE)
+    uint32_t dt_tick = TMOS_GetSystemClock() - start_tick;
+    uint32_t dt_ms = (dt_tick * 625u) / 1000u;
+    TOUCH_CRYPTO_LOG("TOUCH CRYPTO TIME: %s=%lu (~%lums)\n",
+                     tag, (unsigned long)dt_tick, (unsigned long)dt_ms);
+#else
+    (void)tag;
+    (void)start_tick;
+#endif
+}
 
 static void touch_fill_pid_default(uint8_t pid[3])
 {
@@ -56,14 +79,92 @@ uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
 static uint8_t touch_crypto_load_device_ltsk(touch_crypto_session_t *s, const uint8_t dev_ltsk_d[32])
 {
+    int ret;
     if(!touch_crypto_prepare_session(s))
+    {
+        TOUCH_CRYPTO_FAIL("prepare_session", -1);
         return 0u;
+    }
 
     mbedtls_ecp_keypair_free(&s->dev_ltsk);
     mbedtls_ecp_keypair_init(&s->dev_ltsk);
 
-    if(mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &s->dev_ltsk, dev_ltsk_d, 32) != 0)
+    ret = mbedtls_ecp_group_load(&s->dev_ltsk.MBEDTLS_PRIVATE(grp), MBEDTLS_ECP_DP_SECP256R1);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("load_ltsk.group_load", ret);
         return 0u;
+    }
+    ret = mbedtls_mpi_read_binary(&s->dev_ltsk.MBEDTLS_PRIVATE(d), dev_ltsk_d, 32);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("load_ltsk.read_d", ret);
+        return 0u;
+    }
+    ret = mbedtls_ecp_check_privkey(&s->dev_ltsk.MBEDTLS_PRIVATE(grp), &s->dev_ltsk.MBEDTLS_PRIVATE(d));
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("load_ltsk.check_priv", ret);
+        return 0u;
+    }
+    ret = mbedtls_ecp_mul(&s->dev_ltsk.MBEDTLS_PRIVATE(grp),
+                          &s->dev_ltsk.MBEDTLS_PRIVATE(Q),
+                          &s->dev_ltsk.MBEDTLS_PRIVATE(d),
+                          &s->dev_ltsk.MBEDTLS_PRIVATE(grp).G,
+                          mbedtls_ctr_drbg_random, &s->ctr_drbg);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("load_ltsk.calc_q", ret);
+        return 0u;
+    }
+    ret = mbedtls_ecp_check_pubkey(&s->dev_ltsk.MBEDTLS_PRIVATE(grp), &s->dev_ltsk.MBEDTLS_PRIVATE(Q));
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("load_ltsk.check_pub", ret);
+        return 0u;
+    }
+    s->ltsk_ready = 1u;
+    return 1u;
+}
+uint8_t touch_crypto_warmup_identity(touch_crypto_session_t *s,
+                                     const uint8_t dev_ltsk_d[32])
+{
+    int ret;
+    mbedtls_ecp_group grp;
+    mbedtls_ecp_point Q;
+    size_t olen = 0u;
+
+    if(!s || !dev_ltsk_d)
+        return 0u;
+    if(!touch_crypto_prepare_session(s))
+    {
+        TOUCH_CRYPTO_FAIL("prepare_local.prepare_session", -1);
+        return 0u;
+    }
+
+    if(!touch_crypto_load_device_ltsk(s, dev_ltsk_d))
+        return 0u;
+
+    mbedtls_ecp_group_init(&grp);
+    mbedtls_ecp_point_init(&Q);
+    ret = mbedtls_ecp_export(&s->dev_ltsk, &grp, NULL, &Q);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("warmup.export_pub_dev", ret);
+        mbedtls_ecp_point_free(&Q);
+        mbedtls_ecp_group_free(&grp);
+        return 0u;
+    }
+    ret = mbedtls_ecp_point_write_binary(&grp, &Q, MBEDTLS_ECP_PF_COMPRESSED,
+                                         &olen, s->pub_dev_cached, sizeof(s->pub_dev_cached));
+    mbedtls_ecp_point_free(&Q);
+    mbedtls_ecp_group_free(&grp);
+    if(ret != 0 || olen != sizeof(s->pub_dev_cached))
+    {
+        TOUCH_CRYPTO_FAIL("warmup.write_pub_dev", ret != 0 ? ret : -33);
+        return 0u;
+    }
+    TOUCH_CRYPTO_LOG("TOUCH CRYPTO WARM READY: ltsk=1 pub_dev=33 drbg=1\n");
     return 1u;
 }
 #endif
@@ -83,6 +184,8 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
 {
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
     int ret;
+    uint32_t t_total_start = TMOS_GetSystemClock();
+    uint32_t t_step_start = 0u;
     uint8_t pid[3];
     uint8_t sha[32];
     uint8_t to_sign[256];
@@ -115,42 +218,58 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         touch_fill_pid_default(pid);
 
     if(!touch_crypto_prepare_session(s))
+    {
+        TOUCH_CRYPTO_FAIL("prepare_session", -1);
         return 0u;
+    }
 
     /* Nonce_DEV */
-    if(mbedtls_ctr_drbg_random(&s->ctr_drbg, nonce_dev_out, 16u) != 0)
+    ret = mbedtls_ctr_drbg_random(&s->ctr_drbg, nonce_dev_out, 16u);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("nonce_dev", ret);
         return 0u;
+    }
 
     /* Ephemeral key */
+    t_step_start = TMOS_GetSystemClock();
+    mbedtls_ecp_keypair_free(&s->dev_eph);
+    mbedtls_ecp_keypair_init(&s->dev_eph);
     ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, &s->dev_eph, mbedtls_ctr_drbg_random, &s->ctr_drbg);
     if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("gen_dev_eph", ret);
         return 0u;
-    if(!touch_crypto_load_device_ltsk(s, dev_ltsk_d))
+    }
+    touch_crypto_log_dt("gen_dev_eph_tick", t_step_start);
+
+    if(!s->ltsk_ready && !touch_crypto_load_device_ltsk(s, dev_ltsk_d))
         return 0u;
 
+    memcpy(pub_dev_out, s->pub_dev_cached, sizeof(s->pub_dev_cached));
+
     /* Export compressed PUB_DEV_EPH (33B) */
+    t_step_start = TMOS_GetSystemClock();
     mbedtls_ecp_group_init(&grp);
     mbedtls_ecp_point_init(&Q);
-    if(mbedtls_ecp_export(&s->dev_eph, &grp, NULL, &Q) != 0)
+    ret = mbedtls_ecp_export(&s->dev_eph, &grp, NULL, &Q);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("export_pub_dev_eph", ret);
         return 0u;
+    }
     ret = mbedtls_ecp_point_write_binary(&grp, &Q, MBEDTLS_ECP_PF_COMPRESSED, &olen, pub_dev_eph_out, 33u);
     mbedtls_ecp_point_free(&Q);
     mbedtls_ecp_group_free(&grp);
     if(ret != 0 || olen != 33u)
+    {
+        TOUCH_CRYPTO_FAIL("write_pub_dev_eph", ret != 0 ? ret : -33);
         return 0u;
-
-    /* Export compressed PUB_DEV (33B) */
-    mbedtls_ecp_group_init(&grp);
-    mbedtls_ecp_point_init(&Q);
-    if(mbedtls_ecp_export(&s->dev_ltsk, &grp, NULL, &Q) != 0)
-        return 0u;
-    ret = mbedtls_ecp_point_write_binary(&grp, &Q, MBEDTLS_ECP_PF_COMPRESSED, &olen, pub_dev_out, 33u);
-    mbedtls_ecp_point_free(&Q);
-    mbedtls_ecp_group_free(&grp);
-    if(ret != 0 || olen != 33u)
-        return 0u;
+    }
+    touch_crypto_log_dt("pub_dev_eph_tick", t_step_start);
 
     /* ECDH shared secret */
+    t_step_start = TMOS_GetSystemClock();
     mbedtls_ecdh_init(&ecdh);
     mbedtls_ecp_keypair_init(&peer);
     mbedtls_ecdsa_init(&sign_ctx);
@@ -172,7 +291,14 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         goto fail_mbed;
     ret = mbedtls_ecdh_calc_secret(&ecdh, &shared_len, shared, sizeof(shared), mbedtls_ctr_drbg_random, &s->ctr_drbg);
     if(ret != 0 || shared_len < 32u)
+    {
+        if(ret != 0)
+            TOUCH_CRYPTO_FAIL("ecdh_calc_secret", ret);
+        else
+            TOUCH_CRYPTO_FAIL("ecdh_calc_secret_len", (int)shared_len);
         goto fail_mbed;
+    }
+    touch_crypto_log_dt("ecdh_tick", t_step_start);
 
     /* salt = SHA256(Nonce_GW || Nonce_DEV) */
     {
@@ -186,13 +312,26 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     }
     md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
     if(!md_info)
+    {
+        TOUCH_CRYPTO_FAIL("hkdf_md_info", -2);
         goto fail_mbed;
+    }
 
     /* k_enc = HKDF-Expand(HKDF-Extract(salt, shared_secret), info, 32) */
-    if(mbedtls_hkdf_extract(md_info, salt, 32, shared, 32, prk) != 0)
+    t_step_start = TMOS_GetSystemClock();
+    ret = mbedtls_hkdf_extract(md_info, salt, 32, shared, 32, prk);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("hkdf_extract", ret);
         goto fail_mbed;
-    if(mbedtls_hkdf_expand(md_info, prk, 32, (const unsigned char *)"veh-iot-handshake-v1", 20, k_enc_out, 32) != 0)
+    }
+    ret = mbedtls_hkdf_expand(md_info, prk, 32, (const unsigned char *)"veh-iot-handshake-v1", 20, k_enc_out, 32);
+    if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("hkdf_expand", ret);
         goto fail_mbed;
+    }
+    touch_crypto_log_dt("hkdf_tick", t_step_start);
 
     /* to_sign = Nonce_GW || Nonce_DEV || PUB_GW_EPH || PUB_DEV_EPH || SN || PID */
     memcpy(&to_sign[pos], nonce_gw, 16); pos = (uint16_t)(pos + 16u);
@@ -214,18 +353,37 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     /* Sign hash with device LTSK (DER signature). */
     ret = mbedtls_ecp_group_copy(&sign_ctx.MBEDTLS_PRIVATE(grp), &s->dev_ltsk.MBEDTLS_PRIVATE(grp));
     if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("sign.group_copy", ret);
         goto fail_mbed;
+    }
     ret = mbedtls_mpi_copy(&sign_ctx.MBEDTLS_PRIVATE(d), &s->dev_ltsk.MBEDTLS_PRIVATE(d));
     if(ret != 0)
+    {
+        TOUCH_CRYPTO_FAIL("sign.copy_d", ret);
         goto fail_mbed;
+    }
+    t_step_start = TMOS_GetSystemClock();
     ret = mbedtls_ecdsa_write_signature(&sign_ctx, MBEDTLS_MD_SHA256, sha, 32,
                                         sig_dev_out, sig_dev_out_max, &sig_len,
                                         mbedtls_ctr_drbg_random, &s->ctr_drbg);
     if(ret != 0 || sig_len > sig_dev_out_max || sig_len > 255u)
+    {
+        if(ret != 0)
+            TOUCH_CRYPTO_FAIL("sign.write_signature", ret);
+        else
+            TOUCH_CRYPTO_FAIL("sign.sig_len", (int)sig_len);
         goto fail_mbed;
+    }
+    touch_crypto_log_dt("sign_tick", t_step_start);
 
     if(sig_len_out)
         *sig_len_out = (uint8_t)sig_len;
+
+    TOUCH_CRYPTO_LOG("TOUCH CRYPTO TIME: total_tick=%lu (~%lums) sign_len=%u\n",
+                     (unsigned long)(TMOS_GetSystemClock() - t_total_start),
+                     (unsigned long)(((TMOS_GetSystemClock() - t_total_start) * 625u) / 1000u),
+                     (unsigned)sig_len);
 
     mbedtls_ecdsa_free(&sign_ctx);
     mbedtls_ecp_keypair_free(&peer);

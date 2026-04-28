@@ -44,8 +44,10 @@ extern "C" {
 // Simple Keys Profile Services bit fields
 #define EVENT_SERVICE       0x00000001
 
-// Length of characteristic in bytes ( Default MTU is 23 )
-#define EVENT_CHAR1_LEN     20
+/* Request1 (0x0021) carries security handshake frames (e.g. 0x2001 with TLV payload).
+ * Keep it aligned with large-MTU write payload capacity.
+ */
+#define EVENT_CHAR1_LEN     509
 #define EVENT_CHAR2_LEN     20
 /* Response1 (0x0022) carries framed crypto protocol payload; needs to cover
  * handshake/error frames and encrypted TV event frames. */

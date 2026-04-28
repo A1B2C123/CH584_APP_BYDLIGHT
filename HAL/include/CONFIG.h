@@ -267,7 +267,7 @@ typedef  enum{
  * 0: 关闭主动通知，仅保留写入同步后的响应(flag=0x02)
  */
 #ifndef BYD_STATE2_SYNC_NOTIFY_ENABLE
-#define BYD_STATE2_SYNC_NOTIFY_ENABLE       1
+#define BYD_STATE2_SYNC_NOTIFY_ENABLE       0
 #endif
 
 /* ============================
@@ -299,14 +299,14 @@ typedef  enum{
  * Touch security 联调测试用例
  * ============================
  * 开启后：连接状态下每隔 N ms 自动上报 5 个事件：
- * 单击/双击/长按/上滑/下滑（用于车机核对加密帧）
+ * 单击/双击/长按/上滑/下滑（用于车机核对加密帧）                  //废弃
  *
  * 保护策略：
  * - 分步发送（避免瞬间连发占用链路）
  * - 若当前需要加密且 MTU 不足以承载单帧，则跳过本轮（不影响正常通信）
  */
 #ifndef BYD_TOUCH_ENC_TEST_ENABLE
-#define BYD_TOUCH_ENC_TEST_ENABLE            1
+#define BYD_TOUCH_ENC_TEST_ENABLE            0
 #endif
 
 #ifndef BYD_TOUCH_ENC_TEST_PERIOD_MS
@@ -373,6 +373,14 @@ typedef  enum{
 #define BYD_TOUCH_MBEDTLS_ENABLE            1
 #endif
 
+/* Touch crypto debug logs:
+ * 1 = enable handshake crypto timing/failure diagnostics
+ * 0 = disable
+ */
+#ifndef BYD_TOUCH_CRYPTO_DEBUG_LOG_ENABLE
+#define BYD_TOUCH_CRYPTO_DEBUG_LOG_ENABLE   1
+#endif
+
 /* Event security capability suite (fixed by protocol examples). */
 #ifndef BYD_TOUCH_CRYPTO_SUITE
 #define BYD_TOUCH_CRYPTO_SUITE              0x01u
@@ -390,10 +398,11 @@ typedef  enum{
 #ifndef BYD_TOUCH_DEV_LTSK_D
 #define BYD_TOUCH_DEV_LTSK_D                \
 {                                           \
-    0x1F,0x2E,0x3D,0x4C,0x5B,0x6A,0x79,0x88,\
-    0x97,0xA6,0xB5,0xC4,0xD3,0xE2,0xF1,0x10,\
-    0x0F,0x1E,0x2D,0x3C,0x4B,0x5A,0x69,0x78,\
-    0x87,0x96,0xA5,0xB4,0xC3,0xD2,0xE1,0xF0 \
+    /* Debug-only valid P-256 private key: d = 1 */ \
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01 \
 }
 #endif
 

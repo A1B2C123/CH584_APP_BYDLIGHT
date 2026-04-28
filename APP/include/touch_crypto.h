@@ -19,16 +19,28 @@
 typedef struct
 {
     uint8_t inited;
+    uint8_t ltsk_ready;
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
     mbedtls_ecp_keypair dev_eph;
     mbedtls_ecp_keypair dev_ltsk;
     mbedtls_ctr_drbg_context ctr_drbg;
     mbedtls_entropy_context entropy;
 #endif
+    uint8_t pub_dev_cached[33];
 } touch_crypto_session_t;
 
 /* Initialize/seed crypto session (CTR_DRBG, entropy). Returns 1 on success. */
 uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s);
+
+/* Warm up crypto state before handshake:
+ * - mbedTLS session init
+ * - entropy / ctr_drbg ready
+ * - device long-term private key loaded
+ * - device long-term public key exported
+ * Returns 1 on success, 0 on failure.
+ */
+uint8_t touch_crypto_warmup_identity(touch_crypto_session_t *s,
+                                     const uint8_t dev_ltsk_d[32]);
 
 /* Generate:
  * - Nonce_DEV (16B)
