@@ -37,6 +37,7 @@
 #include "modestate1_service.h"
 #include "mode_control.h"
 #include "byd_ota.h"
+#include "devinfo_service.h"
 
 typedef struct {
     uint32_t rk[4 * (14 + 1)];
@@ -1325,6 +1326,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (unsigned)event->connTimeout,
                       (unsigned)peripheralMTU,
                       (unsigned)(peripheralMTU - 3u));
+                PRINT("APP Firmware Version: %s\n", devInfoFirmwareRev);
             }
             /* Keep link even when MTU=23 for phone/app compatibility. */
             tmos_start_task(Peripheral_TaskID, SBP_PERIODIC_EVT, SBP_PERIODIC_EVT_PERIOD);

@@ -60,7 +60,17 @@
 /* ?????DataFlash??????????????????��?? */
 #define OTA_DATAFLASH_ADD      0x00076000 - FLASH_ROM_MAX_SIZE
 
-/* ?????DataFlash???OTA??? */
+/* Compile-time guards: keep OTA flag page isolated. */
+#if (OTA_DATAFLASH_ADD == BLE_SNV_ADDR)
+#error "OTA_DATAFLASH_ADD conflicts with BLE_SNV_ADDR page"
+#endif
+#ifdef BYD_STATE_STORE_ADDR
+#if (OTA_DATAFLASH_ADD == BYD_STATE_STORE_ADDR)
+#error "OTA_DATAFLASH_ADD conflicts with BYD_STATE_STORE_ADDR page"
+#endif
+#endif
+
+/* �����DataFlash���OTA��Ϣ */
 typedef struct
 {
     unsigned char ImageFlag; //?????????image???

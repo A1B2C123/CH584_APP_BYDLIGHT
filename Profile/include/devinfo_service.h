@@ -72,6 +72,9 @@ extern "C" {
 
 extern bStatus_t DevInfo_AddService(void);
 
+/* Firmware version string (single source of truth, defined in devinfo_service.c) */
+extern const uint8_t devInfoFirmwareRev[];
+
 /*********************************************************************
  * @fn      DevInfo_SetParameter
  *

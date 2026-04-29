@@ -7,6 +7,24 @@
 
 #include <stdint.h>
 
+/* Firmware version string (must stay in sync with devInfoFirmwareRev in Profile/devinfo_service.c) */
+/* Firmware version: single source of truth is devInfoFirmwareRev[] in Profile/devinfo_service.c
+ * Include "Profile/include/devinfo_service.h" to access it. */
+
+/* -------------------------------------------------------------------------- */
+/*  Debug print control                                                       */
+/* -------------------------------------------------------------------------- */
+
+#ifndef BYD_OTA_DEBUG_PRINT
+#define BYD_OTA_DEBUG_PRINT  1   /* Set 0 to disable all OTA debug prints */
+#endif
+
+#if BYD_OTA_DEBUG_PRINT
+#define OTA_DBG_PRINT(...)  PRINT(__VA_ARGS__)
+#else
+#define OTA_DBG_PRINT(...)  ((void)0)
+#endif
+
 /* -------------------------------------------------------------------------- */
 /*  Build switches                                                            */
 /* -------------------------------------------------------------------------- */
@@ -46,15 +64,15 @@
 #define BYD_OTA_RES_SIGNAL_WEAK    0x02u  /* Weak signal */
 #define BYD_OTA_RES_LATEST         0x03u  /* Already latest */
 #define BYD_OTA_RES_POWER_LOW      0x04u  /* Low battery */
-#define BYD_OTA_RES_SPACE_LOW      0x05u  /* Not enough space */
-#define BYD_OTA_RES_DOWNLOAD_TO    0x06u  /* Download timeout */
-#define BYD_OTA_RES_PKG_VERIFY_FAIL 0x07u /* Package CRC check failed */
-#define BYD_OTA_RES_PKG_TYPE_ERR   0x08u  /* Package type error */
+#define BYD_OTA_RES_TIMEOUT        0x05u  /* Timeout */
+#define BYD_OTA_RES_PKG_CRC_FAIL   0x06u  /* Package CRC check failed */
+#define BYD_OTA_RES_PKG_FORMAT_ERR 0x07u  /* Package format not supported */
+#define BYD_OTA_RES_PKG_TYPE_ERR   0x08u  /* Package type mismatch */
 #define BYD_OTA_RES_MEM_LOW        0x09u  /* Low memory */
 #define BYD_OTA_RES_INSTALL_FAIL   0x0Au  /* Install failed */
 #define BYD_OTA_RES_DATA_CRC_ERR   0x0Bu  /* Frame CRC error */
-#define BYD_OTA_RES_FRAME_TOO_BIG  0x0Cu  /* Frame too large */
-#define BYD_OTA_RES_FRAME_SEQ_ERR  0x0Du  /* Frame sequence error */
+#define BYD_OTA_RES_FRAME_TOO_BIG  0x0Cu  /* Frame too large (exceeds MTU) */
+#define BYD_OTA_RES_CRC_BYTE_SHORT 0x0Du  /* CRC bytes insufficient */
 #define BYD_OTA_RES_IN_OTA         0x0Fu  /* OTA already in progress */
 #define BYD_OTA_RES_REMOTE_LOST    0x10u  /* Remote disconnected */
 #define BYD_OTA_RES_REMOTE_LOW_PWR 0x11u  /* Remote low battery */

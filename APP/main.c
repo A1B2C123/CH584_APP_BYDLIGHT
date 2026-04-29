@@ -19,6 +19,8 @@
 #include "peripheral.h"
 #include "OTA.h"
 #include "OTAprofile.h"
+#include "include/byd_ota.h"
+#include "devinfo_service.h"
 
 /* ????????Image */
 unsigned char CurrImageFlag = 0xff;
@@ -94,12 +96,13 @@ int main(void)
     UART1_DefInit();
 #endif   
     PRINT("%s\n", VER_LIB);
+    PRINT("APP Firmware Version: %s\n", devInfoFirmwareRev);
     ReadImageFlag();
     CH58x_BLEInit();
     HAL_Init();		       
     GAPRole_PeripheralInit();
     Peripheral_Init();
-	  //app?��?????��????
+	  //app?��?????��????擦撒擦撒吃撒擦拭
 //	  SwitchImageFlag(0xff);
     Main_Circulation();
 }

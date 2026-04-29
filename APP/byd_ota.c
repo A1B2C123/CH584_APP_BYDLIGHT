@@ -1,4 +1,4 @@
-/*
+﻿/*
  * BYD BLE OTA (BYD OTA)
  *
  * Frame format: 0xFE 0xFE + version + command + CRC16(BE) + length(BE) + payload.
@@ -16,6 +16,7 @@
 #include "core_riscv.h"
 #include "OTA.h"
 #include "byd_ota.h"
+#include "devinfo_service.h"
 #include "ota_service.h"
 #include "peripheral.h"
 #include <string.h>
@@ -41,7 +42,8 @@ extern void Peripheral_SetOTAStatus(uint8_t status);
 #define BYD_RESULT_PAYLOAD_LEN        1u     /* Generic result-only response payload */
 #define BYD_DATA_REPLY_PAYLOAD_LEN    3u     /* DATA response: result + frame_no */
 #define BYD_REPORT_REPLY_PAYLOAD_LEN  17u    /* REPORT response: result + local_ver[16] */
-#define BYD_LOCAL_VER                 "1.1.1.20260420" /* Version reported in REPORT response */
+#define BYD_OTA_STREAM_SKIP_BYTES     0x4000u/* Ignore leading hole bytes in host bin stream */
+/* Version: use devInfoFirmwareRev[] from Profile/devinfo_service.c (single source of truth) */
 
 typedef enum {
     BYD_ST_IDLE = 0,           /* Idle, accepts START */
@@ -71,9 +73,15 @@ static uint8_t s_app_task_id = 0xff; /* Peripheral task ID, 0xFF=not set */
 static uint32_t s_erase_blk_idx;   /* Current erase block index */
 static uint32_t s_erase_blk_total; /* Total erase blocks in target bank */
 static uint32_t s_last_activity_clk; /* Last OTA traffic timestamp (TMOS clock, 0.625ms per tick) */
+static uint32_t s_flash_write_cnt;  /* Flash write operation counter for debug */
+static uint16_t s_frames_done;     /* Count of unique DATA frames successfully processed */
+
+#define BYD_OTA_FRAME_BITMAP_SIZE   64u  /* 64 bytes = 512 bits, supports up to 512 frames */
+static uint8_t s_frame_bitmap[BYD_OTA_FRAME_BITMAP_SIZE]; /* Bitmap: bit=1 means frame done */
 
 /* FLASH_ROM_WRITE needs stable RAM source; do not pass s_asm payload directly. */
 static uint8_t s_fw_write_buf[OTA_CHAR1_LEN] __attribute__((aligned(4)));
+static uint8_t s_verify_buf[256] __attribute__((aligned(4)));
 
 static void session_clear(void); /* Clear session fields to idle defaults */
 static void full_reset(void);    /* Reset OTA state and restore watchdog control */
@@ -104,12 +112,12 @@ static void byd_reconcile_curr_with_flash(void)
 
     if((CurrImageFlag == IMAGE_B_FLAG) && !b_ok && a_ok)
     {
-        PRINT("BYD OTA: reconcile EEPROM=B but B empty, A valid -> curr=A\n");
+        OTA_DBG_PRINT("BYD OTA: reconcile EEPROM=B but B empty, A valid -> curr=A\n");
         CurrImageFlag = IMAGE_A_FLAG;
     }
     else if((CurrImageFlag == IMAGE_A_FLAG) && !a_ok && b_ok)
     {
-        PRINT("BYD OTA: reconcile EEPROM=A but A empty, B valid -> curr=B\n");
+        OTA_DBG_PRINT("BYD OTA: reconcile EEPROM=A but A empty, B valid -> curr=B\n");
         CurrImageFlag = IMAGE_B_FLAG;
     }
 }
@@ -122,6 +130,14 @@ static uint16_t get_be16(const uint8_t *p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | (uint16_t)p[1]);
 }
+
+static void frame_bitmap_clear(void)
+{
+    uint16_t i;
+    for(i = 0; i < BYD_OTA_FRAME_BITMAP_SIZE; i++)
+        s_frame_bitmap[i] = 0u;
+}
+
 
 /* Write big-endian uint16 */
 static void put_be16(uint8_t *p, uint16_t v)
@@ -215,7 +231,7 @@ static void send_frame(uint8_t msg, const uint8_t *payload, uint16_t plen)
 
     if(total > sizeof(out))
     {
-        PRINT("BYD OTA: send_frame too large total=%u max=%u msg=0x%02X\n",
+        OTA_DBG_PRINT("BYD OTA: send_frame too large total=%u max=%u msg=0x%02X\n",
               (unsigned)total, (unsigned)sizeof(out), msg);
 
         return;
@@ -244,6 +260,45 @@ static void send_result_only(uint8_t msg, uint8_t result)
     send_frame(msg, p, 1u);
 }
 
+/* Print one flash write operation with full payload bytes. */
+static void byd_log_flash_write(uint32_t addr, const uint8_t *buf, uint16_t len)
+{
+    uint16_t i;
+
+    OTA_DBG_PRINT("BYD OTA: FLASH_WRITE#%lu addr=0x%08lX len=%u",
+          (unsigned long)s_flash_write_cnt,
+          (unsigned long)addr,
+          (unsigned)len);
+    for(i = 0; i < len; i++)
+    {
+        if((i % 16u) == 0u)
+            PRINT("\n  +%04X:", (unsigned)i);
+        PRINT(" %02X", (unsigned)buf[i]);
+    }
+    PRINT("\n");
+}
+
+static uint8_t verify_flash_head_1k(void)
+{
+    uint16_t i;
+    uint8_t has_data = 0u;
+    for(i = 0u; i < 4u; i++)
+    {
+        FLASH_ROM_READ(s_target_start + (uint32_t)i * 256u, s_verify_buf, 256u);
+        if(s_verify_buf[0] != 0xFFu)
+        {
+            has_data = 1u;
+            break;
+        }
+    }
+    if(!has_data)
+    {
+        OTA_DBG_PRINT("BYD OTA: VERIFY FAIL target flash appears erased (all FF)\n");
+        return 1u;
+    }
+    return 0u;
+}
+
 /* DATA response: result code + current frame number (big-endian) */
 static void send_data_reply(uint8_t result, uint16_t frame_no)
 {
@@ -254,12 +309,12 @@ static void send_data_reply(uint8_t result, uint16_t frame_no)
     send_frame(BYD_OTA_MSG_DATA, p, sizeof(p));
 }
 
-/* REPORT response: last result + BYD_LOCAL_VER (zero-padded to 16 bytes) */
+/* REPORT response: last result + devInfoFirmwareRev (zero-padded to 16 bytes) */
 static void send_report_reply(void)
 {
     uint8_t p[BYD_REPORT_REPLY_PAYLOAD_LEN];
     uint8_t i;
-    const char *v = BYD_LOCAL_VER;
+    const char *v = (const char *)devInfoFirmwareRev;
     uint8_t vlen = (uint8_t)strlen(v);
 
     p[0] = s_last_result;
@@ -285,8 +340,11 @@ static void session_clear(void)
     s_target_start = IMAGE_B_START_ADD;
     s_write_addr = s_target_start;
     s_recv_bytes = 0;
+    s_frames_done = 0;
     s_target_image_flag = IMAGE_B_FLAG;
+    s_flash_write_cnt = 0;
     tmos_memset(s_target_ver, 0, sizeof(s_target_ver));
+    frame_bitmap_clear();
     s_last_activity_clk = TMOS_GetSystemClock();
 }
 
@@ -339,6 +397,24 @@ static void full_reset(void)
     s_boot_ready = 0;
     s_last_result = BYD_OTA_RES_OK;
     wdog_resume_reset_local();
+}
+
+
+static uint8_t frame_bitmap_test(uint16_t frame_no)
+{
+    uint16_t byte_idx = (uint16_t)(frame_no >> 3u);
+    uint16_t bit_idx  = (uint16_t)frame_no & 0x07u;
+    if(byte_idx >= BYD_OTA_FRAME_BITMAP_SIZE)
+        return 0u;
+    return (uint8_t)((s_frame_bitmap[byte_idx] >> bit_idx) & 1u);
+}
+
+static void frame_bitmap_set(uint16_t frame_no)
+{
+    uint16_t byte_idx = (uint16_t)(frame_no >> 3u);
+    uint16_t bit_idx  = (uint16_t)frame_no & 0x07u;
+    if(byte_idx < BYD_OTA_FRAME_BITMAP_SIZE)
+        s_frame_bitmap[byte_idx] |= (1u << bit_idx);
 }
 
 /* Validate erase range covers exactly one A/B image bank and stays below IAP */
@@ -401,7 +477,7 @@ static uint8_t byd_target_hits_running_code(uint32_t target_start)
         running_bank_end = IMAGE_A_START_ADD + IMAGE_SIZE;
     }
 
-    PRINT("BYD OTA: runtime addr=0x%08lX bank=[0x%08lX,0x%08lX) target=[0x%08lX,0x%08lX)\n",
+    OTA_DBG_PRINT("BYD OTA: runtime addr=0x%08lX bank=[0x%08lX,0x%08lX) target=[0x%08lX,0x%08lX)\n",
           (unsigned long)running_addr,
           (unsigned long)running_bank_start, (unsigned long)running_bank_end,
           (unsigned long)target_start, (unsigned long)target_end);
@@ -418,14 +494,14 @@ void BYD_OTA_ArmEraseEvent(void)
 
     if(s_app_task_id == 0xff)
     {
-        PRINT("BYD OTA: erase evt post failed (task_id=0xFF)\n");
+        OTA_DBG_PRINT("BYD OTA: erase evt post failed (task_id=0xFF)\n");
         return;
     }
 
     rs = tmos_set_event(s_app_task_id, BYD_OTA_ERASE_EVT);
     if(rs != SUCCESS)
     {
-        PRINT("BYD OTA: tmos_set_event erase failed rs=%u, fallback start_task\n", (unsigned)rs);
+        OTA_DBG_PRINT("BYD OTA: tmos_set_event erase failed rs=%u, fallback start_task\n", (unsigned)rs);
         (void)tmos_start_task(s_app_task_id, BYD_OTA_ERASE_EVT, 1);
     }
 }
@@ -437,14 +513,14 @@ void BYD_OTA_ArmParseEvent(void)
 
     if(s_app_task_id == 0xff)
     {
-        PRINT("BYD OTA: parse evt post failed (task_id=0xFF)\n");
+        OTA_DBG_PRINT("BYD OTA: parse evt post failed (task_id=0xFF)\n");
         return;
     }
 
     rs = tmos_set_event(s_app_task_id, BYD_OTA_PARSE_EVT);
     if(rs != SUCCESS)
     {
-        PRINT("BYD OTA: tmos_set_event parse failed rs=%u, fallback start_task\n", (unsigned)rs);
+        OTA_DBG_PRINT("BYD OTA: tmos_set_event parse failed rs=%u, fallback start_task\n", (unsigned)rs);
         (void)tmos_start_task(s_app_task_id, BYD_OTA_PARSE_EVT, 1);
     }
 }
@@ -468,7 +544,7 @@ uint8_t BYD_OTA_ProcessEraseEvent(void)
     addr = s_target_start + s_erase_blk_idx * FLASH_BLOCK_SIZE;
     if(s_erase_blk_idx == 0u)
     {
-        PRINT("BYD OTA: erase enter total=%lu start=0x%08lX reset_flag=%u wdog_ctrl=0x%02X\n",
+        OTA_DBG_PRINT("BYD OTA: erase enter total=%lu start=0x%08lX reset_flag=%u wdog_ctrl=0x%02X\n",
               (unsigned long)s_erase_blk_total,
               (unsigned long)s_target_start,
               (unsigned)(R8_RESET_STATUS & RB_RESET_FLAG),
@@ -483,7 +559,7 @@ uint8_t BYD_OTA_ProcessEraseEvent(void)
 #if (BYD_OTA_ERASE_DISABLE_IRQ)
     PFIC_EnableAllIRQ();
 #endif
-    PRINT("BYD OTA: erase blk=%lu addr=0x%08lX st=%u\n",
+    OTA_DBG_PRINT("BYD OTA: erase blk=%lu addr=0x%08lX st=%u\n",
           (unsigned long)(s_erase_blk_idx + 1u),
           (unsigned long)addr,
           (unsigned)st);
@@ -497,7 +573,7 @@ uint8_t BYD_OTA_ProcessEraseEvent(void)
 
     s_erase_blk_idx++;
     if((s_erase_blk_idx & 0x0Fu) == 0u || s_erase_blk_idx == 1u)
-        PRINT("BYD OTA: erase %lu/%lu\n", (unsigned long)s_erase_blk_idx, (unsigned long)s_erase_blk_total);
+        OTA_DBG_PRINT("BYD OTA: erase %lu/%lu\n", (unsigned long)s_erase_blk_idx, (unsigned long)s_erase_blk_total);
 
     if(s_erase_blk_idx >= s_erase_blk_total)
     {
@@ -510,7 +586,7 @@ uint8_t BYD_OTA_ProcessEraseEvent(void)
         s_last_result = BYD_OTA_RES_OK;
         Peripheral_SetOTAStatus(1);
         send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_OK);
-        PRINT("BYD OTA: erase done, session ready\n");
+        OTA_DBG_PRINT("BYD OTA: erase done, session ready\n");
         return 0u;
     }
 
@@ -537,7 +613,7 @@ void BYD_OTA_Init(void)
     OTA_SetParameter(OTA_CHAR3, 1, &capability);
     OTA_SetParameter(OTA_CHAR4, 1, &status);
     OTA_SetParameter(OTA_CHAR5, 1, &partition);
-    PRINT("BYD OTA: protocol FEFE init OK\n");
+    OTA_DBG_PRINT("BYD OTA: protocol FEFE init OK\n");
 }
 
 /* Register response output callback (typically forwarded by CHAR2 Notify) */
@@ -554,7 +630,7 @@ static void asm_append(const uint8_t *d, uint16_t len)
     if ((uint32_t)s_asm_len + len > BYD_ASM_SIZE)
     {
         s_asm_len = 0;
-        PRINT("BYD OTA: asm overflow, reset\n");
+        OTA_DBG_PRINT("BYD OTA: asm overflow, reset\n");
     }
     tmos_memcpy(&s_asm[s_asm_len], d, len);
     s_asm_len = (uint16_t)(s_asm_len + len);
@@ -593,7 +669,7 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
             uint32_t idle_clk = now - s_last_activity_clk;
             if(idle_clk >= BYD_OTA_STALE_TIMEOUT_CLK)
             {
-                PRINT("BYD OTA: stale session auto-reset before START (sess=%u idle_clk=%lu timeout_clk=%lu)\n",
+                OTA_DBG_PRINT("BYD OTA: stale session auto-reset before START (sess=%u idle_clk=%lu timeout_clk=%lu)\n",
                       (unsigned)s_sess, (unsigned long)idle_clk, (unsigned long)BYD_OTA_STALE_TIMEOUT_CLK);
                 full_reset();
             }
@@ -623,7 +699,7 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
 
         if((s_chunk_limit == 0u) || (s_chunk_limit > BYD_MAX_DATA_CHUNK))
         {
-            PRINT("BYD OTA: chunk_limit=%u exceeds max=%u (char1=%u, frame_ovh=%u, data_meta=%u)\n",
+            OTA_DBG_PRINT("BYD OTA: chunk_limit=%u exceeds max=%u (char1=%u, frame_ovh=%u, data_meta=%u)\n",
                   (unsigned)s_chunk_limit, (unsigned)BYD_MAX_DATA_CHUNK,
                   (unsigned)OTA_CHAR1_LEN, (unsigned)BYD_FRAME_OVERHEAD, (unsigned)BYD_DATA_META_LEN);
             send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_FRAME_TOO_BIG);
@@ -638,10 +714,12 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
                 return;
             }
             total_bytes = (uint32_t)s_total_frames * (uint32_t)s_chunk_limit;
-            /* Last frame may be shorter; total payload must fit in one image slot. */
-            if(total_bytes > (uint32_t)IMAGE_SIZE + (uint32_t)s_chunk_limit - 1u)
+            /* Ignore leading hole bytes in stream; remaining payload must fit one image slot.
+             * Keep one-chunk slack since last frame may be shorter than chunk_limit.
+             */
+            if(total_bytes > (uint32_t)IMAGE_SIZE + BYD_OTA_STREAM_SKIP_BYTES + (uint32_t)s_chunk_limit - 1u)
             {
-                send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_SPACE_LOW);
+                send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_INSTALL_FAIL);
                 return;
             }
         }
@@ -660,25 +738,25 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
 
         if(!byd_target_matches_curr(s_target_start, s_target_image_flag))
         {
-            PRINT("BYD OTA: target mismatch curr=%u start=0x%08lX flag=%u\n",
+            OTA_DBG_PRINT("BYD OTA: target mismatch curr=%u start=0x%08lX flag=%u\n",
                   (unsigned)CurrImageFlag, (unsigned long)s_target_start, (unsigned)s_target_image_flag);
             send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_INTERNAL);
             return;
         }
         if(byd_target_hits_running_code(s_target_start))
         {
-            PRINT("BYD OTA: reject START, target overlaps running bank (prevent self-erase reset loop)\n");
+            OTA_DBG_PRINT("BYD OTA: reject START, target overlaps running bank (prevent self-erase reset loop)\n");
             send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_INTERNAL);
             return;
         }
 
-        PRINT("BYD OTA: START ver=%.16s chunk=%u frames=%u pkg_crc=0x%04X\n",
+        OTA_DBG_PRINT("BYD OTA: START ver=%.16s chunk=%u frames=%u pkg_crc=0x%04X\n",
               s_target_ver, s_chunk_limit, s_total_frames, s_pkg_crc_expect);
-        PRINT("BYD OTA: curr=%u target=%u target_start=0x%08lX\n",
+        OTA_DBG_PRINT("BYD OTA: curr=%u target=%u target_start=0x%08lX\n",
               (unsigned)CurrImageFlag, (unsigned)s_target_image_flag, (unsigned long)s_target_start);
-        PRINT("BYD OTA: START nominal_bytes=%lu (=frames*chunk; last frame may be shorter)\n",
+        OTA_DBG_PRINT("BYD OTA: START nominal_bytes=%lu (=frames*chunk; last frame may be shorter)\n",
               (unsigned long)((uint32_t)s_total_frames * (uint32_t)s_chunk_limit));
-        PRINT("BYD OTA: erasing target image (async)...\n");
+        OTA_DBG_PRINT("BYD OTA: erasing target image (async)...\n");
 
         /* Flash erase can take long time; avoid watchdog reset during OTA. */
         wdog_suspend_reset_local();
@@ -687,7 +765,7 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
         s_erase_blk_idx = 0u;
         if(!byd_erase_range_ok(s_target_start, s_erase_blk_total))
         {
-            PRINT("BYD OTA: erase layout invalid start=0x%08lX blks=%lu\n",
+            OTA_DBG_PRINT("BYD OTA: erase layout invalid start=0x%08lX blks=%lu\n",
                   (unsigned long)s_target_start, (unsigned long)s_erase_blk_total);
             send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_INTERNAL);
             full_reset();
@@ -705,123 +783,191 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
         break;
 
     case BYD_OTA_MSG_DATA:
-        /* Data frame payload:
-         * frame_no[2] + frame_addr[4] + frame_data[N]
-         * frame_addr is reserved by spec, not used in device write path.
-         */
-        if (s_sess != BYD_ST_SESSION)
         {
-            send_data_reply(BYD_OTA_RES_TASK_NOT_EXIST, 0u);
-            return;
-        }
-        if(dlen < 6u)
-        {
-            send_data_reply(BYD_OTA_RES_DATA_ERR, 0u);
-            return;
-        }
+            uint32_t frame_stream_start;
 
-        frame_no = get_be16(&data[0]);
-        payload = &data[6];
-        payload_len = (uint16_t)(dlen - 6u);
-        if(payload_len > s_chunk_limit)
-        {
-            send_data_reply(BYD_OTA_RES_FRAME_TOO_BIG, frame_no);
-            return;
-        }
-        if(frame_no != s_next_frame)
-        {
-            send_data_reply(BYD_OTA_RES_FRAME_SEQ_ERR, frame_no);
-            return;
-        }
-        if(frame_no >= s_total_frames)
-        {
-            send_data_reply(BYD_OTA_RES_FRAME_SEQ_ERR, frame_no);
-            return;
-        }
-        if((s_write_addr + payload_len) > (s_target_start + IMAGE_SIZE))
-        {
-            send_data_reply(BYD_OTA_RES_SPACE_LOW, frame_no);
-            return;
-        }
-        if(frame_no == 0u && payload_len > 0u)
-        {
-            uint16_t n = payload_len > 16u ? 16u : payload_len;
-            uint16_t j;
-
-            PRINT("BYD OTA: DATA#0 addr=0x%08lX len=%u head:",
-                  (unsigned long)s_write_addr, (unsigned)payload_len);
-            for(j = 0; j < n; j++)
-                PRINT(" %02X", payload[j]);
-            PRINT("\n");
-        }
-        if(payload_len > 0u)
-        {
-            if(payload_len > (uint16_t)sizeof(s_fw_write_buf))
+            if (s_sess != BYD_ST_SESSION)
             {
-                PRINT("BYD OTA: payload_len %u > buf\n", (unsigned)payload_len);
+                send_data_reply(BYD_OTA_RES_TASK_NOT_EXIST, 0u);
+                return;
+            }
+            if(dlen < 6u)
+            {
+                send_data_reply(BYD_OTA_RES_DATA_ERR, 0u);
+                return;
+            }
+
+            frame_no = get_be16(&data[0]);
+            payload = &data[6];
+            payload_len = (uint16_t)(dlen - 6u);
+            if(payload_len > s_chunk_limit)
+            {
                 send_data_reply(BYD_OTA_RES_FRAME_TOO_BIG, frame_no);
                 return;
             }
-            tmos_memcpy(s_fw_write_buf, payload, payload_len);
-            st = FLASH_ROM_WRITE(s_write_addr, s_fw_write_buf, payload_len);
-            if (st != SUCCESS)
+            if(frame_no >= s_total_frames)
             {
-                PRINT("BYD OTA: FLASH_ROM_WRITE err st=%u addr=0x%08lX len=%u\n",
-                      (unsigned)st, (unsigned long)s_write_addr, (unsigned)payload_len);
-                send_data_reply(BYD_OTA_RES_INTERNAL, frame_no);
-                Peripheral_SetOTAStatus(0);
-                full_reset();
-                return;
-            }
-            s_pkg_crc_run = crc16_manual(s_fw_write_buf, payload_len, s_pkg_crc_run);
-            s_write_addr += payload_len;
-            s_recv_bytes += payload_len;
-        }
-        s_next_frame++;
-
-        if(s_next_frame >= s_total_frames)
-        {
-            if(s_pkg_crc_run != s_pkg_crc_expect)
-            {
-                PRINT("BYD OTA: pkg crc mismatch got=0x%04X expect=0x%04X\n",
-                      s_pkg_crc_run, s_pkg_crc_expect);
-                s_last_result = BYD_OTA_RES_PKG_VERIFY_FAIL;
-                send_data_reply(BYD_OTA_RES_PKG_VERIFY_FAIL, frame_no);
-                Peripheral_SetOTAStatus(0);
-                full_reset();
+                send_data_reply(BYD_OTA_RES_DATA_ERR, frame_no);
                 return;
             }
 
-            s_last_result = BYD_OTA_RES_OK;
-            send_data_reply(BYD_OTA_RES_OK, frame_no);
-            Peripheral_SetOTAStatus(0);
-            s_boot_ready = 1;
+            if(frame_bitmap_test(frame_no))
             {
-                /* full_reset clears s_target_image_flag, so preserve it first */
-                uint8_t boot_flag = s_target_image_flag;
+                OTA_DBG_PRINT("BYD OTA: DUP frame=%u already done, ack skip\n", (unsigned)frame_no);
+                send_data_reply(BYD_OTA_RES_OK, frame_no);
+                return;
+            }
 
-                PRINT("BYD OTA: all frames done bytes=%lu, reboot to image flag=%u\n",
-                      (unsigned long)s_recv_bytes, (unsigned)boot_flag);
-                /* Wait for final DATA(0x12) ACK notify to leave stack/air before reset. */
-                PRINT("BYD OTA: wait final ACK %u ms before reboot\n", (unsigned)BYD_OTA_FINAL_ACK_DELAY_MS);
-                mDelaymS(BYD_OTA_FINAL_ACK_DELAY_MS);
-                full_reset();
-                DisableAllIRQ();
-                SwitchImageFlag(boot_flag);
+            frame_stream_start = (uint32_t)frame_no * (uint32_t)s_chunk_limit;
+
+            if(frame_no == 0u && payload_len > 0u)
+            {
+                uint16_t n = payload_len > 16u ? 16u : payload_len;
+                uint16_t j;
+
+                OTA_DBG_PRINT("BYD OTA: DATA#%u len=%u head:", (unsigned)frame_no, (unsigned)payload_len);
+                for(j = 0; j < n; j++)
+                    PRINT(" %02X", payload[j]);
+                PRINT("\n");
+            }
+            if(payload_len > 0u)
+            {
+                uint32_t frame_stream_end = frame_stream_start + (uint32_t)payload_len;
+                uint16_t skip_len = 0u;
+                uint16_t write_len = 0u;
+                const uint8_t *write_ptr = payload;
+                uint32_t calc_write_addr;
+
+                if(frame_stream_end <= (uint32_t)BYD_OTA_STREAM_SKIP_BYTES)
                 {
-                    OTADataFlashInfo_t chk;
-                    EEPROM_READ(OTA_DATAFLASH_ADD, &chk, 4);
-                    if(chk.ImageFlag != boot_flag)
-                        PRINT("BYD OTA: EEPROM flag verify FAIL wrote=%u read=%u\n",
-                              (unsigned)boot_flag, (unsigned)chk.ImageFlag);
+                    skip_len = payload_len;
+                    write_len = 0;
+                    if((frame_no % 32u) == 0u)
+                        OTA_DBG_PRINT("BYD OTA: stream-skip frame=%u (fully skipped)\n", (unsigned)frame_no);
                 }
-                mDelaymS(10);
-                SYS_ResetExecute();
-            }
-            return;
-        }
+                else if(frame_stream_start >= (uint32_t)BYD_OTA_STREAM_SKIP_BYTES)
+                {
+                    skip_len = 0;
+                    write_len = payload_len;
+                    calc_write_addr = s_target_start + (frame_stream_start - (uint32_t)BYD_OTA_STREAM_SKIP_BYTES);
+                }
+                else
+                {
+                    skip_len = (uint16_t)((uint32_t)BYD_OTA_STREAM_SKIP_BYTES - frame_stream_start);
+                    write_len = (uint16_t)(payload_len - skip_len);
+                    calc_write_addr = s_target_start;
+                    OTA_DBG_PRINT("BYD OTA: stream-skip boundary frame=%u skip=%u write=%u addr=0x%08lX\n",
+                          (unsigned)frame_no,
+                          (unsigned)skip_len,
+                          (unsigned)write_len,
+                          (unsigned long)calc_write_addr);
+                    {
+                        uint16_t dj;
+                        OTA_DBG_PRINT("BYD OTA: DATA#%u raw_payload[%u]:", (unsigned)frame_no, (unsigned)payload_len);
+                        for(dj = 0; dj < payload_len && dj < 64u; dj++)
+                            PRINT(" %02X", payload[dj]);
+                        if(payload_len > 64u)
+                            PRINT(" ..(%u)", (unsigned)(payload_len - 64u));
+                        PRINT("\n");
+                    }
+                }
 
-        send_data_reply(BYD_OTA_RES_OK, frame_no);
+                if(write_len > 0u)
+                {
+                    if(payload_len > (uint16_t)sizeof(s_fw_write_buf))
+                    {
+                        OTA_DBG_PRINT("BYD OTA: payload_len %u > buf\n", (unsigned)payload_len);
+                        send_data_reply(BYD_OTA_RES_FRAME_TOO_BIG, frame_no);
+                        return;
+                    }
+                    if((calc_write_addr + write_len) > (s_target_start + IMAGE_SIZE))
+                    {
+                        send_data_reply(BYD_OTA_RES_INSTALL_FAIL, frame_no);
+                        return;
+                    }
+
+                    write_ptr = &payload[skip_len];
+                    tmos_memcpy(s_fw_write_buf, write_ptr, write_len);
+                    s_flash_write_cnt++;
+                    byd_log_flash_write(calc_write_addr, s_fw_write_buf, write_len);
+                    st = FLASH_ROM_WRITE(calc_write_addr, s_fw_write_buf, write_len);
+                    if (st != SUCCESS)
+                    {
+                        OTA_DBG_PRINT("BYD OTA: FLASH_ROM_WRITE err st=%u addr=0x%08lX len=%u\n",
+                              (unsigned)st, (unsigned long)calc_write_addr, (unsigned)write_len);
+                        send_data_reply(BYD_OTA_RES_INTERNAL, frame_no);
+                        Peripheral_SetOTAStatus(0);
+                        full_reset();
+                        return;
+                    }
+                }
+                /* CRC16 accumulates over raw DATA payload (including stream-skip bytes),
+                 * matching host-side whole-package CRC calculation. */
+                s_pkg_crc_run = crc16_manual(payload, payload_len, s_pkg_crc_run);
+                s_recv_bytes += payload_len;
+            }
+
+            if(payload_len > 0u)
+            {
+                frame_bitmap_set(frame_no);
+                s_frames_done++;
+            }
+            /* Update expected next frame index (used for gap detection / progress logging). */
+            s_next_frame = (uint16_t)(frame_no + 1u);
+
+            if(s_frames_done >= s_total_frames)
+            {
+                if(s_pkg_crc_run != s_pkg_crc_expect)
+                {
+                    OTA_DBG_PRINT("BYD OTA: pkg crc mismatch got=0x%04X expect=0x%04X\n",
+                          s_pkg_crc_run, s_pkg_crc_expect);
+                    s_last_result = BYD_OTA_RES_PKG_CRC_FAIL;
+                    send_data_reply(BYD_OTA_RES_PKG_CRC_FAIL, frame_no);
+                    Peripheral_SetOTAStatus(0);
+                    full_reset();
+                    return;
+                }
+
+                s_last_result = BYD_OTA_RES_OK;
+                send_data_reply(BYD_OTA_RES_OK, frame_no);
+                Peripheral_SetOTAStatus(0);
+                s_boot_ready = 1;
+                {
+                    uint8_t report_flag = s_target_image_flag;
+                    uint8_t boot_flag = IMAGE_IAP_FLAG;
+
+                    OTA_DBG_PRINT("BYD OTA: all frames done bytes=%lu/%u frames=%u report_target=%u reboot_flag=%u\n",
+                          (unsigned long)s_recv_bytes, (unsigned)s_frames_done,
+                          (unsigned)s_total_frames, (unsigned)report_flag, (unsigned)boot_flag);
+                    if(verify_flash_head_1k())
+                    {
+                        OTA_DBG_PRINT("BYD OTA: FLASH verify FAIL, abort reboot\n");
+                        s_last_result = BYD_OTA_RES_INSTALL_FAIL;
+                        send_report_reply();
+                        full_reset();
+                        return;
+                    }
+                    OTA_DBG_PRINT("BYD OTA: FLASH verify OK\n");
+                    OTA_DBG_PRINT("BYD OTA: wait final ACK %u ms before reboot\n", (unsigned)BYD_OTA_FINAL_ACK_DELAY_MS);
+                    mDelaymS(BYD_OTA_FINAL_ACK_DELAY_MS);
+                    full_reset();
+                    DisableAllIRQ();
+                    SwitchImageFlag(boot_flag);
+                    {
+                        OTADataFlashInfo_t chk;
+                        EEPROM_READ(OTA_DATAFLASH_ADD, &chk, 4);
+                        if(chk.ImageFlag != boot_flag)
+                            OTA_DBG_PRINT("BYD OTA: EEPROM flag verify FAIL wrote=%u read=%u\n",
+                                  (unsigned)boot_flag, (unsigned)chk.ImageFlag);
+                    }
+                    mDelaymS(10);
+                    SYS_ResetExecute();
+                }
+                return;
+            }
+
+            send_data_reply(BYD_OTA_RES_OK, frame_no);
+        }
         break;
 
     case BYD_OTA_MSG_REPORT:
@@ -861,7 +1007,7 @@ static void try_parse_frames(void)
         if(len > (uint16_t)(BYD_ASM_SIZE - BYD_FRAME_OVERHEAD))
         {
             /* Invalid length field: skip one byte to resync. */
-            PRINT("BYD OTA: invalid len=%u, resync\n", (unsigned)len);
+            OTA_DBG_PRINT("BYD OTA: invalid len=%u, resync\n", (unsigned)len);
             i++;
             continue;
         }
@@ -873,7 +1019,7 @@ static void try_parse_frames(void)
 
         if(ver != BYD_PROTO_VER)
         {
-            PRINT("BYD OTA: ver mismatch 0x%02X\n", ver);
+            OTA_DBG_PRINT("BYD OTA: ver mismatch 0x%02X\n", ver);
             i = (uint16_t)(i + need);
             continue;
         }
@@ -882,7 +1028,7 @@ static void try_parse_frames(void)
         calc_crc = frame_crc16(&s_asm[i], need);
         if (got_crc != calc_crc)
         {
-            PRINT("BYD OTA: frame crc err msg=0x%02X got=0x%04X calc=0x%04X len=%u\n",
+            OTA_DBG_PRINT("BYD OTA: frame crc err msg=0x%02X got=0x%04X calc=0x%04X len=%u\n",
                   msg, got_crc, calc_crc, (unsigned)len);
             send_result_only(msg, BYD_OTA_RES_DATA_CRC_ERR);
             i = (uint16_t)(i + need);
@@ -907,13 +1053,13 @@ void BYD_OTA_OnChar1Write(const uint8_t *data, uint16_t len)
 {
     uint16_t n;
 
-    PRINT("BYD OTA: CHAR1 rx len=%u head:", (unsigned)len);
+    OTA_DBG_PRINT("BYD OTA: CHAR1 rx len=%u head:", (unsigned)len);
     for (n = 0; n < len && n < 16u; n++)
         PRINT(" %02X", data[n]);
     PRINT("\n");
     if(len <= 40u)
     {
-        PRINT("BYD OTA: CHAR1 bytes:");
+        OTA_DBG_PRINT("BYD OTA: CHAR1 bytes:");
         for (n = 0; n < len; n++)
             PRINT(" %02X", data[n]);
         PRINT("\n");
@@ -928,7 +1074,7 @@ void BYD_OTA_OnLinkDisconnected(void)
 {
     if(s_sess == BYD_ST_SESSION || s_sess == BYD_ST_ERASE_PENDING)
     {
-        PRINT("BYD OTA: link disconnected, abort session (sess=%u next=%u/%u recv_bytes=%lu)\n",
+        OTA_DBG_PRINT("BYD OTA: link disconnected, abort session (sess=%u next=%u/%u recv_bytes=%lu)\n",
               (unsigned)s_sess, (unsigned)s_next_frame, (unsigned)s_total_frames, (unsigned long)s_recv_bytes);
         s_last_result = BYD_OTA_RES_REMOTE_LOST;
         full_reset();
