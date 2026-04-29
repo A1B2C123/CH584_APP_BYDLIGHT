@@ -19,6 +19,7 @@
 typedef struct
 {
     uint8_t inited;
+    uint8_t local_offer_ready;
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
     mbedtls_ecp_keypair dev_eph;
     mbedtls_ecp_keypair dev_ltsk;
@@ -58,6 +59,12 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
                                            uint8_t *sig_dev_out, uint8_t sig_dev_out_max,
                                            uint8_t *sig_len_out,
                                            uint8_t k_enc_out[32]);
+
+/* Pre-generate ephemeral keypair (PUB_DEV_EPH) on BLE connection.
+ * Call this once after GAPROLE_CONNECTED so that when GW_INIT_CHL arrives,
+ * only ECDH+ECDSA remain (saves ~50-100ms in GATT callback path).
+ * Returns 1 on success, 0 on failure. */
+uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s);
 
 #endif /* TOUCH_CRYPTO_H */
 

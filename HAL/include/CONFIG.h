@@ -313,6 +313,14 @@ typedef  enum{
   #define BYD_TLOG_PERSIST(...)  do{}while(0)
 #endif
 
+/* 触摸安全协议总开关：
+ * 0 = 完全禁用加密握手和加密通信，所有帧走明文路径
+ * 1 = 启用完整 ECDH/ECDSA/HKDF 握手 + AES-GCM 加密通信
+ */
+#ifndef BYD_TOUCH_CRYPTO_ENABLE
+#define BYD_TOUCH_CRYPTO_ENABLE             0
+#endif
+
 /* 触摸事件上报加密（Event Response1 / 0x00000022） */
 #ifndef BYD_TOUCH_EVENT_ENCRYPT_ENABLE
 #define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      0

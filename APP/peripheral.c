@@ -174,6 +174,13 @@ static uint8_t g_touchHandshakeDone = 0;
 
 static touch_crypto_session_t g_touchCrypto = {0};
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+static uint8_t  g_handshakePending = 0;
+static uint8_t  g_handshakeSeq = 0;
+static uint8_t  g_handshakePayload[128];
+static uint16_t g_handshakePayloadLen = 0;
+#endif
+
 /* touch security protocol constants are provided by touch_security_proto.h */
 typedef struct
 {
@@ -363,6 +370,11 @@ static void touch_reset_handshake_state(void)
 {
     g_touchSecureReady = 0u;
     g_touchHandshakeDone = 0u;
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+    g_handshakePending = 0u;
+    g_handshakeSeq = 0u;
+    g_handshakePayloadLen = 0u;
+#endif
     tmos_memset(g_touchNonceGw, 0, sizeof(g_touchNonceGw));
     tmos_memset(g_touchNonceDev, 0, sizeof(g_touchNonceDev));
     tmos_memset(g_touchPubGwEph, 0, sizeof(g_touchPubGwEph));
@@ -484,7 +496,19 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
     touch_reset_handshake_state();
     tmos_memcpy(g_touchNonceGw, nonce_tmp, 16u);
     tmos_memcpy(g_touchPubGwEph, pub_tmp, 33u);
-    touch_send_dev_auth_resp((uint8_t)(seq + 1u));
+
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+    g_handshakePending = 1u;
+    g_handshakeSeq = (uint8_t)(seq + 1u);
+    if(payload_len > sizeof(g_handshakePayload))
+        payload_len = (uint16_t)sizeof(g_handshakePayload);
+    tmos_memcpy(g_handshakePayload, payload, payload_len);
+    g_handshakePayloadLen = payload_len;
+
+    tmos_set_event(Peripheral_TaskID, TOUCH_CRYPTO_HANDSHAKE_EVT);
+#else
+    touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
+#endif
     return 1u;
 }
 
@@ -546,6 +570,7 @@ static void gcm_inc32(uint8_t ctr[16])
     ctr[15] = (uint8_t)n;
 }
 
+__attribute__((section(".highcode")))
 static void touch_event_encrypt_gcm(const uint8_t *plain, uint16_t plain_len,
                                     const uint8_t iv[12], uint8_t *cipher, uint8_t tag[16])
 {
@@ -608,6 +633,7 @@ static void touch_event_encrypt_gcm(const uint8_t *plain, uint16_t plain_len,
     xor_block_16(tag, tmp, s);
 }
 
+__attribute__((section(".highcode")))
 static uint8_t touch_event_decrypt_gcm(const uint8_t *cipher, uint16_t cipher_len,
                                        const uint8_t iv[12], const uint8_t tag[16], uint8_t *plain)
 {
@@ -700,6 +726,7 @@ static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payl
     return 1u;
 }
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
 static void touch_crypto_selftest(void)
 {
@@ -787,6 +814,7 @@ static void touch_crypto_selftest(void)
 #else
 static void touch_crypto_selftest(void) { }
 #endif
+#endif
 
 void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
 {
@@ -826,10 +854,14 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
     }
 
 #if (BYD_TOUCH_EVENT_ENCRYPT_ENABLE)
-  #if (BYD_TOUCH_EVENT_REQUIRE_AUTH)
+  #if (BYD_TOUCH_CRYPTO_ENABLE)
+    #if (BYD_TOUCH_EVENT_REQUIRE_AUTH)
     use_encrypt = g_touchSecureReady ? 1u : 0u;
-  #else
+    #else
     use_encrypt = 1u;
+    #endif
+  #else
+  use_encrypt = 0u;
   #endif
 #endif
 
@@ -847,6 +879,7 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
 
     if(use_encrypt)
     {
+#if (BYD_TOUCH_CRYPTO_ENABLE)
         /* TLV: 23(IV12) + 24(TAG16) + 25(CIPHER_N) */
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
         if(touch_crypto_prepare_session(&g_touchCrypto))
@@ -889,6 +922,7 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
         crc = touch_crc16_modbus(&frameBuf[11], (uint16_t)(37u + outLen));
         touch_write_be16(&frameBuf[48 + outLen], crc);
         frameLen = (uint16_t)(51u + outLen);
+#endif
     }
     else
     {
@@ -995,7 +1029,9 @@ void Peripheral_Init()
           (unsigned)R8_RST_WDOG_CTRL,
           (unsigned)CurrImageFlag);
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
     touch_crypto_selftest();
+#endif
 
     // Setup the GAP Peripheral Role Profile
     {
@@ -1262,6 +1298,21 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
         tmos_start_task(Peripheral_TaskID, TOUCH_SLIDE_REPORT_EVT, TOUCH_SLIDE_REPORT_PERIOD);
         return (events ^ TOUCH_SLIDE_REPORT_EVT);
     }
+
+    if(events & TOUCH_CRYPTO_HANDSHAKE_EVT)
+    {
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+        if(g_handshakePending)
+        {
+            g_handshakePending = 0u;
+            PRINT("EVENT async handshake: seq=%u payload_len=%u\n",
+                  (unsigned)g_handshakeSeq, (unsigned)g_handshakePayloadLen);
+            touch_send_dev_auth_resp(g_handshakeSeq);
+        }
+#endif
+        return (events ^ TOUCH_CRYPTO_HANDSHAKE_EVT);
+    }
+
     return 0;
 }
 /*********************************************************************
@@ -1336,6 +1387,15 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
             g_connectSyncSent = 0u;
             g_connectSyncCheckCnt = 0u;
             tmos_start_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT, BYD_STATE2_CONNECT_SYNC_DELAY_MS);
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+            touch_reset_handshake_state();
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
+            if(touch_crypto_precompute_ephemeral(&g_touchCrypto))
+                PRINT("TOUCH CRYPTO: ephemeral keypair pre-generated\n");
+            else
+                PRINT("TOUCH CRYPTO: pre-generate failed\n");
+#endif
+#endif
             // if(conn_interval > DEFAULT_DESIRED_MAX_CONN_INTERVAL)
             // {
             //     PRINT("Send Update\r\n");
@@ -2241,6 +2301,7 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 {
                     touch_send_dev_cap_resp(seq);
                 }
+#if (BYD_TOUCH_CRYPTO_ENABLE)
                 else if(opcode == TOUCH_OP_GW_INIT_CHL)
                 {
                     if(!touch_handle_gw_init(payload, payload_len, seq))
@@ -2280,6 +2341,7 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                         PRINT("EVENT Request1 plaintext payload len=%u\n", (unsigned)payload_len);
                     }
                 }
+#endif
                 else
                 {
                     touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);

@@ -54,6 +54,31 @@ uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 }
 
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
+__attribute__((section(".highcode")))
+uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
+{
+    int ret;
+    if(!touch_crypto_prepare_session(s))
+        return 0u;
+
+    ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, &s->dev_eph,
+                              mbedtls_ctr_drbg_random, &s->ctr_drbg);
+    if(ret != 0)
+        return 0u;
+
+    s->local_offer_ready = 1u;
+    return 1u;
+}
+#else
+__attribute__((section(".highcode")))
+uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
+{
+    (void)s;
+    return 1u;
+}
+#endif
+
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
 static uint8_t touch_crypto_load_device_ltsk(touch_crypto_session_t *s, const uint8_t dev_ltsk_d[32])
 {
     if(!touch_crypto_prepare_session(s))
@@ -68,6 +93,7 @@ static uint8_t touch_crypto_load_device_ltsk(touch_crypto_session_t *s, const ui
 }
 #endif
 
+__attribute__((section(".highcode")))
 uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
                                            const uint8_t dev_ltsk_d[32],
                                            const uint8_t nonce_gw[16],
@@ -191,7 +217,7 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     /* k_enc = HKDF-Expand(HKDF-Extract(salt, shared_secret), info, 32) */
     if(mbedtls_hkdf_extract(md_info, salt, 32, shared, 32, prk) != 0)
         goto fail_mbed;
-    if(mbedtls_hkdf_expand(md_info, prk, 32, (const unsigned char *)"veh-iot-handshake-v1", 20, k_enc_out, 32) != 0)
+    if(mbedtls_hkdf_expand(md_info, prk, 32, (const unsigned char *)"hello-font-handshake-v1", 21, k_enc_out, 32) != 0)
         goto fail_mbed;
 
     /* to_sign = Nonce_GW || Nonce_DEV || PUB_GW_EPH || PUB_DEV_EPH || SN || PID */

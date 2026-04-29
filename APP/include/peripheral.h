@@ -35,6 +35,7 @@ extern "C"
 #define BYD_OTA_PARSE_EVT                                 0x0200 /* BYD OTA: frame parse/CRC/flash-write/reply in task context */
 #define MODEGROUP1_FANOUT_NOTIFY_EVT                      0x0400 /* State2 fanout notify: queued send with retry */
 #define BYD_STATE2_CONNECT_SYNC_EVT                       0x0800 /* Delayed sync notify after connect (wait CCCD ready) */
+#define TOUCH_CRYPTO_HANDSHAKE_EVT                        0x1000 /* Async crypto handshake (ECDH+ECDSA+HKDF, defer from GATT callback) */
 
 // 触摸事件类型定义（文档 5.3：TV 格式，大端）
 // - 单击/双击/长按：仅上报 1 字节 [T]
