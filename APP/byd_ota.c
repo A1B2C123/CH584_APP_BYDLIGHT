@@ -1,4 +1,4 @@
-﻿/*
+/*
  * BYD BLE OTA (BYD OTA)
  *
  * Frame format: 0xFE 0xFE + version + command + CRC16(BE) + length(BE) + payload.
@@ -88,6 +88,11 @@ static void full_reset(void);    /* Reset OTA state and restore watchdog control
 
 #if (BYD_OTA_STALE_TIMEOUT_MS > 0u)
 #define BYD_OTA_STALE_TIMEOUT_CLK ((((uint32_t)BYD_OTA_STALE_TIMEOUT_MS) * 8u + 4u) / 5u)
+#endif
+#if (BYD_OTA_REPLY_IDLE_DATA_AFTER_BOOT && (BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS > 0u))
+#define BYD_OTA_IDLE_DATA_BOOT_WINDOW_CLK ((((uint32_t)BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS) * 8u + 4u) / 5u)
+static uint32_t s_idle_data_boot_deadline_clk;
+static uint8_t s_idle_data_boot_used;
 #endif
 
 /* Refresh CurrImageFlag from DataFlash to avoid stale runtime state. */
@@ -610,6 +615,12 @@ void BYD_OTA_Init(void)
     s_notify = NULL;
     s_asm_len = 0;
     full_reset();
+#if (BYD_OTA_REPLY_IDLE_DATA_AFTER_BOOT && (BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS > 0u))
+    s_idle_data_boot_deadline_clk = TMOS_GetSystemClock() + BYD_OTA_IDLE_DATA_BOOT_WINDOW_CLK;
+    s_idle_data_boot_used = 0u;
+    OTA_DBG_PRINT("BYD OTA: idle DATA boot-compat enabled window=%u ms\n",
+          (unsigned)BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS);
+#endif
     OTA_SetParameter(OTA_CHAR3, 1, &capability);
     OTA_SetParameter(OTA_CHAR4, 1, &status);
     OTA_SetParameter(OTA_CHAR5, 1, &partition);
@@ -788,6 +799,20 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
 
             if (s_sess != BYD_ST_SESSION)
             {
+#if (BYD_OTA_REPLY_IDLE_DATA_AFTER_BOOT && (BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS > 0u))
+                uint32_t now = TMOS_GetSystemClock();
+                if(!s_idle_data_boot_used && dlen >= 6u &&
+                   ((int32_t)(s_idle_data_boot_deadline_clk - now) >= 0))
+                {
+                    frame_no = get_be16(&data[0]);
+                    OTA_DBG_PRINT("BYD OTA: idle DATA retry in boot window, ack frame=%u then close session\n",
+                          (unsigned)frame_no);
+                    send_data_reply(BYD_OTA_RES_OK, frame_no);
+                    s_idle_data_boot_used = 1u;
+                    full_reset();
+                    return;
+                }
+#endif
                 send_data_reply(BYD_OTA_RES_TASK_NOT_EXIST, 0u);
                 return;
             }
@@ -948,20 +973,9 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
                         return;
                     }
                     OTA_DBG_PRINT("BYD OTA: FLASH verify OK\n");
-                    OTA_DBG_PRINT("BYD OTA: wait final ACK %u ms before reboot\n", (unsigned)BYD_OTA_FINAL_ACK_DELAY_MS);
-                    mDelaymS(BYD_OTA_FINAL_ACK_DELAY_MS);
-                    full_reset();
-                    DisableAllIRQ();
-                    SwitchImageFlag(boot_flag);
-                    {
-                        OTADataFlashInfo_t chk;
-                        EEPROM_READ(OTA_DATAFLASH_ADD, &chk, 4);
-                        if(chk.ImageFlag != boot_flag)
-                            OTA_DBG_PRINT("BYD OTA: EEPROM flag verify FAIL wrote=%u read=%u\n",
-                                  (unsigned)boot_flag, (unsigned)chk.ImageFlag);
-                    }
-                    mDelaymS(10);
-                    SYS_ResetExecute();
+                    s_last_result = BYD_OTA_RES_OK;
+                    s_boot_ready = 1;
+                    OTA_DBG_PRINT("BYD OTA: all done, wait for REPORT(0x13) to reboot\n");
                 }
                 return;
             }
@@ -971,7 +985,18 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
         break;
 
     case BYD_OTA_MSG_REPORT:
-        /* Report frame reply payload: result[1] + current_ver[16] */
+#if (BYD_OTA_REPORT_TRIGGER_REBOOT)
+        if(s_boot_ready)
+        {
+            OTA_DBG_PRINT("BYD OTA: REPORT(0x13) received while boot_ready -> reboot now (no reply)\n");
+            full_reset();
+            DisableAllIRQ();
+            SwitchImageFlag(IMAGE_IAP_FLAG);
+            mDelaymS(10);
+            SYS_ResetExecute();
+            return;
+        }
+#endif
         send_report_reply();
         break;
 

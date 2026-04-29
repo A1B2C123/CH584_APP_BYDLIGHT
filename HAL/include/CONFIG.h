@@ -334,6 +334,15 @@ typedef  enum{
 #define BYD_TOUCH_EVENT_REQUIRE_AUTH        1
 #endif
 
+/* OTA升级完成后的重启模式：
+ * 0 = 旧模式: verify OK后等2s自动重启(车机可能收不到REPORT导致补发失败)
+ * 1 = 新模式: verify OK后等待车机发0x13 REPORT命令才重启(不回复REPORT)
+ *            等待期间仍可正常回复0x12 DATA重传帧的ACK
+ */
+#ifndef BYD_OTA_REPORT_TRIGGER_REBOOT
+#define BYD_OTA_REPORT_TRIGGER_REBOOT       1
+#endif
+
 /* 调试会话密钥（32B，AES-256-GCM）。正式版本需替换为握手派生 k_enc。 */
 #ifndef BYD_TOUCH_EVENT_AES256_KEY
 #define BYD_TOUCH_EVENT_AES256_KEY          \
