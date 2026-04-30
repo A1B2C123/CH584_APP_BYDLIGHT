@@ -728,7 +728,7 @@ static bStatus_t EVENT_WriteAttrCB(uint16_t connHandle, gattAttribute_t *pAttr,
                 //Write the value
                 if(status == SUCCESS)
                 {
-                    tmos_memcpy(pAttr->pValue, pValue, EVENT_CHAR1_LEN);
+                    tmos_memcpy(pAttr->pValue, pValue, len);
                     notifyApp = EVENT_CHAR1;
                 }
                 break;

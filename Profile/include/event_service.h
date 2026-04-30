@@ -45,7 +45,10 @@ extern "C" {
 #define EVENT_SERVICE       0x00000001
 
 // Length of characteristic in bytes ( Default MTU is 23 )
-#define EVENT_CHAR1_LEN     20
+/* CHAR1 (0x0021) receives framed crypto protocol handshake frames from gateway.
+ * Must accommodate GW_INIT_CHL (~69B), AUTH_RESULT (~18B), and future commands.
+ * Recommended: 240 bytes (covers all handshake + encrypted payload scenarios). */
+#define EVENT_CHAR1_LEN     240
 #define EVENT_CHAR2_LEN     20
 /* Response1 (0x0022) carries framed crypto protocol payload; needs to cover
  * handshake/error frames and encrypted TV event frames. */

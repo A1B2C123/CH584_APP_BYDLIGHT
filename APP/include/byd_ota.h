@@ -44,7 +44,7 @@
 /* Delay before reboot after replying final DATA(0x12) with success.
  * Ensure the last ACK notify has time to be transmitted over BLE. */
 #ifndef BYD_OTA_FINAL_ACK_DELAY_MS
-#define BYD_OTA_FINAL_ACK_DELAY_MS 50u
+#define BYD_OTA_FINAL_ACK_DELAY_MS 0u
 #endif
 
 /* Compatibility: after reboot into new APP, some hosts may resend the final
@@ -53,12 +53,12 @@
  * then clears OTA state to close the session.
  * Set 0 to keep strict legacy behavior (reply 0x80 when session is idle). */
 #ifndef BYD_OTA_REPLY_IDLE_DATA_AFTER_BOOT
-#define BYD_OTA_REPLY_IDLE_DATA_AFTER_BOOT 1
+#define BYD_OTA_REPLY_IDLE_DATA_AFTER_BOOT 0
 #endif
 
 /* Boot-time compatibility window (ms) for idle DATA(0x12) retry ACK. */
 #ifndef BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS
-#define BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS 50000u
+#define BYD_OTA_IDLE_DATA_BOOT_WINDOW_MS 0u
 #endif
 
 /* -------------------------------------------------------------------------- */

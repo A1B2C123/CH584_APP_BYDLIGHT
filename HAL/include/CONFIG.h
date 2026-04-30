@@ -259,7 +259,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              0
+#define BYD_AMBIENT_RIGHT_SIDE              1
 #endif
 
 /* State2(0x0018) 同步通知开关：
@@ -318,7 +318,7 @@ typedef  enum{
  * 1 = 启用完整 ECDH/ECDSA/HKDF 握手 + AES-GCM 加密通信
  */
 #ifndef BYD_TOUCH_CRYPTO_ENABLE
-#define BYD_TOUCH_CRYPTO_ENABLE             0
+#define BYD_TOUCH_CRYPTO_ENABLE             1
 #endif
 
 /* 触摸事件上报加密（Event Response1 / 0x00000022） */
