@@ -607,6 +607,7 @@ int mbedtls_ecdh_read_public(mbedtls_ecdh_context *ctx,
 #endif
 }
 
+__attribute__((section(".highcode")))
 static int ecdh_calc_secret_internal(mbedtls_ecdh_context_mbed *ctx,
                                      size_t *olen, unsigned char *buf,
                                      size_t blen,
@@ -662,6 +663,7 @@ static int ecdh_calc_secret_internal(mbedtls_ecdh_context_mbed *ctx,
 /*
  * Derive and export the shared secret
  */
+__attribute__((section(".highcode")))
 int mbedtls_ecdh_calc_secret(mbedtls_ecdh_context *ctx, size_t *olen,
                              unsigned char *buf, size_t blen,
                              int (*f_rng)(void *, unsigned char *, size_t),

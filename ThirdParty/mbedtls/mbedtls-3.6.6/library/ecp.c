@@ -2041,6 +2041,7 @@ cleanup:
  *
  * Cost: d A + d D + 1 R
  */
+__attribute__((section(".highcode")))
 static int ecp_mul_comb_core(const mbedtls_ecp_group *grp, mbedtls_ecp_point *R,
                              const mbedtls_ecp_point T[], unsigned char T_size,
                              const unsigned char x[], size_t d,
@@ -2272,6 +2273,7 @@ static unsigned char ecp_pick_window_size(const mbedtls_ecp_group *grp,
  *
  * See comments on ecp_comb_recode_core() regarding the computation strategy.
  */
+__attribute__((section(".highcode")))
 static int ecp_mul_comb(mbedtls_ecp_group *grp, mbedtls_ecp_point *R,
                         const mbedtls_mpi *m, const mbedtls_ecp_point *P,
                         int (*f_rng)(void *, unsigned char *, size_t),
@@ -2683,6 +2685,7 @@ int mbedtls_ecp_mul_restartable(mbedtls_ecp_group *grp, mbedtls_ecp_point *R,
 /*
  * Multiplication R = m * P
  */
+__attribute__((section(".highcode")))
 int mbedtls_ecp_mul(mbedtls_ecp_group *grp, mbedtls_ecp_point *R,
                     const mbedtls_mpi *m, const mbedtls_ecp_point *P,
                     int (*f_rng)(void *, unsigned char *, size_t), void *p_rng)
@@ -3132,6 +3135,7 @@ int mbedtls_ecp_gen_privkey(const mbedtls_ecp_group *grp,
 /*
  * Generate a keypair with configurable base point
  */
+__attribute__((section(".highcode")))
 int mbedtls_ecp_gen_keypair_base(mbedtls_ecp_group *grp,
                                  const mbedtls_ecp_point *G,
                                  mbedtls_mpi *d, mbedtls_ecp_point *Q,
@@ -3149,6 +3153,7 @@ cleanup:
 /*
  * Generate key pair, wrapper for conventional base point
  */
+__attribute__((section(".highcode")))
 int mbedtls_ecp_gen_keypair(mbedtls_ecp_group *grp,
                             mbedtls_mpi *d, mbedtls_ecp_point *Q,
                             int (*f_rng)(void *, unsigned char *, size_t),
@@ -3160,6 +3165,7 @@ int mbedtls_ecp_gen_keypair(mbedtls_ecp_group *grp,
 /*
  * Generate a keypair, prettier wrapper
  */
+__attribute__((section(".highcode")))
 int mbedtls_ecp_gen_key(mbedtls_ecp_group_id grp_id, mbedtls_ecp_keypair *key,
                         int (*f_rng)(void *, unsigned char *, size_t), void *p_rng)
 {

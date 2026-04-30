@@ -16,13 +16,20 @@
 #include "mbedtls/entropy.h"
 #endif
 
+/* Keepalive callback type for long crypto operations.
+ * Called periodically during ECDH/ECDSA to refresh BLE link supervision timer.
+ * Must be fast (<1ms) and non-blocking. */
+typedef void (*touch_keepalive_fn)(void);
+
 typedef struct
 {
     uint8_t inited;
     uint8_t local_offer_ready;
+    uint8_t ltsk_pub_cached;
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
     mbedtls_ecp_keypair dev_eph;
     mbedtls_ecp_keypair dev_ltsk;
+    mbedtls_ecp_point ltsk_pub_q;
     mbedtls_ctr_drbg_context ctr_drbg;
     mbedtls_entropy_context entropy;
 #endif
@@ -30,6 +37,10 @@ typedef struct
 
 /* Initialize/seed crypto session (CTR_DRBG, entropy). Returns 1 on success. */
 uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s);
+
+/* Register a keepalive callback for long crypto operations (optional).
+ * Pass NULL to disable. Call before touch_crypto_generate_auth_material(). */
+void touch_crypto_set_keepalive_callback(touch_keepalive_fn fn);
 
 /* Generate:
  * - Nonce_DEV (16B)

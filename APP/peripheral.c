@@ -103,7 +103,12 @@ void WDOG_BAT_IRQHandler(void)
 #define DEFAULT_DESIRED_SLAVE_LATENCY        0
 
 // Supervision timeout value (units of 10ms, 1000=10s) if automatic parameter update request is enabled
-#define DEFAULT_DESIRED_CONN_TIMEOUT         1000
+// Increased to 3000 (30s) to survive long crypto operations:
+//   - ECDH calc_secret: ~15s
+//   - ECDSA signature:   ~6s
+//   - Total blocking:    ~32s (with .highcode optimization)
+// Note: The central (car machine) may reject or negotiate a smaller value.
+#define DEFAULT_DESIRED_CONN_TIMEOUT         3000
 
 // Whether to enable automatic parameter update request when a connection is formed
 #define DEFAULT_ENABLE_UPDATE_REQUEST        TRUE
@@ -350,6 +355,57 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
 static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payload_len, uint8_t *plain, uint16_t *plain_len);
 static uint8_t touch_crypto_generate_auth_material_local(void);
 static void touch_crypto_selftest(void);
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+/* Keepalive: send minimal Notify to refresh BLE link supervision timer during long crypto ops.
+ * Uses MODEGROUP1 CHAR1 (0x000D) which is already subscribed by the central (car machine).
+ * This isolates keepalive from EVENT service protocol parsing to avoid frame format issues. */
+static void peripheral_ble_keepalive(void)
+{
+    static uint8_t s_keepalive_byte = 0x00;
+    attHandleValueNoti_t noti;
+    bStatus_t st;
+    uint16_t mtu_now = ATT_MTU_SIZE;
+    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+       peripheralConnList.connHandle != INVALID_CONNHANDLE)
+    {
+        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+        if(m >= ATT_MTU_SIZE)
+            mtu_now = m;
+        PRINT("BLE KEEPALIVE: MODEGROUP1 CHAR1 notify len=1 conn=0x%04X mtu=%u max_write=%u\n",
+              (unsigned)peripheralConnList.connHandle,
+              (unsigned)mtu_now,
+              (unsigned)(mtu_now - 3u));
+        noti.len = 1u;
+        noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+        if(noti.pValue == NULL)
+        {
+            PRINT("BLE KEEPALIVE: alloc fail conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
+            return;
+        }
+        noti.pValue[0] = s_keepalive_byte;
+        st = MODEGROUP1_Notify_CHAR1(peripheralConnList.connHandle, &noti);
+        if(st != SUCCESS)
+        {
+            PRINT("BLE KEEPALIVE: notify send fail st=0x%02X(%s) conn=0x%04X\n",
+                  (unsigned)st,
+                  (st == blePending) ? "blePending" :
+                  (st == bleNotConnected) ? "bleNotConnected" :
+                  (st == bleTimeout) ? "bleTimeout" :
+                  (st == MSG_BUFFER_NOT_AVAIL) ? "MSG_BUFFER_NOT_AVAIL" : "?",
+                  (unsigned)peripheralConnList.connHandle);
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+        else
+        {
+            PRINT("BLE KEEPALIVE: notify ok conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
+        }
+    }
+    else
+    {
+        PRINT("BLE KEEPALIVE: skipped invalid conn handle=0x%04X\n", (unsigned)peripheralConnList.connHandle);
+    }
+}
+#endif
 /*********************************************************************
  * PROFILE CALLBACKS
  */
@@ -458,9 +514,15 @@ static void touch_send_dev_auth_resp(uint8_t seq)
 {
     uint8_t pid[3];
     uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
-    uint8_t sig_len = touch_crypto_generate_auth_material_local();
+    uint8_t sig_len;
     uint8_t out[240];
     uint16_t n;
+
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+    PRINT("TOUCH AUTH RESP: register keepalive callback\n");
+    touch_crypto_set_keepalive_callback(peripheral_ble_keepalive);
+#endif
+    sig_len = touch_crypto_generate_auth_material_local();
 
     touch_fill_pid(pid);
     if(sig_len == 0u)
@@ -1404,6 +1466,23 @@ static void Peripheral_ProcessTMOSMsg(tmos_event_hdr_t *pMsg)
             }
             break;
         }
+        case GAP_MSG_EVENT:
+        {
+            gapRoleEvent_t *pGapMsg = (gapRoleEvent_t *)pMsg;
+            if(pGapMsg->gap.opcode == GAP_LINK_PARAM_UPDATE_EVENT)
+            {
+                uint16_t mtu_now = ATT_GetMTU(pGapMsg->linkUpdate.connectionHandle);
+                PRINT("BLE PARAM: update result status=0x%02X conn=0x%04X interval=%u latency=%u timeout=%u mtu=%u max_write=%u\n",
+                      (unsigned)pGapMsg->linkUpdate.status,
+                      (unsigned)pGapMsg->linkUpdate.connectionHandle,
+                      (unsigned)pGapMsg->linkUpdate.connInterval,
+                      (unsigned)pGapMsg->linkUpdate.connLatency,
+                      (unsigned)pGapMsg->linkUpdate.connTimeout,
+                      (unsigned)mtu_now,
+                      (unsigned)(mtu_now - 3u));
+            }
+            break;
+        }
         default:
             break;
     }
@@ -1474,16 +1553,12 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                 PRINT("TOUCH CRYPTO: ephemeral keypair not ready\n");
 #endif
 #endif
-            // if(conn_interval > DEFAULT_DESIRED_MAX_CONN_INTERVAL)
-            // {
-            //     PRINT("Send Update\r\n");
-            //     GAPRole_PeripheralConnParamUpdateReq(event->connectionHandle,
-            //                                          DEFAULT_DESIRED_MIN_CONN_INTERVAL,
-            //                                          DEFAULT_DESIRED_MAX_CONN_INTERVAL,
-            //                                          DEFAULT_DESIRED_SLAVE_LATENCY,
-            //                                          DEFAULT_DESIRED_CONN_TIMEOUT,
-            //                                          Peripheral_TaskID);
-            // }
+            /* Connection parameter update request is DEFERRED to after handshake completion.
+             * Reason: Sending it immediately after connection causes blePending state during
+             * long crypto operations (ECDH ~15s), preventing keepalive Notify from being sent.
+             * Strategy: Request update AFTER DEV_AUTH_RESP is successfully notified,
+             * when the link is stable and crypto operations are complete.
+             * See touch_crypto_post_handshake_param_update() in peripheral.c. */
             break;
         }
         case GAPROLE_CONNECTED_ADV:
@@ -1503,6 +1578,12 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (r == 0x13u) ? "REMOTE(peer)" :
                       (r == 0x16u) ? "LOCAL(us)" :
                       (r == 0x08u) ? "SUPERVISION" : "?");
+                PRINT("FINAL DISCONNECT: reason=0x%02X tag=%s conn=0x%04X\n",
+                      (unsigned)r,
+                      (r == 0x13u) ? "REMOTE(peer)" :
+                      (r == 0x16u) ? "LOCAL(us)" :
+                      (r == 0x08u) ? "SUPERVISION" : "?",
+                      (unsigned)pEvent->linkTerminate.connectionHandle);
             }
             BYD_OTA_OnLinkDisconnected();
 
@@ -1999,12 +2080,36 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
         {
             PRINT("EVENT CHAR3 notify send fail len=%u conn=0x%04X\n",
                   (unsigned)len, (unsigned)peripheralConnList.connHandle);
+            if(len >= 180u)
+            {
+                PRINT("FINAL AUTH_RESP_TX: FAIL len=%u conn=0x%04X\n",
+                      (unsigned)len, (unsigned)peripheralConnList.connHandle);
+            }
             GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
         }
         else
         {
             PRINT("EVENT CHAR3 notify ok len=%u conn=0x%04X\n",
                   (unsigned)len, (unsigned)peripheralConnList.connHandle);
+            if(len >= 180u)
+            {
+                PRINT("FINAL AUTH_RESP_TX: OK len=%u conn=0x%04X\n",
+                      (unsigned)len, (unsigned)peripheralConnList.connHandle);
+                /* Post-handshake: request connection parameter update now that crypto is done.
+                 * This avoids blePending during long ECDH/ECDSA operations. */
+                {
+                    bStatus_t upd_rs;
+                    PRINT("BLE PARAM: post-handshake requesting update (target timeout=%u)\n",
+                          (unsigned)DEFAULT_DESIRED_CONN_TIMEOUT);
+                    upd_rs = GAPRole_PeripheralConnParamUpdateReq(peripheralConnList.connHandle,
+                                                                  DEFAULT_DESIRED_MIN_CONN_INTERVAL,
+                                                                  DEFAULT_DESIRED_MAX_CONN_INTERVAL,
+                                                                  DEFAULT_DESIRED_SLAVE_LATENCY,
+                                                                  DEFAULT_DESIRED_CONN_TIMEOUT,
+                                                                  Peripheral_TaskID);
+                    PRINT("BLE PARAM: post-handshake update rs=0x%02X\n", (unsigned)upd_rs);
+                }
+            }
         }
     }
     else
@@ -2434,11 +2539,13 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                         g_touchSecureReady = 1u;
                         g_touchHandshakeDone = 1u;
                         PRINT("EVENT AUTH_RESULT: secure_ready=1\n");
+                        PRINT("FINAL AUTH_RESULT: READY=1\n");
                     }
                     else
                     {
                         touch_reset_handshake_state();
                         PRINT("EVENT AUTH_RESULT: secure_ready=0\n");
+                        PRINT("FINAL AUTH_RESULT: READY=0\n");
                     }
                 }
                 else if(opcode == TOUCH_OP_DEV_OP_PUSH)
