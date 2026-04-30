@@ -239,19 +239,19 @@ typedef  enum{
  * 1 = enable
  */
 #ifndef BYD_FEATURE_RGB_ENABLE
-#define BYD_FEATURE_RGB_ENABLE              0
+#define BYD_FEATURE_RGB_ENABLE              1
 #endif
 
 #ifndef BYD_FEATURE_TOUCH_BAR_ENABLE
-#define BYD_FEATURE_TOUCH_BAR_ENABLE        0
+#define BYD_FEATURE_TOUCH_BAR_ENABLE        1
 #endif
 
 #ifndef BYD_FEATURE_MIC_ENABLE
-#define BYD_FEATURE_MIC_ENABLE              0
+#define BYD_FEATURE_MIC_ENABLE              1
 #endif
 
 #ifndef BYD_FEATURE_TEMP_DETECT_ENABLE
-#define BYD_FEATURE_TEMP_DETECT_ENABLE      0
+#define BYD_FEATURE_TEMP_DETECT_ENABLE      1
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
