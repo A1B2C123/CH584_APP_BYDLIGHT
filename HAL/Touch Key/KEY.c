@@ -253,29 +253,11 @@ void HAL_KeyInit(void)
  **************************************************************************************************/
 void HAL_KeyPoll(void)
 {
-	uint16_t	RoughCalib_Value;
-	uint16_t  adcBuff[20];
-	
-    /* 单通道采样：选择adc通道1做采样，对应 PA5引脚， 带数据校准功能 */
-//    PRINT("\n2.Single channel sampling...\n");
-    GPIOA_ModeCfg(GPIO_Pin_5, GPIO_ModeIN_Floating);
-    ADC_ExtSingleChSampInit(SampleFreq_8, ADC_PGA_0);
-
-    RoughCalib_Value = ADC_DataCalib_Rough(); // 用于计算ADC内部偏差，记录到全局变量 RoughCalib_Value中
-//    PRINT("RoughCalib_Value =%d \n", RoughCalib_Value);
-
-    ADC_ChannelCfg(1);
-
-    for(uint8_t i = 0; i < 20; i++)
-    {
-        adcBuff[i] = ADC_ExcutSingleConver() + RoughCalib_Value; // 连续采样20次
-    }
-//    for(uint8_t i = 0; i < 20; i++)
-//    {
-//        PRINT("%d \n", adcBuff[i]); // 注意：由于ADC内部偏差的存在，当采样电压在所选增益范围极限附近的时候，可能会出现数据溢出的现象
-//    }
-	
-
+	/*
+	 * NOTE: PA4/AIN0 已被温度检测模块 (byd_temp_protect_poll) 占用。
+	 * 原来的 ADC 调试代码已移除，避免与温度保护功能冲突。
+	 * 如需触摸按键检测，请使用独立的 ADC 通道或 I2C 触摸芯片。
+	 */
 }
 
 /******************************** endfile @ key ******************************/

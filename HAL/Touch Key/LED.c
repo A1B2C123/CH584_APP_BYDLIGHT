@@ -125,6 +125,17 @@ static void byd_temp_protect_poll(void)
     ADC_ChannelCfg(CH59X_DET_CH);
     adc_det = ADC_ExcutSingleConver();
 
+#if (BYD_TEMP_PROTECT_LOG_ENABLE)
+    {
+        uint32_t r_ntc_dbg = 0;
+        uint32_t denom_dbg = (uint32_t)(4095u - adc_det);
+        if(denom_dbg != 0u)
+            r_ntc_dbg = ((uint32_t)BYD_TEMP_PULLUP_RES_OHM * (uint32_t)adc_det) / denom_dbg;
+        PRINT("TEMP DET: adc=%u ntc_r=%u ohm trip=%u cnt=%u\n",
+              (unsigned)adc_det, (unsigned)r_ntc_dbg, (unsigned)trip, (unsigned)s_temp_trip_cnt);
+    }
+#endif
+
     trip = byd_temp_det_trip(adc_det);
     if(trip)
     {
@@ -774,6 +785,7 @@ void Audio_Single_Detect(void)
 
 void HalLedUpdate(void)
 {
+    
 #if (BYD_FEATURE_RGB_ENABLE)
 #if (BYD_TEMP_PROTECT_ENABLE)
     byd_temp_protect_poll();
@@ -781,6 +793,8 @@ void HalLedUpdate(void)
 	RGB_Effects_Update();   
     Setting_25Group_RGB();
 #endif
+    printf("HalLedUpdate\n");
+    
 }
 
 

@@ -1700,6 +1700,8 @@ Discarded input sections
  .text          0x0000000000000000        0x0 ./StdPeriphDriver/CH58x_adc.o
  .data          0x0000000000000000        0x0 ./StdPeriphDriver/CH58x_adc.o
  .bss           0x0000000000000000        0x0 ./StdPeriphDriver/CH58x_adc.o
+ .text.ADC_DataCalib_Rough
+                0x0000000000000000       0x8c ./StdPeriphDriver/CH58x_adc.o
  .text.ADC_ExtDiffChSampInit
                 0x0000000000000000       0x3c ./StdPeriphDriver/CH58x_adc.o
  .text.ADC_InterBATSampInit
@@ -2933,7 +2935,7 @@ END GROUP
  *fill*         0x00000000200078a8        0x0 
                 0x00000000200078a8                PROVIDE (_highcode_vma_end = .)
 
-.text           0x00000000000068b0    0x15890
+.text           0x00000000000068b0    0x157e8
                 0x00000000000068b0                . = ALIGN (0x4)
  *(SORT_NONE(.handle_reset))
  .handle_reset  0x00000000000068b0       0x46 ./Startup/startup_CH585.o
@@ -3410,1125 +3412,1123 @@ END GROUP
  .text.mbedtls_sha256
                 0x000000000000c644       0x5c ./ThirdParty/mbedtls/mbedtls-3.6.6/library/sha256.o
                 0x000000000000c644                mbedtls_sha256
- .text.ADC_DataCalib_Rough
-                0x000000000000c6a0       0x8c ./StdPeriphDriver/CH58x_adc.o
-                0x000000000000c6a0                ADC_DataCalib_Rough
  .text.ADC_ExtSingleChSampInit
-                0x000000000000c72c       0x3c ./StdPeriphDriver/CH58x_adc.o
-                0x000000000000c72c                ADC_ExtSingleChSampInit
+                0x000000000000c6a0       0x3c ./StdPeriphDriver/CH58x_adc.o
+                0x000000000000c6a0                ADC_ExtSingleChSampInit
  .text.ADC_InterTSSampInit
-                0x000000000000c768       0x34 ./StdPeriphDriver/CH58x_adc.o
-                0x000000000000c768                ADC_InterTSSampInit
+                0x000000000000c6dc       0x34 ./StdPeriphDriver/CH58x_adc.o
+                0x000000000000c6dc                ADC_InterTSSampInit
  .text.ADC_ExcutSingleConver
-                0x000000000000c79c       0x32 ./StdPeriphDriver/CH58x_adc.o
-                0x000000000000c79c                ADC_ExcutSingleConver
+                0x000000000000c710       0x32 ./StdPeriphDriver/CH58x_adc.o
+                0x000000000000c710                ADC_ExcutSingleConver
  .text.HSECFG_Capacitance
-                0x000000000000c7ce       0x50 ./StdPeriphDriver/CH58x_clk.o
-                0x000000000000c7ce                HSECFG_Capacitance
+                0x000000000000c742       0x50 ./StdPeriphDriver/CH58x_clk.o
+                0x000000000000c742                HSECFG_Capacitance
  .text.LSECFG_Current
-                0x000000000000c81e       0x4e ./StdPeriphDriver/CH58x_clk.o
-                0x000000000000c81e                LSECFG_Current
+                0x000000000000c792       0x4e ./StdPeriphDriver/CH58x_clk.o
+                0x000000000000c792                LSECFG_Current
  .text.RTC_InitTime
-                0x000000000000c86c      0x1c2 ./StdPeriphDriver/CH58x_clk.o
-                0x000000000000c86c                RTC_InitTime
+                0x000000000000c7e0      0x1c2 ./StdPeriphDriver/CH58x_clk.o
+                0x000000000000c7e0                RTC_InitTime
  .text.Calibration_LSI
-                0x000000000000ca2e      0x8dc ./StdPeriphDriver/CH58x_clk.o
-                0x000000000000ca2e                Calibration_LSI
+                0x000000000000c9a2      0x8dc ./StdPeriphDriver/CH58x_clk.o
+                0x000000000000c9a2                Calibration_LSI
  .text.FLASH_ROM_READ
-                0x000000000000d30a       0x1c ./StdPeriphDriver/CH58x_flash.o
-                0x000000000000d30a                FLASH_ROM_READ
+                0x000000000000d27e       0x1c ./StdPeriphDriver/CH58x_flash.o
+                0x000000000000d27e                FLASH_ROM_READ
  .text.GPIOA_ModeCfg
-                0x000000000000d326       0x82 ./StdPeriphDriver/CH58x_gpio.o
-                0x000000000000d326                GPIOA_ModeCfg
+                0x000000000000d29a       0x82 ./StdPeriphDriver/CH58x_gpio.o
+                0x000000000000d29a                GPIOA_ModeCfg
  .text.GPIOB_ModeCfg
-                0x000000000000d3a8       0x82 ./StdPeriphDriver/CH58x_gpio.o
-                0x000000000000d3a8                GPIOB_ModeCfg
+                0x000000000000d31c       0x82 ./StdPeriphDriver/CH58x_gpio.o
+                0x000000000000d31c                GPIOB_ModeCfg
  .text.GPIOPinRemap
-                0x000000000000d42a       0x1c ./StdPeriphDriver/CH58x_gpio.o
-                0x000000000000d42a                GPIOPinRemap
+                0x000000000000d39e       0x1c ./StdPeriphDriver/CH58x_gpio.o
+                0x000000000000d39e                GPIOPinRemap
  .text.GetSysClock
-                0x000000000000d446       0x74 ./StdPeriphDriver/CH58x_sys.o
-                0x000000000000d446                GetSysClock
+                0x000000000000d3ba       0x74 ./StdPeriphDriver/CH58x_sys.o
+                0x000000000000d3ba                GetSysClock
  .text.SYS_GetSysTickCnt
-                0x000000000000d4ba        0x8 ./StdPeriphDriver/CH58x_sys.o
-                0x000000000000d4ba                SYS_GetSysTickCnt
- .text._write   0x000000000000d4c2       0x26 ./StdPeriphDriver/CH58x_sys.o
-                0x000000000000d4c2                _write
- .text._sbrk    0x000000000000d4e8       0x2c ./StdPeriphDriver/CH58x_sys.o
-                0x000000000000d4e8                _sbrk
+                0x000000000000d42e        0x8 ./StdPeriphDriver/CH58x_sys.o
+                0x000000000000d42e                SYS_GetSysTickCnt
+ .text._write   0x000000000000d436       0x26 ./StdPeriphDriver/CH58x_sys.o
+                0x000000000000d436                _write
+ .text._sbrk    0x000000000000d45c       0x2c ./StdPeriphDriver/CH58x_sys.o
+                0x000000000000d45c                _sbrk
  .text.UART1_BaudRateCfg
-                0x000000000000d514       0x32 ./StdPeriphDriver/CH58x_uart1.o
-                0x000000000000d514                UART1_BaudRateCfg
+                0x000000000000d488       0x32 ./StdPeriphDriver/CH58x_uart1.o
+                0x000000000000d488                UART1_BaudRateCfg
  .text.UART1_DefInit
-                0x000000000000d546       0x34 ./StdPeriphDriver/CH58x_uart1.o
-                0x000000000000d546                UART1_DefInit
+                0x000000000000d4ba       0x34 ./StdPeriphDriver/CH58x_uart1.o
+                0x000000000000d4ba                UART1_DefInit
  .text.OTAProfile_WriteAttrCB
-                0x000000000000d57a       0x80 ./Profile/OTAprofile.o
+                0x000000000000d4ee       0x80 ./Profile/OTAprofile.o
  .text.OTAProfile_ReadAttrCB
-                0x000000000000d5fa       0x6c ./Profile/OTAprofile.o
+                0x000000000000d56e       0x6c ./Profile/OTAprofile.o
  .text.OTAProfile_AddService
-                0x000000000000d666       0x26 ./Profile/OTAprofile.o
-                0x000000000000d666                OTAProfile_AddService
+                0x000000000000d5da       0x26 ./Profile/OTAprofile.o
+                0x000000000000d5da                OTAProfile_AddService
  .text.OTAProfile_RegisterAppCBs
-                0x000000000000d68c        0xe ./Profile/OTAprofile.o
-                0x000000000000d68c                OTAProfile_RegisterAppCBs
+                0x000000000000d600        0xe ./Profile/OTAprofile.o
+                0x000000000000d600                OTAProfile_RegisterAppCBs
  .text.OTAProfile_SendData
-                0x000000000000d69a       0x2c ./Profile/OTAprofile.o
-                0x000000000000d69a                OTAProfile_SendData
+                0x000000000000d60e       0x2c ./Profile/OTAprofile.o
+                0x000000000000d60e                OTAProfile_SendData
  .text.devInfo_ReadAttrCB
-                0x000000000000d6c6      0x10e ./Profile/devinfo_service.o
+                0x000000000000d63a      0x10e ./Profile/devinfo_service.o
  .text.DevInfo_AddService
-                0x000000000000d7d4       0x1e ./Profile/devinfo_service.o
-                0x000000000000d7d4                DevInfo_AddService
+                0x000000000000d748       0x1e ./Profile/devinfo_service.o
+                0x000000000000d748                DevInfo_AddService
  .text.EVENT_WriteAttrCB
-                0x000000000000d7f2      0x152 ./Profile/event_service.o
+                0x000000000000d766      0x152 ./Profile/event_service.o
  .text.EVENT_ReadAttrCB
-                0x000000000000d944      0x110 ./Profile/event_service.o
+                0x000000000000d8b8      0x110 ./Profile/event_service.o
  .text.EVENT_HandleConnStatusCB
-                0x000000000000da54       0x4a ./Profile/event_service.o
+                0x000000000000d9c8       0x4a ./Profile/event_service.o
  .text.EVENT_AddService
-                0x000000000000da9e       0x5c ./Profile/event_service.o
-                0x000000000000da9e                EVENT_AddService
+                0x000000000000da12       0x5c ./Profile/event_service.o
+                0x000000000000da12                EVENT_AddService
  .text.EVENT_RegisterAppCBs
-                0x000000000000dafa        0xe ./Profile/event_service.o
-                0x000000000000dafa                EVENT_RegisterAppCBs
+                0x000000000000da6e        0xe ./Profile/event_service.o
+                0x000000000000da6e                EVENT_RegisterAppCBs
  .text.EVENT_Notify_CHAR3
-                0x000000000000db08       0x4e ./Profile/event_service.o
-                0x000000000000db08                EVENT_Notify_CHAR3
+                0x000000000000da7c       0x4e ./Profile/event_service.o
+                0x000000000000da7c                EVENT_Notify_CHAR3
  .text.MODEGROUP1_WriteAttrCB
-                0x000000000000db56      0x648 ./Profile/modegroup1_service.o
+                0x000000000000daca      0x648 ./Profile/modegroup1_service.o
  .text.MODEGROUP1_ReadAttrCB
-                0x000000000000e19e      0x388 ./Profile/modegroup1_service.o
+                0x000000000000e112      0x388 ./Profile/modegroup1_service.o
  .text.MODEGROUP1_HandleConnStatusCB
-                0x000000000000e526       0xac ./Profile/modegroup1_service.o
+                0x000000000000e49a       0xac ./Profile/modegroup1_service.o
  .text.MODEGROUP1_AddService
-                0x000000000000e5d2       0xde ./Profile/modegroup1_service.o
-                0x000000000000e5d2                MODEGROUP1_AddService
+                0x000000000000e546       0xde ./Profile/modegroup1_service.o
+                0x000000000000e546                MODEGROUP1_AddService
  .text.MODEGROUP1_RegisterAppCBs
-                0x000000000000e6b0        0xe ./Profile/modegroup1_service.o
-                0x000000000000e6b0                MODEGROUP1_RegisterAppCBs
+                0x000000000000e624        0xe ./Profile/modegroup1_service.o
+                0x000000000000e624                MODEGROUP1_RegisterAppCBs
  .text.MODEGROUP1_SetParameter
-                0x000000000000e6be       0xba ./Profile/modegroup1_service.o
-                0x000000000000e6be                MODEGROUP1_SetParameter
+                0x000000000000e632       0xba ./Profile/modegroup1_service.o
+                0x000000000000e632                MODEGROUP1_SetParameter
  .text.MODEGROUP1_GetParameter
-                0x000000000000e778       0x7e ./Profile/modegroup1_service.o
-                0x000000000000e778                MODEGROUP1_GetParameter
+                0x000000000000e6ec       0x7e ./Profile/modegroup1_service.o
+                0x000000000000e6ec                MODEGROUP1_GetParameter
  .text.MODEGROUP1_Notify_CHAR1
-                0x000000000000e7f6       0x4e ./Profile/modegroup1_service.o
-                0x000000000000e7f6                MODEGROUP1_Notify_CHAR1
+                0x000000000000e76a       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e76a                MODEGROUP1_Notify_CHAR1
  .text.MODEGROUP1_Notify_CHAR5
-                0x000000000000e844       0x4e ./Profile/modegroup1_service.o
-                0x000000000000e844                MODEGROUP1_Notify_CHAR5
+                0x000000000000e7b8       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e7b8                MODEGROUP1_Notify_CHAR5
  .text.MODEGROUP1_Notify_CHAR7
-                0x000000000000e892       0x4e ./Profile/modegroup1_service.o
-                0x000000000000e892                MODEGROUP1_Notify_CHAR7
+                0x000000000000e806       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e806                MODEGROUP1_Notify_CHAR7
  .text.MODEGROUP1_Notify_CHAR9
-                0x000000000000e8e0       0x4e ./Profile/modegroup1_service.o
-                0x000000000000e8e0                MODEGROUP1_Notify_CHAR9
+                0x000000000000e854       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e854                MODEGROUP1_Notify_CHAR9
  .text.MODEGROUP1_Notify_CHAR11
-                0x000000000000e92e       0x4e ./Profile/modegroup1_service.o
-                0x000000000000e92e                MODEGROUP1_Notify_CHAR11
+                0x000000000000e8a2       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e8a2                MODEGROUP1_Notify_CHAR11
  .text.MODEGROUP1_Notify_CHAR13
-                0x000000000000e97c       0x4e ./Profile/modegroup1_service.o
-                0x000000000000e97c                MODEGROUP1_Notify_CHAR13
+                0x000000000000e8f0       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e8f0                MODEGROUP1_Notify_CHAR13
  .text.MODEGROUP1_Notify_CHAR15
-                0x000000000000e9ca       0x4e ./Profile/modegroup1_service.o
-                0x000000000000e9ca                MODEGROUP1_Notify_CHAR15
+                0x000000000000e93e       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e93e                MODEGROUP1_Notify_CHAR15
  .text.MODEGROUP1_Notify_CHAR17
-                0x000000000000ea18       0x4e ./Profile/modegroup1_service.o
-                0x000000000000ea18                MODEGROUP1_Notify_CHAR17
+                0x000000000000e98c       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e98c                MODEGROUP1_Notify_CHAR17
  .text.MODEGROUP1_Notify_CHAR19
-                0x000000000000ea66       0x4e ./Profile/modegroup1_service.o
-                0x000000000000ea66                MODEGROUP1_Notify_CHAR19
+                0x000000000000e9da       0x4e ./Profile/modegroup1_service.o
+                0x000000000000e9da                MODEGROUP1_Notify_CHAR19
  .text.MODESTATE1_WriteAttrCB
-                0x000000000000eab4      0x1e6 ./Profile/modestate1_service.o
+                0x000000000000ea28      0x1e6 ./Profile/modestate1_service.o
  .text.MODESTATE1_HandleConnStatusCB
-                0x000000000000ec9a       0x5c ./Profile/modestate1_service.o
+                0x000000000000ec0e       0x5c ./Profile/modestate1_service.o
  .text.MODESTATE1_AddService
-                0x000000000000ecf6       0x78 ./Profile/modestate1_service.o
-                0x000000000000ecf6                MODESTATE1_AddService
+                0x000000000000ec6a       0x78 ./Profile/modestate1_service.o
+                0x000000000000ec6a                MODESTATE1_AddService
  .text.MODESTATE1_RegisterAppCBs
-                0x000000000000ed6e        0xe ./Profile/modestate1_service.o
-                0x000000000000ed6e                MODESTATE1_RegisterAppCBs
+                0x000000000000ece2        0xe ./Profile/modestate1_service.o
+                0x000000000000ece2                MODESTATE1_RegisterAppCBs
  .text.MODESTATE1_SetParameter
-                0x000000000000ed7c       0xc0 ./Profile/modestate1_service.o
-                0x000000000000ed7c                MODESTATE1_SetParameter
+                0x000000000000ecf0       0xc0 ./Profile/modestate1_service.o
+                0x000000000000ecf0                MODESTATE1_SetParameter
  .text.MODESTATE1_Notify_CHAR1
-                0x000000000000ee3c       0x4e ./Profile/modestate1_service.o
-                0x000000000000ee3c                MODESTATE1_Notify_CHAR1
+                0x000000000000edb0       0x4e ./Profile/modestate1_service.o
+                0x000000000000edb0                MODESTATE1_Notify_CHAR1
  .text.MODESTATE1_Notify_CHAR3
-                0x000000000000ee8a       0x4e ./Profile/modestate1_service.o
-                0x000000000000ee8a                MODESTATE1_Notify_CHAR3
+                0x000000000000edfe       0x4e ./Profile/modestate1_service.o
+                0x000000000000edfe                MODESTATE1_Notify_CHAR3
  .text.MODESTATE1_ReadAttrCB
-                0x000000000000eed8      0x1de ./Profile/modestate1_service.o
+                0x000000000000ee4c      0x1de ./Profile/modestate1_service.o
  .text.MODESTATE1_GetChar3NotifyCfg
-                0x000000000000f0b6        0xe ./Profile/modestate1_service.o
-                0x000000000000f0b6                MODESTATE1_GetChar3NotifyCfg
+                0x000000000000f02a        0xe ./Profile/modestate1_service.o
+                0x000000000000f02a                MODESTATE1_GetChar3NotifyCfg
  .text.OTA_ReadAttrCB
-                0x000000000000f0c4       0x9c ./Profile/ota_service.o
+                0x000000000000f038       0x9c ./Profile/ota_service.o
  .text.OTA_WriteAttrCB
-                0x000000000000f160      0x26e ./Profile/ota_service.o
+                0x000000000000f0d4      0x26e ./Profile/ota_service.o
  .text.OTA_HandleConnStatusCB
-                0x000000000000f3ce       0x66 ./Profile/ota_service.o
+                0x000000000000f342       0x66 ./Profile/ota_service.o
  .text.OTA_AddService
-                0x000000000000f434       0x86 ./Profile/ota_service.o
-                0x000000000000f434                OTA_AddService
+                0x000000000000f3a8       0x86 ./Profile/ota_service.o
+                0x000000000000f3a8                OTA_AddService
  .text.OTA_RegisterAppCBs
-                0x000000000000f4ba        0xe ./Profile/ota_service.o
-                0x000000000000f4ba                OTA_RegisterAppCBs
+                0x000000000000f42e        0xe ./Profile/ota_service.o
+                0x000000000000f42e                OTA_RegisterAppCBs
  .text.OTA_SetParameter
-                0x000000000000f4c8       0x70 ./Profile/ota_service.o
-                0x000000000000f4c8                OTA_SetParameter
+                0x000000000000f43c       0x70 ./Profile/ota_service.o
+                0x000000000000f43c                OTA_SetParameter
  .text.OTA_Notify_CHAR2
-                0x000000000000f538       0x4e ./Profile/ota_service.o
-                0x000000000000f538                OTA_Notify_CHAR2
+                0x000000000000f4ac       0x4e ./Profile/ota_service.o
+                0x000000000000f4ac                OTA_Notify_CHAR2
  .text.OTA_Notify_CHAR3
-                0x000000000000f586       0x4e ./Profile/ota_service.o
-                0x000000000000f586                OTA_Notify_CHAR3
+                0x000000000000f4fa       0x4e ./Profile/ota_service.o
+                0x000000000000f4fa                OTA_Notify_CHAR3
  .text.KTDelay5us
-                0x000000000000f5d4        0xa ./HAL/Touch Key/KEY.o
-                0x000000000000f5d4                KTDelay5us
+                0x000000000000f548        0xa ./HAL/Touch Key/KEY.o
+                0x000000000000f548                KTDelay5us
  .text.Send_NoAck1
-                0x000000000000f5de       0x42 ./HAL/Touch Key/KEY.o
-                0x000000000000f5de                Send_NoAck1
+                0x000000000000f552       0x42 ./HAL/Touch Key/KEY.o
+                0x000000000000f552                Send_NoAck1
  .text.Send_Ack1
-                0x000000000000f620       0x3c ./HAL/Touch Key/KEY.o
-                0x000000000000f620                Send_Ack1
+                0x000000000000f594       0x3c ./HAL/Touch Key/KEY.o
+                0x000000000000f594                Send_Ack1
  .text.Send_Stop1
-                0x000000000000f65c       0x60 ./HAL/Touch Key/KEY.o
-                0x000000000000f65c                Send_Stop1
+                0x000000000000f5d0       0x60 ./HAL/Touch Key/KEY.o
+                0x000000000000f5d0                Send_Stop1
  .text.Send_Start1
-                0x000000000000f6bc       0x58 ./HAL/Touch Key/KEY.o
-                0x000000000000f6bc                Send_Start1
+                0x000000000000f630       0x58 ./HAL/Touch Key/KEY.o
+                0x000000000000f630                Send_Start1
  .text.Read_Data1
-                0x000000000000f714       0x98 ./HAL/Touch Key/KEY.o
-                0x000000000000f714                Read_Data1
+                0x000000000000f688       0x98 ./HAL/Touch Key/KEY.o
+                0x000000000000f688                Read_Data1
  .text.Send_Data1
-                0x000000000000f7ac       0xae ./HAL/Touch Key/KEY.o
-                0x000000000000f7ac                Send_Data1
+                0x000000000000f720       0xae ./HAL/Touch Key/KEY.o
+                0x000000000000f720                Send_Data1
  .text.Touch_Word_Read
-                0x000000000000f85a       0x4c ./HAL/Touch Key/KEY.o
-                0x000000000000f85a                Touch_Word_Read
+                0x000000000000f7ce       0x4c ./HAL/Touch Key/KEY.o
+                0x000000000000f7ce                Touch_Word_Read
  .text.HAL_KeyInit
-                0x000000000000f8a6       0x2c ./HAL/Touch Key/KEY.o
-                0x000000000000f8a6                HAL_KeyInit
+                0x000000000000f81a       0x2c ./HAL/Touch Key/KEY.o
+                0x000000000000f81a                HAL_KeyInit
  .text.HAL_KeyPoll
-                0x000000000000f8d2       0x3c ./HAL/Touch Key/KEY.o
-                0x000000000000f8d2                HAL_KeyPoll
+                0x000000000000f846        0x2 ./HAL/Touch Key/KEY.o
+                0x000000000000f846                HAL_KeyPoll
  .text.HAL_LedInit
-                0x000000000000f90e       0x66 ./HAL/Touch Key/LED.o
-                0x000000000000f90e                HAL_LedInit
+                0x000000000000f848       0x66 ./HAL/Touch Key/LED.o
+                0x000000000000f848                HAL_LedInit
  .text.adc_val_to_rgb_mode
-                0x000000000000f974      0x326 ./HAL/Touch Key/LED.o
-                0x000000000000f974                adc_val_to_rgb_mode
+                0x000000000000f8ae      0x326 ./HAL/Touch Key/LED.o
+                0x000000000000f8ae                adc_val_to_rgb_mode
  .text.Audio_light_down_To_up
-                0x000000000000fc9a       0x42 ./HAL/Touch Key/LED.o
-                0x000000000000fc9a                Audio_light_down_To_up
+                0x000000000000fbd4       0x42 ./HAL/Touch Key/LED.o
+                0x000000000000fbd4                Audio_light_down_To_up
  .text.Audio_light_up_To_down
-                0x000000000000fcdc       0x42 ./HAL/Touch Key/LED.o
-                0x000000000000fcdc                Audio_light_up_To_down
+                0x000000000000fc16       0x42 ./HAL/Touch Key/LED.o
+                0x000000000000fc16                Audio_light_up_To_down
  .text.Audio_light_middle_To_side
-                0x000000000000fd1e       0x42 ./HAL/Touch Key/LED.o
-                0x000000000000fd1e                Audio_light_middle_To_side
+                0x000000000000fc58       0x42 ./HAL/Touch Key/LED.o
+                0x000000000000fc58                Audio_light_middle_To_side
  .text.Audio_light_side_To_middle
-                0x000000000000fd60       0x42 ./HAL/Touch Key/LED.o
-                0x000000000000fd60                Audio_light_side_To_middle
+                0x000000000000fc9a       0x42 ./HAL/Touch Key/LED.o
+                0x000000000000fc9a                Audio_light_side_To_middle
  .text.HalLedUpdate
-                0x000000000000fda2       0xe4 ./HAL/Touch Key/LED.o
-                0x000000000000fda2                HalLedUpdate
- .text.ff_mult  0x000000000000fe86       0x2a ./HAL/Touch Key/aes256.o
+                0x000000000000fcdc       0xf2 ./HAL/Touch Key/LED.o
+                0x000000000000fcdc                HalLedUpdate
+ .text.ff_mult  0x000000000000fdce       0x2a ./HAL/Touch Key/aes256.o
  .text.sub_bytes
-                0x000000000000feb0       0x1e ./HAL/Touch Key/aes256.o
+                0x000000000000fdf8       0x1e ./HAL/Touch Key/aes256.o
  .text.add_round_key
-                0x000000000000fece       0x3e ./HAL/Touch Key/aes256.o
+                0x000000000000fe16       0x3e ./HAL/Touch Key/aes256.o
  .text.aes256_init
-                0x000000000000ff0c       0xe6 ./HAL/Touch Key/aes256.o
-                0x000000000000ff0c                aes256_init
+                0x000000000000fe54       0xe6 ./HAL/Touch Key/aes256.o
+                0x000000000000fe54                aes256_init
  .text.aes256_encrypt_block
-                0x000000000000fff2      0x184 ./HAL/Touch Key/aes256.o
-                0x000000000000fff2                aes256_encrypt_block
+                0x000000000000ff3a      0x184 ./HAL/Touch Key/aes256.o
+                0x000000000000ff3a                aes256_encrypt_block
  .text.crc16_calc
-                0x0000000000010176       0x3e ./HAL/Touch Key/protocol.o
-                0x0000000000010176                crc16_calc
+                0x00000000000100be       0x3e ./HAL/Touch Key/protocol.o
+                0x00000000000100be                crc16_calc
  .text.Touch_Process
-                0x00000000000101b4      0x1e4 ./HAL/Touch Key/protocol.o
-                0x00000000000101b4                Touch_Process
+                0x00000000000100fc      0x1e4 ./HAL/Touch Key/protocol.o
+                0x00000000000100fc                Touch_Process
  .text.Touch_GetSlideT
-                0x0000000000010398        0x6 ./HAL/Touch Key/protocol.o
-                0x0000000000010398                Touch_GetSlideT
+                0x00000000000102e0        0x6 ./HAL/Touch Key/protocol.o
+                0x00000000000102e0                Touch_GetSlideT
  .text.Touch_GetSlideV
-                0x000000000001039e        0x6 ./HAL/Touch Key/protocol.o
-                0x000000000001039e                Touch_GetSlideV
+                0x00000000000102e6        0x6 ./HAL/Touch Key/protocol.o
+                0x00000000000102e6                Touch_GetSlideV
  .text.Touch_GetCurrPos
-                0x00000000000103a4        0x8 ./HAL/Touch Key/protocol.o
-                0x00000000000103a4                Touch_GetCurrPos
+                0x00000000000102ec        0x8 ./HAL/Touch Key/protocol.o
+                0x00000000000102ec                Touch_GetCurrPos
  .text.Lib_Calibration_LSI
-                0x00000000000103ac        0x6 ./HAL/MCU.o
-                0x00000000000103ac                Lib_Calibration_LSI
+                0x00000000000102f4        0x6 ./HAL/MCU.o
+                0x00000000000102f4                Lib_Calibration_LSI
  .text.Lib_Read_Flash
-                0x00000000000103b2       0x1c ./HAL/MCU.o
-                0x00000000000103b2                Lib_Read_Flash
+                0x00000000000102fa       0x1c ./HAL/MCU.o
+                0x00000000000102fa                Lib_Read_Flash
  .text.HAL_ProcessEvent
-                0x00000000000103ce      0x142 ./HAL/MCU.o
-                0x00000000000103ce                HAL_ProcessEvent
+                0x0000000000010316      0x142 ./HAL/MCU.o
+                0x0000000000010316                HAL_ProcessEvent
  .text.HAL_GetInterTempValue
-                0x0000000000010510       0x72 ./HAL/MCU.o
-                0x0000000000010510                HAL_GetInterTempValue
+                0x0000000000010458       0x72 ./HAL/MCU.o
+                0x0000000000010458                HAL_GetInterTempValue
  .text.Lib_Write_Flash_592A
-                0x0000000000010582       0x82 ./HAL/MCU.o
-                0x0000000000010582                Lib_Write_Flash_592A
+                0x00000000000104ca       0x82 ./HAL/MCU.o
+                0x00000000000104ca                Lib_Write_Flash_592A
  .text.Lib_Write_Flash
-                0x0000000000010604       0x66 ./HAL/MCU.o
-                0x0000000000010604                Lib_Write_Flash
+                0x000000000001054c       0x66 ./HAL/MCU.o
+                0x000000000001054c                Lib_Write_Flash
  .text.CH58x_BLEInit
-                0x000000000001066a      0x1e0 ./HAL/MCU.o
-                0x000000000001066a                CH58x_BLEInit
+                0x00000000000105b2      0x1e0 ./HAL/MCU.o
+                0x00000000000105b2                CH58x_BLEInit
  .text.HAL_Init
-                0x000000000001084a       0x4a ./HAL/MCU.o
-                0x000000000001084a                HAL_Init
+                0x0000000000010792       0x4a ./HAL/MCU.o
+                0x0000000000010792                HAL_Init
  .text.HAL_TimeInit
-                0x0000000000010894       0xd2 ./HAL/RTC.o
-                0x0000000000010894                HAL_TimeInit
+                0x00000000000107dc       0xd2 ./HAL/RTC.o
+                0x00000000000107dc                HAL_TimeInit
  .text.frame_crc16
-                0x0000000000010966       0x44 ./APP/byd_ota.o
+                0x00000000000108ae       0x44 ./APP/byd_ota.o
  .text.send_frame
-                0x00000000000109aa       0x5c ./APP/byd_ota.o
+                0x00000000000108f2       0x5c ./APP/byd_ota.o
  .text.send_result_only
-                0x0000000000010a06       0x14 ./APP/byd_ota.o
+                0x000000000001094e       0x14 ./APP/byd_ota.o
  .text.send_data_reply
-                0x0000000000010a1a       0x1e ./APP/byd_ota.o
+                0x0000000000010962       0x1e ./APP/byd_ota.o
  .text.send_report_reply
-                0x0000000000010a38       0x5a ./APP/byd_ota.o
+                0x0000000000010980       0x5a ./APP/byd_ota.o
  .text.full_reset
-                0x0000000000010a92       0xa0 ./APP/byd_ota.o
+                0x00000000000109da       0xa0 ./APP/byd_ota.o
  .text.BYD_OTA_ArmEraseEvent
-                0x0000000000010b32       0x64 ./APP/byd_ota.o
-                0x0000000000010b32                BYD_OTA_ArmEraseEvent
+                0x0000000000010a7a       0x64 ./APP/byd_ota.o
+                0x0000000000010a7a                BYD_OTA_ArmEraseEvent
  .text.BYD_OTA_ArmParseEvent
-                0x0000000000010b96       0x64 ./APP/byd_ota.o
-                0x0000000000010b96                BYD_OTA_ArmParseEvent
+                0x0000000000010ade       0x64 ./APP/byd_ota.o
+                0x0000000000010ade                BYD_OTA_ArmParseEvent
  .text.BYD_OTA_OnChar1Write
-                0x0000000000010bfa       0xea ./APP/byd_ota.o
-                0x0000000000010bfa                BYD_OTA_OnChar1Write
+                0x0000000000010b42       0xea ./APP/byd_ota.o
+                0x0000000000010b42                BYD_OTA_OnChar1Write
  .text.BYD_OTA_SetTaskId
-                0x0000000000010ce4        0x6 ./APP/byd_ota.o
-                0x0000000000010ce4                BYD_OTA_SetTaskId
+                0x0000000000010c2c        0x6 ./APP/byd_ota.o
+                0x0000000000010c2c                BYD_OTA_SetTaskId
  .text.BYD_OTA_ProcessEraseEvent
-                0x0000000000010cea      0x10c ./APP/byd_ota.o
-                0x0000000000010cea                BYD_OTA_ProcessEraseEvent
+                0x0000000000010c32      0x10c ./APP/byd_ota.o
+                0x0000000000010c32                BYD_OTA_ProcessEraseEvent
  .text.BYD_OTA_Init
-                0x0000000000010df6       0x5e ./APP/byd_ota.o
-                0x0000000000010df6                BYD_OTA_Init
+                0x0000000000010d3e       0x5e ./APP/byd_ota.o
+                0x0000000000010d3e                BYD_OTA_Init
  .text.BYD_OTA_RegisterNotify
-                0x0000000000010e54        0x6 ./APP/byd_ota.o
-                0x0000000000010e54                BYD_OTA_RegisterNotify
+                0x0000000000010d9c        0x6 ./APP/byd_ota.o
+                0x0000000000010d9c                BYD_OTA_RegisterNotify
  .text.BYD_OTA_ProcessParseEvent
-                0x0000000000010e5a      0x888 ./APP/byd_ota.o
-                0x0000000000010e5a                BYD_OTA_ProcessParseEvent
+                0x0000000000010da2      0x888 ./APP/byd_ota.o
+                0x0000000000010da2                BYD_OTA_ProcessParseEvent
  .text.BYD_OTA_OnLinkDisconnected
-                0x00000000000116e2       0x44 ./APP/byd_ota.o
-                0x00000000000116e2                BYD_OTA_OnLinkDisconnected
+                0x000000000001162a       0x44 ./APP/byd_ota.o
+                0x000000000001162a                BYD_OTA_OnLinkDisconnected
  .text.ReadImageFlag
-                0x0000000000011726       0x30 ./APP/main.o
-                0x0000000000011726                ReadImageFlag
+                0x000000000001166e       0x30 ./APP/main.o
+                0x000000000001166e                ReadImageFlag
  .text.startup.main
-                0x0000000000011756       0x7c ./APP/main.o
-                0x0000000000011756                main
+                0x000000000001169e       0x7c ./APP/main.o
+                0x000000000001169e                main
  .text.mbedtls_hardware_poll
-                0x00000000000117d2       0x44 ./APP/mbedtls_port.o
-                0x00000000000117d2                mbedtls_hardware_poll
+                0x000000000001171a       0x44 ./APP/mbedtls_port.o
+                0x000000000001171a                mbedtls_hardware_poll
  .text.state_crc16_modbus.constprop.0
-                0x0000000000011816       0x3a ./APP/mode_control.o
+                0x000000000001175e       0x3a ./APP/mode_control.o
  .text.RGB_Effects_Update
-                0x0000000000011850      0x296 ./APP/mode_control.o
-                0x0000000000011850                RGB_Effects_Update
+                0x0000000000011798      0x296 ./APP/mode_control.o
+                0x0000000000011798                RGB_Effects_Update
  .text.ModeControl_LoadState
-                0x0000000000011ae6       0xfc ./APP/mode_control.o
-                0x0000000000011ae6                ModeControl_LoadState
+                0x0000000000011a2e       0xfc ./APP/mode_control.o
+                0x0000000000011a2e                ModeControl_LoadState
  .text.ModeControl_Init
-                0x0000000000011be2      0x108 ./APP/mode_control.o
-                0x0000000000011be2                ModeControl_Init
+                0x0000000000011b2a      0x108 ./APP/mode_control.o
+                0x0000000000011b2a                ModeControl_Init
  .text.ModeControl_SaveState
-                0x0000000000011cea       0xf4 ./APP/mode_control.o
-                0x0000000000011cea                ModeControl_SaveState
+                0x0000000000011c32       0xf4 ./APP/mode_control.o
+                0x0000000000011c32                ModeControl_SaveState
  .text.ModeControl_SetTouchAction
-                0x0000000000011dde       0x1c ./APP/mode_control.o
-                0x0000000000011dde                ModeControl_SetTouchAction
+                0x0000000000011d26       0x1c ./APP/mode_control.o
+                0x0000000000011d26                ModeControl_SetTouchAction
  .text.ModeControl_SetTouchSlide
-                0x0000000000011dfa       0x9a ./APP/mode_control.o
-                0x0000000000011dfa                ModeControl_SetTouchSlide
+                0x0000000000011d42       0x9a ./APP/mode_control.o
+                0x0000000000011d42                ModeControl_SetTouchSlide
  .text.ModeControl_OnUserAction
-                0x0000000000011e94       0xf6 ./APP/mode_control.o
-                0x0000000000011e94                ModeControl_OnUserAction
+                0x0000000000011ddc       0xf6 ./APP/mode_control.o
+                0x0000000000011ddc                ModeControl_OnUserAction
  .text.ModeControl_SyncSettings
-                0x0000000000011f8a       0x5a ./APP/mode_control.o
-                0x0000000000011f8a                ModeControl_SyncSettings
+                0x0000000000011ed2       0x5a ./APP/mode_control.o
+                0x0000000000011ed2                ModeControl_SyncSettings
  .text.touch_reset_handshake_state
-                0x0000000000011fe4       0x7c ./APP/peripheral.o
+                0x0000000000011f2c       0x7c ./APP/peripheral.o
  .text.xor_block_16
-                0x0000000000012060       0x26 ./APP/peripheral.o
+                0x0000000000011fa8       0x26 ./APP/peripheral.o
  .text.gcm_gf_mult
-                0x0000000000012086       0xb0 ./APP/peripheral.o
+                0x0000000000011fce       0xb0 ./APP/peripheral.o
  .text.sync_crc16_payload16
-                0x0000000000012136       0x3a ./APP/peripheral.o
+                0x000000000001207e       0x3a ./APP/peripheral.o
  .text.build_state2_sync_response_frame
-                0x0000000000012170       0x78 ./APP/peripheral.o
+                0x00000000000120b8       0x78 ./APP/peripheral.o
  .text.fill_state2_payload_from_runtime
-                0x00000000000121e8       0x4c ./APP/peripheral.o
+                0x0000000000012130       0x4c ./APP/peripheral.o
  .text.char11_encode_hex18
-                0x0000000000012234       0x30 ./APP/peripheral.o
+                0x000000000001217c       0x30 ./APP/peripheral.o
  .text.EVENT_Char3Notify
-                0x0000000000012264      0x150 ./APP/peripheral.o
+                0x00000000000121ac      0x150 ./APP/peripheral.o
  .text.OTA_IAPReadDataComplete
-                0x00000000000123b4        0xc ./APP/peripheral.o
-                0x00000000000123b4                OTA_IAPReadDataComplete
+                0x00000000000122fc        0xc ./APP/peripheral.o
+                0x00000000000122fc                OTA_IAPReadDataComplete
  .text.dump_hex_prefix
-                0x00000000000123c0       0x6a ./APP/peripheral.o
+                0x0000000000012308       0x6a ./APP/peripheral.o
  .text.peripheral_ble_keepalive
-                0x000000000001242a       0xf0 ./APP/peripheral.o
+                0x0000000000012372       0xf0 ./APP/peripheral.o
  .text.touch_send_crypto_error
-                0x000000000001251a       0x22 ./APP/peripheral.o
+                0x0000000000012462       0x22 ./APP/peripheral.o
  .text.OTA_Char2Notify
-                0x000000000001253c       0xc8 ./APP/peripheral.o
+                0x0000000000012484       0xc8 ./APP/peripheral.o
  .text.touch_send_dev_auth_resp
-                0x0000000000012604      0x210 ./APP/peripheral.o
+                0x000000000001254c      0x210 ./APP/peripheral.o
  .text.char11_hex_nibble
-                0x0000000000012814       0x3e ./APP/peripheral.o
+                0x000000000001275c       0x3e ./APP/peripheral.o
  .text.char11_try_parse_hexN
-                0x0000000000012852       0x6c ./APP/peripheral.o
+                0x000000000001279a       0x6c ./APP/peripheral.o
  .text.MODESTATE1_Char3Notify
-                0x00000000000128be       0x86 ./APP/peripheral.o
+                0x0000000000012806       0x86 ./APP/peripheral.o
  .text.notify_state2_sync_snapshot
-                0x0000000000012944       0xaa ./APP/peripheral.o
+                0x000000000001288c       0xaa ./APP/peripheral.o
  .text.MODEGROUP1ChangeCB
-                0x00000000000129ee      0x8a2 ./APP/peripheral.o
+                0x0000000000012936      0x8a2 ./APP/peripheral.o
  .text.OTAChangeCB
-                0x0000000000013290      0x12a ./APP/peripheral.o
+                0x00000000000131d8      0x12a ./APP/peripheral.o
  .text.peripheralStateNotificationCB
-                0x00000000000133ba      0x1ea ./APP/peripheral.o
+                0x0000000000013302      0x1ea ./APP/peripheral.o
  .text.EVENTChangeCB.part.0
-                0x00000000000135a4      0x3b0 ./APP/peripheral.o
+                0x00000000000134ec      0x3b0 ./APP/peripheral.o
  .text.EVENTChangeCB
-                0x0000000000013954        0xe ./APP/peripheral.o
+                0x000000000001389c        0xe ./APP/peripheral.o
  .text.notify_modegroup1_sync_params_all
-                0x0000000000013962      0x1b6 ./APP/peripheral.o
+                0x00000000000138aa      0x1b6 ./APP/peripheral.o
  .text.MODESTATE1ChangeCB
-                0x0000000000013b18      0x284 ./APP/peripheral.o
+                0x0000000000013a60      0x284 ./APP/peripheral.o
  .text.WDOG_BAT_IRQHandler
-                0x0000000000013d9c       0x3a ./APP/peripheral.o
-                0x0000000000013d9c                WDOG_BAT_IRQHandler
+                0x0000000000013ce4       0x3a ./APP/peripheral.o
+                0x0000000000013ce4                WDOG_BAT_IRQHandler
  .text.Peripheral_ReportTouchEvent
-                0x0000000000013dd6       0xf6 ./APP/peripheral.o
-                0x0000000000013dd6                Peripheral_ReportTouchEvent
+                0x0000000000013d1e       0xf6 ./APP/peripheral.o
+                0x0000000000013d1e                Peripheral_ReportTouchEvent
  .text.Peripheral_SetTouchSlideData
-                0x0000000000013ecc        0x2 ./APP/peripheral.o
-                0x0000000000013ecc                Peripheral_SetTouchSlideData
+                0x0000000000013e14        0x2 ./APP/peripheral.o
+                0x0000000000013e14                Peripheral_SetTouchSlideData
  .text.Peripheral_Init
-                0x0000000000013ece      0x37c ./APP/peripheral.o
-                0x0000000000013ece                Peripheral_Init
+                0x0000000000013e16      0x37c ./APP/peripheral.o
+                0x0000000000013e16                Peripheral_Init
  .text.OTA_IAP_SendData
-                0x000000000001424a        0xa ./APP/peripheral.o
-                0x000000000001424a                OTA_IAP_SendData
+                0x0000000000014192        0xa ./APP/peripheral.o
+                0x0000000000014192                OTA_IAP_SendData
  .text.OTA_IAP_SendCMDDealSta
-                0x0000000000014254       0x18 ./APP/peripheral.o
-                0x0000000000014254                OTA_IAP_SendCMDDealSta
+                0x000000000001419c       0x18 ./APP/peripheral.o
+                0x000000000001419c                OTA_IAP_SendCMDDealSta
  .text.Peripheral_ProcessEvent
-                0x000000000001426c      0x414 ./APP/peripheral.o
-                0x000000000001426c                Peripheral_ProcessEvent
+                0x00000000000141b4      0x414 ./APP/peripheral.o
+                0x00000000000141b4                Peripheral_ProcessEvent
  .text.OTA_IAP_CMDErrDeal
-                0x0000000000014680        0x8 ./APP/peripheral.o
-                0x0000000000014680                OTA_IAP_CMDErrDeal
+                0x00000000000145c8        0x8 ./APP/peripheral.o
+                0x00000000000145c8                OTA_IAP_CMDErrDeal
  .text.SwitchImageFlag
-                0x0000000000014688       0x5e ./APP/peripheral.o
-                0x0000000000014688                SwitchImageFlag
+                0x00000000000145d0       0x5e ./APP/peripheral.o
+                0x00000000000145d0                SwitchImageFlag
  .text.DisableAllIRQ
-                0x00000000000146e6        0xa ./APP/peripheral.o
-                0x00000000000146e6                DisableAllIRQ
+                0x000000000001462e        0xa ./APP/peripheral.o
+                0x000000000001462e                DisableAllIRQ
  .text.Rec_OTA_IAP_DataDeal
-                0x00000000000146f0      0x1a2 ./APP/peripheral.o
-                0x00000000000146f0                Rec_OTA_IAP_DataDeal
+                0x0000000000014638      0x1a2 ./APP/peripheral.o
+                0x0000000000014638                Rec_OTA_IAP_DataDeal
  .text.OTA_IAPWriteData
-                0x0000000000014892       0x1c ./APP/peripheral.o
-                0x0000000000014892                OTA_IAPWriteData
+                0x00000000000147da       0x1c ./APP/peripheral.o
+                0x00000000000147da                OTA_IAPWriteData
  .text.Peripheral_SetOTAStatus
-                0x00000000000148ae        0x2 ./APP/peripheral.o
-                0x00000000000148ae                Peripheral_SetOTAStatus
+                0x00000000000147f6        0x2 ./APP/peripheral.o
+                0x00000000000147f6                Peripheral_SetOTAStatus
  .text.touch_crypto_keepalive
-                0x00000000000148b0       0x48 ./APP/touch_crypto.o
+                0x00000000000147f8       0x48 ./APP/touch_crypto.o
  .text.touch_crypto_set_keepalive_callback
-                0x00000000000148f8       0x22 ./APP/touch_crypto.o
-                0x00000000000148f8                touch_crypto_set_keepalive_callback
+                0x0000000000014840       0x22 ./APP/touch_crypto.o
+                0x0000000000014840                touch_crypto_set_keepalive_callback
  .text.touch_parse_frame_header
-                0x000000000001491a      0x138 ./APP/touch_proto.o
-                0x000000000001491a                touch_parse_frame_header
+                0x0000000000014862      0x138 ./APP/touch_proto.o
+                0x0000000000014862                touch_parse_frame_header
  .text.touch_build_frame
-                0x0000000000014a52       0x96 ./APP/touch_proto.o
-                0x0000000000014a52                touch_build_frame
+                0x000000000001499a       0x96 ./APP/touch_proto.o
+                0x000000000001499a                touch_build_frame
  .text.touch_sec_build_error_frame
-                0x0000000000014ae8       0x28 ./APP/touch_security_proto.o
-                0x0000000000014ae8                touch_sec_build_error_frame
+                0x0000000000014a30       0x28 ./APP/touch_security_proto.o
+                0x0000000000014a30                touch_sec_build_error_frame
  .text.touch_sec_build_dev_cap_resp_frame
-                0x0000000000014b10       0x22 ./APP/touch_security_proto.o
-                0x0000000000014b10                touch_sec_build_dev_cap_resp_frame
+                0x0000000000014a58       0x22 ./APP/touch_security_proto.o
+                0x0000000000014a58                touch_sec_build_dev_cap_resp_frame
  .text.touch_sec_build_dev_auth_resp_frame
-                0x0000000000014b32      0x1d4 ./APP/touch_security_proto.o
-                0x0000000000014b32                touch_sec_build_dev_auth_resp_frame
+                0x0000000000014a7a      0x1d4 ./APP/touch_security_proto.o
+                0x0000000000014a7a                touch_sec_build_dev_auth_resp_frame
  .text.touch_sec_parse_gw_init_payload
-                0x0000000000014d06       0xca ./APP/touch_security_proto.o
-                0x0000000000014d06                touch_sec_parse_gw_init_payload
+                0x0000000000014c4e       0xca ./APP/touch_security_proto.o
+                0x0000000000014c4e                touch_sec_parse_gw_init_payload
  .text.touch_crc16_modbus
-                0x0000000000014dd0       0x44 ./APP/touch_utils.o
-                0x0000000000014dd0                touch_crc16_modbus
+                0x0000000000014d18       0x44 ./APP/touch_utils.o
+                0x0000000000014d18                touch_crc16_modbus
  .text.touch_read_be16
-                0x0000000000014e14       0x16 ./APP/touch_utils.o
-                0x0000000000014e14                touch_read_be16
+                0x0000000000014d5c       0x16 ./APP/touch_utils.o
+                0x0000000000014d5c                touch_read_be16
  .text.touch_write_be16
-                0x0000000000014e2a        0xa ./APP/touch_utils.o
-                0x0000000000014e2a                touch_write_be16
+                0x0000000000014d72        0xa ./APP/touch_utils.o
+                0x0000000000014d72                touch_write_be16
  .text.touch_find_tlv
-                0x0000000000014e34       0x44 ./APP/touch_utils.o
-                0x0000000000014e34                touch_find_tlv
+                0x0000000000014d7c       0x44 ./APP/touch_utils.o
+                0x0000000000014d7c                touch_find_tlv
  .text.__bswapsi2
-                0x0000000000014e78       0x24 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_bswapsi2.o)
-                0x0000000000014e78                __bswapsi2
+                0x0000000000014dc0       0x24 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_bswapsi2.o)
+                0x0000000000014dc0                __bswapsi2
  .text.__divdi3
-                0x0000000000014e9c      0x3da d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_divdi3.o)
-                0x0000000000014e9c                __divdi3
+                0x0000000000014de4      0x3da d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_divdi3.o)
+                0x0000000000014de4                __divdi3
  .text.__udivdi3
-                0x0000000000015276      0x39a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_udivdi3.o)
-                0x0000000000015276                __udivdi3
+                0x00000000000151be      0x39a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_udivdi3.o)
+                0x00000000000151be                __udivdi3
  .text.__addsf3
-                0x0000000000015610      0x358 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(addsf3.o)
-                0x0000000000015610                __addsf3
+                0x0000000000015558      0x358 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(addsf3.o)
+                0x0000000000015558                __addsf3
  .text.__divsf3
-                0x0000000000015968      0x2be d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(divsf3.o)
-                0x0000000000015968                __divsf3
- .text.__gesf2  0x0000000000015c26       0x96 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(gesf2.o)
-                0x0000000000015c26                __gesf2
-                0x0000000000015c26                __gtsf2
- .text.__lesf2  0x0000000000015cbc       0x98 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(lesf2.o)
-                0x0000000000015cbc                __ltsf2
-                0x0000000000015cbc                __lesf2
+                0x00000000000158b0      0x2be d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(divsf3.o)
+                0x00000000000158b0                __divsf3
+ .text.__gesf2  0x0000000000015b6e       0x96 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(gesf2.o)
+                0x0000000000015b6e                __gesf2
+                0x0000000000015b6e                __gtsf2
+ .text.__lesf2  0x0000000000015c04       0x98 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(lesf2.o)
+                0x0000000000015c04                __ltsf2
+                0x0000000000015c04                __lesf2
  .text.__mulsf3
-                0x0000000000015d54      0x2c6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(mulsf3.o)
-                0x0000000000015d54                __mulsf3
+                0x0000000000015c9c      0x2c6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(mulsf3.o)
+                0x0000000000015c9c                __mulsf3
  .text.__fixunssfsi
-                0x000000000001601a       0x4e d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(fixunssfsi.o)
-                0x000000000001601a                __fixunssfsi
+                0x0000000000015f62       0x4e d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(fixunssfsi.o)
+                0x0000000000015f62                __fixunssfsi
  .text.__floatsisf
-                0x0000000000016068       0xc0 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(floatsisf.o)
-                0x0000000000016068                __floatsisf
+                0x0000000000015fb0       0xc0 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(floatsisf.o)
+                0x0000000000015fb0                __floatsisf
  .text.__floatunsisf
-                0x0000000000016128       0xa8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(floatunsisf.o)
-                0x0000000000016128                __floatunsisf
- .text.calloc   0x00000000000161d0        0xa d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-calloc.o)
-                0x00000000000161d0                calloc
- .text.free     0x00000000000161da        0x8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-malloc.o)
-                0x00000000000161da                free
+                0x0000000000016070       0xa8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(floatunsisf.o)
+                0x0000000000016070                __floatunsisf
+ .text.calloc   0x0000000000016118        0xa d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-calloc.o)
+                0x0000000000016118                calloc
+ .text.free     0x0000000000016122        0x8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-malloc.o)
+                0x0000000000016122                free
  .text._calloc_r
-                0x00000000000161e2       0x34 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-callocr.o)
-                0x00000000000161e2                _calloc_r
- .text._free_r  0x0000000000016216       0xa2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-freer.o)
-                0x0000000000016216                _free_r
+                0x000000000001612a       0x34 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-callocr.o)
+                0x000000000001612a                _calloc_r
+ .text._free_r  0x000000000001615e       0xa2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-freer.o)
+                0x000000000001615e                _free_r
  .text.sbrk_aligned
-                0x00000000000162b8       0x54 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-mallocr.o)
+                0x0000000000016200       0x54 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-mallocr.o)
  .text._malloc_r
-                0x000000000001630c      0x10c d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-mallocr.o)
-                0x000000000001630c                _malloc_r
- .text.printf   0x0000000000016418       0x3a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-printf.o)
-                0x0000000000016418                iprintf
-                0x0000000000016418                printf
- .text.putchar  0x0000000000016452       0x26 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-putchar.o)
-                0x0000000000016452                putchar
- .text._putc_r  0x0000000000016478       0xb6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-putc.o)
-                0x0000000000016478                _putc_r
- .text._puts_r  0x000000000001652e      0x108 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-puts.o)
-                0x000000000001652e                _puts_r
- .text.puts     0x0000000000016636        0xa d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-puts.o)
-                0x0000000000016636                puts
- .text._sbrk_r  0x0000000000016640       0x28 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-sbrkr.o)
-                0x0000000000016640                _sbrk_r
+                0x0000000000016254      0x10c d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-mallocr.o)
+                0x0000000000016254                _malloc_r
+ .text.printf   0x0000000000016360       0x3a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-printf.o)
+                0x0000000000016360                iprintf
+                0x0000000000016360                printf
+ .text.putchar  0x000000000001639a       0x26 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-putchar.o)
+                0x000000000001639a                putchar
+ .text._putc_r  0x00000000000163c0       0xb6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-putc.o)
+                0x00000000000163c0                _putc_r
+ .text._puts_r  0x0000000000016476      0x108 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-puts.o)
+                0x0000000000016476                _puts_r
+ .text.puts     0x000000000001657e        0xa d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-puts.o)
+                0x000000000001657e                puts
+ .text._sbrk_r  0x0000000000016588       0x28 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-sbrkr.o)
+                0x0000000000016588                _sbrk_r
  .text.snprintf
-                0x0000000000016668       0x6e d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-snprintf.o)
-                0x0000000000016668                sniprintf
-                0x0000000000016668                snprintf
- .text.strcpy   0x00000000000166d6       0x10 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-strcpy.o)
-                0x00000000000166d6                strcpy
- .text.strlen   0x00000000000166e6       0x10 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-strlen.o)
-                0x00000000000166e6                strlen
+                0x00000000000165b0       0x6e d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-snprintf.o)
+                0x00000000000165b0                sniprintf
+                0x00000000000165b0                snprintf
+ .text.strcpy   0x000000000001661e       0x10 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-strcpy.o)
+                0x000000000001661e                strcpy
+ .text.strlen   0x000000000001662e       0x10 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-strlen.o)
+                0x000000000001662e                strlen
  .text.__swbuf_r
-                0x00000000000166f6       0xbc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-wbuf.o)
-                0x00000000000166f6                __swbuf_r
+                0x000000000001663e       0xbc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-wbuf.o)
+                0x000000000001663e                __swbuf_r
  .text.__swsetup_r
-                0x00000000000167b2       0xf0 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-wsetup.o)
-                0x00000000000167b2                __swsetup_r
+                0x00000000000166fa       0xf0 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-wsetup.o)
+                0x00000000000166fa                __swsetup_r
  .text.__sflush_r
-                0x00000000000168a2      0x134 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fflush.o)
-                0x00000000000168a2                __sflush_r
+                0x00000000000167ea      0x134 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fflush.o)
+                0x00000000000167ea                __sflush_r
  .text._fflush_r
-                0x00000000000169d6       0x88 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fflush.o)
-                0x00000000000169d6                _fflush_r
- .text.std      0x0000000000016a5e       0x66 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x000000000001691e       0x88 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fflush.o)
+                0x000000000001691e                _fflush_r
+ .text.std      0x00000000000169a6       0x66 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
  .text._cleanup_r
-                0x0000000000016ac4        0xa d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016ac4                _cleanup_r
+                0x0000000000016a0c        0xa d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016a0c                _cleanup_r
  .text.__sfmoreglue
-                0x0000000000016ace       0x48 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016ace                __sfmoreglue
+                0x0000000000016a16       0x48 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016a16                __sfmoreglue
  .text.__sfp_lock_acquire
-                0x0000000000016b16        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016b16                __sfp_lock_acquire
+                0x0000000000016a5e        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016a5e                __sfp_lock_acquire
  .text.__sfp_lock_release
-                0x0000000000016b1c        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016b1c                __sfp_lock_release
+                0x0000000000016a64        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016a64                __sfp_lock_release
  .text.__sinit_lock_acquire
-                0x0000000000016b22        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016b22                __sinit_lock_acquire
+                0x0000000000016a6a        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016a6a                __sinit_lock_acquire
  .text.__sinit_lock_release
-                0x0000000000016b28        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016b28                __sinit_lock_release
- .text.__sinit  0x0000000000016b2e       0x72 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016b2e                __sinit
- .text.__sfp    0x0000000000016ba0       0xb0 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x0000000000016ba0                __sfp
+                0x0000000000016a70        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016a70                __sinit_lock_release
+ .text.__sinit  0x0000000000016a76       0x72 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016a76                __sinit
+ .text.__sfp    0x0000000000016ae8       0xb0 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x0000000000016ae8                __sfp
  .text._fwalk_reent
-                0x0000000000016c50       0x68 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fwalk.o)
-                0x0000000000016c50                _fwalk_reent
+                0x0000000000016b98       0x68 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fwalk.o)
+                0x0000000000016b98                _fwalk_reent
  .text.__retarget_lock_init_recursive
-                0x0000000000016cb8        0x2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lock.o)
-                0x0000000000016cb8                __retarget_lock_init_recursive
+                0x0000000000016c00        0x2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lock.o)
+                0x0000000000016c00                __retarget_lock_init_recursive
  .text.__retarget_lock_acquire_recursive
-                0x0000000000016cba        0x2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lock.o)
-                0x0000000000016cba                __retarget_lock_acquire_recursive
+                0x0000000000016c02        0x2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lock.o)
+                0x0000000000016c02                __retarget_lock_acquire_recursive
  .text.__retarget_lock_release_recursive
-                0x0000000000016cbc        0x2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lock.o)
-                0x0000000000016cbc                __retarget_lock_release_recursive
+                0x0000000000016c04        0x2 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lock.o)
+                0x0000000000016c04                __retarget_lock_release_recursive
  .text.__swhatbuf_r
-                0x0000000000016cbe       0x5a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-makebuf.o)
-                0x0000000000016cbe                __swhatbuf_r
+                0x0000000000016c06       0x5a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-makebuf.o)
+                0x0000000000016c06                __swhatbuf_r
  .text.__smakebuf_r
-                0x0000000000016d18       0x98 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-makebuf.o)
-                0x0000000000016d18                __smakebuf_r
+                0x0000000000016c60       0x98 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-makebuf.o)
+                0x0000000000016c60                __smakebuf_r
  .text.__malloc_lock
-                0x0000000000016db0        0x8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-mlock.o)
-                0x0000000000016db0                __malloc_lock
+                0x0000000000016cf8        0x8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-mlock.o)
+                0x0000000000016cf8                __malloc_lock
  .text.__malloc_unlock
-                0x0000000000016db8        0x8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-mlock.o)
-                0x0000000000016db8                __malloc_unlock
+                0x0000000000016d00        0x8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-mlock.o)
+                0x0000000000016d00                __malloc_unlock
  .text.__ssputs_r
-                0x0000000000016dc0       0xde d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-svfprintf.o)
-                0x0000000000016dc0                __ssputs_r
+                0x0000000000016d08       0xde d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-svfprintf.o)
+                0x0000000000016d08                __ssputs_r
  .text._svfprintf_r
-                0x0000000000016e9e      0x258 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-svfprintf.o)
-                0x0000000000016e9e                _svfiprintf_r
-                0x0000000000016e9e                _svfprintf_r
+                0x0000000000016de6      0x258 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-svfprintf.o)
+                0x0000000000016de6                _svfiprintf_r
+                0x0000000000016de6                _svfprintf_r
  .text._printf_common
-                0x00000000000170f6      0x10a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
-                0x00000000000170f6                _printf_common
+                0x000000000001703e      0x10a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
+                0x000000000001703e                _printf_common
  .text._printf_i
-                0x0000000000017200      0x27a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
-                0x0000000000017200                _printf_i
+                0x0000000000017148      0x27a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
+                0x0000000000017148                _printf_i
  .text.__sfputc_r
-                0x000000000001747a       0x28 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
+                0x00000000000173c2       0x28 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
  .text.__sfputs_r
-                0x00000000000174a2       0x42 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
-                0x00000000000174a2                __sfputs_r
+                0x00000000000173ea       0x42 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
+                0x00000000000173ea                __sfputs_r
  .text._vfprintf_r
-                0x00000000000174e4      0x2ba d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
-                0x00000000000174e4                _vfprintf_r
-                0x00000000000174e4                _vfiprintf_r
- .text.__sread  0x000000000001779e       0x2a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
-                0x000000000001779e                __sread
+                0x000000000001742c      0x2ba d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
+                0x000000000001742c                _vfprintf_r
+                0x000000000001742c                _vfiprintf_r
+ .text.__sread  0x00000000000176e6       0x2a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
+                0x00000000000176e6                __sread
  .text.__swrite
-                0x00000000000177c8       0x46 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
-                0x00000000000177c8                __swrite
- .text.__sseek  0x000000000001780e       0x2e d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
-                0x000000000001780e                __sseek
+                0x0000000000017710       0x46 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
+                0x0000000000017710                __swrite
+ .text.__sseek  0x0000000000017756       0x2e d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
+                0x0000000000017756                __sseek
  .text.__sclose
-                0x000000000001783c        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
-                0x000000000001783c                __sclose
+                0x0000000000017784        0x6 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-stdio.o)
+                0x0000000000017784                __sclose
  .text._write_r
-                0x0000000000017842       0x2c d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-writer.o)
-                0x0000000000017842                _write_r
+                0x000000000001778a       0x2c d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-writer.o)
+                0x000000000001778a                _write_r
  .text._close_r
-                0x000000000001786e       0x26 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-closer.o)
-                0x000000000001786e                _close_r
+                0x00000000000177b6       0x26 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-closer.o)
+                0x00000000000177b6                _close_r
  .text._fstat_r
-                0x0000000000017894       0x28 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fstatr.o)
-                0x0000000000017894                _fstat_r
+                0x00000000000177dc       0x28 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-fstatr.o)
+                0x00000000000177dc                _fstat_r
  .text._isatty_r
-                0x00000000000178bc       0x26 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-isattyr.o)
-                0x00000000000178bc                _isatty_r
+                0x0000000000017804       0x26 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-isattyr.o)
+                0x0000000000017804                _isatty_r
  .text._lseek_r
-                0x00000000000178e2       0x2a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lseekr.o)
-                0x00000000000178e2                _lseek_r
- .text.memchr   0x000000000001790c       0x18 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-memchr.o)
-                0x000000000001790c                memchr
+                0x000000000001782a       0x2a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-lseekr.o)
+                0x000000000001782a                _lseek_r
+ .text.memchr   0x0000000000017854       0x18 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-memchr.o)
+                0x0000000000017854                memchr
  .text._realloc_r
-                0x0000000000017924       0x76 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-reallocr.o)
-                0x0000000000017924                _realloc_r
- .text._read_r  0x000000000001799a       0x2a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-readr.o)
-                0x000000000001799a                _read_r
+                0x000000000001786c       0x76 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-reallocr.o)
+                0x000000000001786c                _realloc_r
+ .text._read_r  0x00000000000178e2       0x2a d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-readr.o)
+                0x00000000000178e2                _read_r
  .text._malloc_usable_size_r
-                0x00000000000179c4       0x14 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-msizer.o)
-                0x00000000000179c4                _malloc_usable_size_r
- .text._close   0x00000000000179d8        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(close.o)
-                0x00000000000179d8                _close
- .text._fstat   0x00000000000179e4        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(fstat.o)
-                0x00000000000179e4                _fstat
- .text._isatty  0x00000000000179f0        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(isatty.o)
-                0x00000000000179f0                _isatty
- .text._lseek   0x00000000000179fc        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(lseek.o)
-                0x00000000000179fc                _lseek
- .text._read    0x0000000000017a08        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(read.o)
-                0x0000000000017a08                _read
+                0x000000000001790c       0x14 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-msizer.o)
+                0x000000000001790c                _malloc_usable_size_r
+ .text._close   0x0000000000017920        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(close.o)
+                0x0000000000017920                _close
+ .text._fstat   0x000000000001792c        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(fstat.o)
+                0x000000000001792c                _fstat
+ .text._isatty  0x0000000000017938        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(isatty.o)
+                0x0000000000017938                _isatty
+ .text._lseek   0x0000000000017944        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(lseek.o)
+                0x0000000000017944                _lseek
+ .text._read    0x0000000000017950        0xc d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(read.o)
+                0x0000000000017950                _read
  *(.rodata)
  *(.rodata*)
- *fill*         0x0000000000017a14        0x0 
+ *fill*         0x000000000001795c        0x0 
  .rodata.secp256r1_T
-                0x0000000000017a14      0x180 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x000000000001795c      0x180 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_15_Y
-                0x0000000000017b94       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017adc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_15_X
-                0x0000000000017bb4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017afc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_14_Y
-                0x0000000000017bd4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017b1c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_14_X
-                0x0000000000017bf4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017b3c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_13_Y
-                0x0000000000017c14       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017b5c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_13_X
-                0x0000000000017c34       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017b7c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_12_Y
-                0x0000000000017c54       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017b9c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_12_X
-                0x0000000000017c74       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017bbc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_11_Y
-                0x0000000000017c94       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017bdc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_11_X
-                0x0000000000017cb4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017bfc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_10_Y
-                0x0000000000017cd4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017c1c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_10_X
-                0x0000000000017cf4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017c3c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_9_Y
-                0x0000000000017d14       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017c5c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_9_X
-                0x0000000000017d34       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017c7c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_8_Y
-                0x0000000000017d54       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017c9c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_8_X
-                0x0000000000017d74       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017cbc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_7_Y
-                0x0000000000017d94       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017cdc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_7_X
-                0x0000000000017db4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017cfc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_6_Y
-                0x0000000000017dd4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017d1c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_6_X
-                0x0000000000017df4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017d3c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_5_Y
-                0x0000000000017e14       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017d5c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_5_X
-                0x0000000000017e34       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017d7c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_4_Y
-                0x0000000000017e54       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017d9c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_4_X
-                0x0000000000017e74       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017dbc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_3_Y
-                0x0000000000017e94       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017ddc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_3_X
-                0x0000000000017eb4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017dfc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_2_Y
-                0x0000000000017ed4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017e1c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_2_X
-                0x0000000000017ef4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017e3c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_1_Y
-                0x0000000000017f14       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017e5c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_1_X
-                0x0000000000017f34       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017e7c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_0_Y
-                0x0000000000017f54       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017e9c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_T_0_X
-                0x0000000000017f74       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017ebc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_n
-                0x0000000000017f94       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017edc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_gy
-                0x0000000000017fb4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017efc       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_gx
-                0x0000000000017fd4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017f1c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_b
-                0x0000000000017ff4       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017f3c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.secp256r1_p
-                0x0000000000018014       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
+                0x0000000000017f5c       0x20 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/ecp_curves.o
  .rodata.str1.4
-                0x0000000000018034        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/hkdf.o
+                0x0000000000017f7c        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/hkdf.o
                                           0x1 (size before relaxing)
- .rodata.K      0x0000000000018034      0x100 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/sha256.o
+ .rodata.K      0x0000000000017f7c      0x100 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/sha256.o
  .rodata.GPIOA_ModeCfg
-                0x0000000000018134       0x14 ./StdPeriphDriver/CH58x_gpio.o
+                0x000000000001807c       0x14 ./StdPeriphDriver/CH58x_gpio.o
  .rodata.GPIOB_ModeCfg
-                0x0000000000018148       0x14 ./StdPeriphDriver/CH58x_gpio.o
+                0x0000000000018090       0x14 ./StdPeriphDriver/CH58x_gpio.o
  .rodata.devInfo_ReadAttrCB
-                0x000000000001815c       0x18 ./Profile/devinfo_service.o
+                0x00000000000180a4       0x18 ./Profile/devinfo_service.o
  .rodata.devInfoFirmwareRev
-                0x0000000000018174        0xf ./Profile/devinfo_service.o
-                0x0000000000018174                devInfoFirmwareRev
- *fill*         0x0000000000018183        0x1 
+                0x00000000000180bc        0xf ./Profile/devinfo_service.o
+                0x00000000000180bc                devInfoFirmwareRev
+ *fill*         0x00000000000180cb        0x1 
  .rodata.devInfoModelNumber
-                0x0000000000018184        0x9 ./Profile/devinfo_service.o
- *fill*         0x000000000001818d        0x3 
+                0x00000000000180cc        0x9 ./Profile/devinfo_service.o
+ *fill*         0x00000000000180d5        0x3 
  .rodata.devInfoSerialNumber
-                0x0000000000018190        0xe ./Profile/devinfo_service.o
- *fill*         0x000000000001819e        0x2 
+                0x00000000000180d8        0xe ./Profile/devinfo_service.o
+ *fill*         0x00000000000180e6        0x2 
  .rodata.devInfoMfrName
-                0x00000000000181a0       0x13 ./Profile/devinfo_service.o
- *fill*         0x00000000000181b3        0x1 
+                0x00000000000180e8       0x13 ./Profile/devinfo_service.o
+ *fill*         0x00000000000180fb        0x1 
  .rodata.EVENT_WriteAttrCB.str1.4
-                0x00000000000181b4       0x38 ./Profile/event_service.o
+                0x00000000000180fc       0x38 ./Profile/event_service.o
  .rodata.EVENT_ReadAttrCB.str1.4
-                0x00000000000181ec       0x6e ./Profile/event_service.o
- *fill*         0x000000000001825a        0x2 
+                0x0000000000018134       0x6e ./Profile/event_service.o
+ *fill*         0x00000000000181a2        0x2 
  .rodata.EVENTchar4UUID
-                0x000000000001825c       0x10 ./Profile/event_service.o
-                0x000000000001825c                EVENTchar4UUID
+                0x00000000000181a4       0x10 ./Profile/event_service.o
+                0x00000000000181a4                EVENTchar4UUID
  .rodata.EVENTchar3UUID
-                0x000000000001826c       0x10 ./Profile/event_service.o
-                0x000000000001826c                EVENTchar3UUID
+                0x00000000000181b4       0x10 ./Profile/event_service.o
+                0x00000000000181b4                EVENTchar3UUID
  .rodata.EVENTchar2UUID
-                0x000000000001827c       0x10 ./Profile/event_service.o
-                0x000000000001827c                EVENTchar2UUID
+                0x00000000000181c4       0x10 ./Profile/event_service.o
+                0x00000000000181c4                EVENTchar2UUID
  .rodata.EVENTchar1UUID
-                0x000000000001828c       0x10 ./Profile/event_service.o
-                0x000000000001828c                EVENTchar1UUID
+                0x00000000000181d4       0x10 ./Profile/event_service.o
+                0x00000000000181d4                EVENTchar1UUID
  .rodata.EVENTServUUID
-                0x000000000001829c       0x10 ./Profile/event_service.o
-                0x000000000001829c                EVENTServUUID
+                0x00000000000181e4       0x10 ./Profile/event_service.o
+                0x00000000000181e4                EVENTServUUID
  .rodata.MODEGROUP1_WriteAttrCB.str1.4
-                0x00000000000182ac      0x29e ./Profile/modegroup1_service.o
- *fill*         0x000000000001854a        0x2 
+                0x00000000000181f4      0x29e ./Profile/modegroup1_service.o
+ *fill*         0x0000000000018492        0x2 
  .rodata.MODEGROUP1_WriteAttrCB
-                0x000000000001854c       0x24 ./Profile/modegroup1_service.o
+                0x0000000000018494       0x24 ./Profile/modegroup1_service.o
  .rodata.MODEGROUP1_ReadAttrCB.str1.4
-                0x0000000000018570      0x466 ./Profile/modegroup1_service.o
- *fill*         0x00000000000189d6        0x2 
+                0x00000000000184b8      0x466 ./Profile/modegroup1_service.o
+ *fill*         0x000000000001891e        0x2 
  .rodata.MODEGROUP1_ReadAttrCB
-                0x00000000000189d8       0x48 ./Profile/modegroup1_service.o
+                0x0000000000018920       0x48 ./Profile/modegroup1_service.o
  .rodata.MODEGROUP1char20UUID
-                0x0000000000018a20       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a20                MODEGROUP1char20UUID
+                0x0000000000018968       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018968                MODEGROUP1char20UUID
  .rodata.MODEGROUP1char19UUID
-                0x0000000000018a30       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a30                MODEGROUP1char19UUID
+                0x0000000000018978       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018978                MODEGROUP1char19UUID
  .rodata.MODEGROUP1char18UUID
-                0x0000000000018a40       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a40                MODEGROUP1char18UUID
+                0x0000000000018988       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018988                MODEGROUP1char18UUID
  .rodata.MODEGROUP1char17UUID
-                0x0000000000018a50       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a50                MODEGROUP1char17UUID
+                0x0000000000018998       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018998                MODEGROUP1char17UUID
  .rodata.MODEGROUP1char16UUID
-                0x0000000000018a60       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a60                MODEGROUP1char16UUID
+                0x00000000000189a8       0x10 ./Profile/modegroup1_service.o
+                0x00000000000189a8                MODEGROUP1char16UUID
  .rodata.MODEGROUP1char15UUID
-                0x0000000000018a70       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a70                MODEGROUP1char15UUID
+                0x00000000000189b8       0x10 ./Profile/modegroup1_service.o
+                0x00000000000189b8                MODEGROUP1char15UUID
  .rodata.MODEGROUP1char14UUID
-                0x0000000000018a80       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a80                MODEGROUP1char14UUID
+                0x00000000000189c8       0x10 ./Profile/modegroup1_service.o
+                0x00000000000189c8                MODEGROUP1char14UUID
  .rodata.MODEGROUP1char13UUID
-                0x0000000000018a90       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018a90                MODEGROUP1char13UUID
+                0x00000000000189d8       0x10 ./Profile/modegroup1_service.o
+                0x00000000000189d8                MODEGROUP1char13UUID
  .rodata.MODEGROUP1char12UUID
-                0x0000000000018aa0       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018aa0                MODEGROUP1char12UUID
+                0x00000000000189e8       0x10 ./Profile/modegroup1_service.o
+                0x00000000000189e8                MODEGROUP1char12UUID
  .rodata.MODEGROUP1char11UUID
-                0x0000000000018ab0       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018ab0                MODEGROUP1char11UUID
+                0x00000000000189f8       0x10 ./Profile/modegroup1_service.o
+                0x00000000000189f8                MODEGROUP1char11UUID
  .rodata.MODEGROUP1char10UUID
-                0x0000000000018ac0       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018ac0                MODEGROUP1char10UUID
+                0x0000000000018a08       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a08                MODEGROUP1char10UUID
  .rodata.MODEGROUP1char9UUID
-                0x0000000000018ad0       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018ad0                MODEGROUP1char9UUID
+                0x0000000000018a18       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a18                MODEGROUP1char9UUID
  .rodata.MODEGROUP1char8UUID
-                0x0000000000018ae0       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018ae0                MODEGROUP1char8UUID
+                0x0000000000018a28       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a28                MODEGROUP1char8UUID
  .rodata.MODEGROUP1char7UUID
-                0x0000000000018af0       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018af0                MODEGROUP1char7UUID
+                0x0000000000018a38       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a38                MODEGROUP1char7UUID
  .rodata.MODEGROUP1char6UUID
-                0x0000000000018b00       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018b00                MODEGROUP1char6UUID
+                0x0000000000018a48       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a48                MODEGROUP1char6UUID
  .rodata.MODEGROUP1char5UUID
-                0x0000000000018b10       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018b10                MODEGROUP1char5UUID
+                0x0000000000018a58       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a58                MODEGROUP1char5UUID
  .rodata.MODEGROUP1char4UUID
-                0x0000000000018b20       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018b20                MODEGROUP1char4UUID
+                0x0000000000018a68       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a68                MODEGROUP1char4UUID
  .rodata.MODEGROUP1char3UUID
-                0x0000000000018b30       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018b30                MODEGROUP1char3UUID
+                0x0000000000018a78       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a78                MODEGROUP1char3UUID
  .rodata.MODEGROUP1char2UUID
-                0x0000000000018b40       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018b40                MODEGROUP1char2UUID
+                0x0000000000018a88       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a88                MODEGROUP1char2UUID
  .rodata.MODEGROUP1char1UUID
-                0x0000000000018b50       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018b50                MODEGROUP1char1UUID
+                0x0000000000018a98       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018a98                MODEGROUP1char1UUID
  .rodata.MODEGROUP1ServUUID
-                0x0000000000018b60       0x10 ./Profile/modegroup1_service.o
-                0x0000000000018b60                MODEGROUP1ServUUID
+                0x0000000000018aa8       0x10 ./Profile/modegroup1_service.o
+                0x0000000000018aa8                MODEGROUP1ServUUID
  .rodata.MODESTATE1_WriteAttrCB.str1.4
-                0x0000000000018b70       0xe6 ./Profile/modestate1_service.o
- *fill*         0x0000000000018c56        0x2 
+                0x0000000000018ab8       0xe6 ./Profile/modestate1_service.o
+ *fill*         0x0000000000018b9e        0x2 
  .rodata.MODESTATE1_ReadAttrCB.str1.4
-                0x0000000000018c58       0xf3 ./Profile/modestate1_service.o
- *fill*         0x0000000000018d4b        0x1 
+                0x0000000000018ba0       0xf3 ./Profile/modestate1_service.o
+ *fill*         0x0000000000018c93        0x1 
  .rodata.MODESTATE1char4UUID
-                0x0000000000018d4c       0x10 ./Profile/modestate1_service.o
-                0x0000000000018d4c                MODESTATE1char4UUID
+                0x0000000000018c94       0x10 ./Profile/modestate1_service.o
+                0x0000000000018c94                MODESTATE1char4UUID
  .rodata.MODESTATE1char3UUID
-                0x0000000000018d5c       0x10 ./Profile/modestate1_service.o
-                0x0000000000018d5c                MODESTATE1char3UUID
+                0x0000000000018ca4       0x10 ./Profile/modestate1_service.o
+                0x0000000000018ca4                MODESTATE1char3UUID
  .rodata.MODESTATE1char2UUID
-                0x0000000000018d6c       0x10 ./Profile/modestate1_service.o
-                0x0000000000018d6c                MODESTATE1char2UUID
+                0x0000000000018cb4       0x10 ./Profile/modestate1_service.o
+                0x0000000000018cb4                MODESTATE1char2UUID
  .rodata.MODESTATE1char1UUID
-                0x0000000000018d7c       0x10 ./Profile/modestate1_service.o
-                0x0000000000018d7c                MODESTATE1char1UUID
+                0x0000000000018cc4       0x10 ./Profile/modestate1_service.o
+                0x0000000000018cc4                MODESTATE1char1UUID
  .rodata.MODESTATE1ServUUID
-                0x0000000000018d8c       0x10 ./Profile/modestate1_service.o
-                0x0000000000018d8c                MODESTATE1ServUUID
+                0x0000000000018cd4       0x10 ./Profile/modestate1_service.o
+                0x0000000000018cd4                MODESTATE1ServUUID
  .rodata.OTA_WriteAttrCB.str1.4
-                0x0000000000018d9c       0xef ./Profile/ota_service.o
+                0x0000000000018ce4       0xef ./Profile/ota_service.o
                                          0xf7 (size before relaxing)
- *fill*         0x0000000000018e8b        0x1 
+ *fill*         0x0000000000018dd3        0x1 
  .rodata.OTAchar5UUID
-                0x0000000000018e8c       0x10 ./Profile/ota_service.o
-                0x0000000000018e8c                OTAchar5UUID
+                0x0000000000018dd4       0x10 ./Profile/ota_service.o
+                0x0000000000018dd4                OTAchar5UUID
  .rodata.OTAchar4UUID
-                0x0000000000018e9c       0x10 ./Profile/ota_service.o
-                0x0000000000018e9c                OTAchar4UUID
+                0x0000000000018de4       0x10 ./Profile/ota_service.o
+                0x0000000000018de4                OTAchar4UUID
  .rodata.OTAchar3UUID
-                0x0000000000018eac       0x10 ./Profile/ota_service.o
-                0x0000000000018eac                OTAchar3UUID
+                0x0000000000018df4       0x10 ./Profile/ota_service.o
+                0x0000000000018df4                OTAchar3UUID
  .rodata.OTAchar2UUID
-                0x0000000000018ebc       0x10 ./Profile/ota_service.o
-                0x0000000000018ebc                OTAchar2UUID
+                0x0000000000018e04       0x10 ./Profile/ota_service.o
+                0x0000000000018e04                OTAchar2UUID
  .rodata.OTAchar1UUID
-                0x0000000000018ecc       0x10 ./Profile/ota_service.o
-                0x0000000000018ecc                OTAchar1UUID
+                0x0000000000018e14       0x10 ./Profile/ota_service.o
+                0x0000000000018e14                OTAchar1UUID
  .rodata.OTAServUUID
-                0x0000000000018edc       0x10 ./Profile/ota_service.o
-                0x0000000000018edc                OTAServUUID
+                0x0000000000018e24       0x10 ./Profile/ota_service.o
+                0x0000000000018e24                OTAServUUID
  .rodata.Touch_Word_Read.str1.4
-                0x0000000000018eec        0x8 ./HAL/Touch Key/KEY.o
+                0x0000000000018e34        0x8 ./HAL/Touch Key/KEY.o
  .rodata.HalLedUpdate.str1.4
-                0x0000000000018ef4       0x30 ./HAL/Touch Key/LED.o
+                0x0000000000018e3c       0x3d ./HAL/Touch Key/LED.o
+ *fill*         0x0000000000018e79        0x3 
  .rodata.order.2
-                0x0000000000018f24       0x19 ./HAL/Touch Key/LED.o
- *fill*         0x0000000000018f3d        0x3 
+                0x0000000000018e7c       0x19 ./HAL/Touch Key/LED.o
+ *fill*         0x0000000000018e95        0x3 
  .rodata.order.3
-                0x0000000000018f40       0x19 ./HAL/Touch Key/LED.o
- *fill*         0x0000000000018f59        0x3 
+                0x0000000000018e98       0x19 ./HAL/Touch Key/LED.o
+ *fill*         0x0000000000018eb1        0x3 
  .rodata.order.4
-                0x0000000000018f5c       0x19 ./HAL/Touch Key/LED.o
- *fill*         0x0000000000018f75        0x3 
+                0x0000000000018eb4       0x19 ./HAL/Touch Key/LED.o
+ *fill*         0x0000000000018ecd        0x3 
  .rodata.order.5
-                0x0000000000018f78       0x19 ./HAL/Touch Key/LED.o
- *fill*         0x0000000000018f91        0x3 
- .rodata.Rcon   0x0000000000018f94        0xe ./HAL/Touch Key/aes256.o
- *fill*         0x0000000000018fa2        0x2 
- .rodata.sbox   0x0000000000018fa4      0x100 ./HAL/Touch Key/aes256.o
+                0x0000000000018ed0       0x19 ./HAL/Touch Key/LED.o
+ *fill*         0x0000000000018ee9        0x3 
+ .rodata.Rcon   0x0000000000018eec        0xe ./HAL/Touch Key/aes256.o
+ *fill*         0x0000000000018efa        0x2 
+ .rodata.sbox   0x0000000000018efc      0x100 ./HAL/Touch Key/aes256.o
  .rodata.Touch_Process.str1.4
-                0x00000000000190a4       0x61 ./HAL/Touch Key/protocol.o
- *fill*         0x0000000000019105        0x3 
+                0x0000000000018ffc       0x61 ./HAL/Touch Key/protocol.o
+ *fill*         0x000000000001905d        0x3 
  .rodata.CSWTCH.34
-                0x0000000000019108       0x20 ./HAL/Touch Key/protocol.o
+                0x0000000000019060       0x20 ./HAL/Touch Key/protocol.o
  .rodata.CSWTCH.32
-                0x0000000000019128       0x30 ./HAL/Touch Key/protocol.o
+                0x0000000000019080       0x30 ./HAL/Touch Key/protocol.o
  .rodata.HAL_ProcessEvent.str1.4
-                0x0000000000019158       0x2f ./HAL/MCU.o
- *fill*         0x0000000000019187        0x1 
+                0x00000000000190b0       0x2f ./HAL/MCU.o
+ *fill*         0x00000000000190df        0x1 
  .rodata.CH58x_BLEInit.str1.4
-                0x0000000000019188       0xf1 ./HAL/MCU.o
- *fill*         0x0000000000019279        0x3 
+                0x00000000000190e0       0xf1 ./HAL/MCU.o
+ *fill*         0x00000000000191d1        0x3 
  .rodata.BYD_OTA_ArmEraseEvent.str1.4
-                0x000000000001927c       0x71 ./APP/byd_ota.o
- *fill*         0x00000000000192ed        0x3 
+                0x00000000000191d4       0x71 ./APP/byd_ota.o
+ *fill*         0x0000000000019245        0x3 
  .rodata.BYD_OTA_ArmParseEvent.str1.4
-                0x00000000000192f0       0x71 ./APP/byd_ota.o
- *fill*         0x0000000000019361        0x3 
+                0x0000000000019248       0x71 ./APP/byd_ota.o
+ *fill*         0x00000000000192b9        0x3 
  .rodata.BYD_OTA_OnChar1Write.str1.4
-                0x0000000000019364       0x55 ./APP/byd_ota.o
+                0x00000000000192bc       0x55 ./APP/byd_ota.o
                                          0x5d (size before relaxing)
- *fill*         0x00000000000193b9        0x3 
+ *fill*         0x0000000000019311        0x3 
  .rodata.BYD_OTA_ProcessEraseEvent.str1.4
-                0x00000000000193bc       0xb7 ./APP/byd_ota.o
- *fill*         0x0000000000019473        0x1 
+                0x0000000000019314       0xb7 ./APP/byd_ota.o
+ *fill*         0x00000000000193cb        0x1 
  .rodata.BYD_OTA_Init.str1.4
-                0x0000000000019474       0x1f ./APP/byd_ota.o
- *fill*         0x0000000000019493        0x1 
+                0x00000000000193cc       0x1f ./APP/byd_ota.o
+ *fill*         0x00000000000193eb        0x1 
  .rodata.BYD_OTA_ProcessParseEvent.str1.4
-                0x0000000000019494      0x6b9 ./APP/byd_ota.o
- *fill*         0x0000000000019b4d        0x3 
+                0x00000000000193ec      0x6b9 ./APP/byd_ota.o
+ *fill*         0x0000000000019aa5        0x3 
  .rodata.BYD_OTA_OnLinkDisconnected.str1.4
-                0x0000000000019b50       0x4f ./APP/byd_ota.o
- *fill*         0x0000000000019b9f        0x1 
+                0x0000000000019aa8       0x4f ./APP/byd_ota.o
+ *fill*         0x0000000000019af7        0x1 
  .rodata.s_crc16_table
-                0x0000000000019ba0      0x200 ./APP/byd_ota.o
+                0x0000000000019af8      0x200 ./APP/byd_ota.o
  .rodata.main.str1.4
-                0x0000000000019da0       0x1a ./APP/main.o
- *fill*         0x0000000000019dba        0x2 
+                0x0000000000019cf8       0x1a ./APP/main.o
+ *fill*         0x0000000000019d12        0x2 
  .rodata.ModeControl_SetTouchSlide.str1.4
-                0x0000000000019dbc       0x41 ./APP/mode_control.o
- *fill*         0x0000000000019dfd        0x3 
+                0x0000000000019d14       0x41 ./APP/mode_control.o
+ *fill*         0x0000000000019d55        0x3 
  .rodata.hex_lut.0
-                0x0000000000019e00       0x10 ./APP/mode_control.o
+                0x0000000000019d58       0x10 ./APP/mode_control.o
  .rodata.g_preset
-                0x0000000000019e10        0xf ./APP/mode_control.o
- *fill*         0x0000000000019e1f        0x1 
+                0x0000000000019d68        0xf ./APP/mode_control.o
+ *fill*         0x0000000000019d77        0x1 
  .rodata.EVENT_Char3Notify.str1.4
-                0x0000000000019e20      0x18f ./APP/peripheral.o
- *fill*         0x0000000000019faf        0x1 
+                0x0000000000019d78      0x18f ./APP/peripheral.o
+ *fill*         0x0000000000019f07        0x1 
  .rodata.OTA_IAPReadDataComplete.str1.4
-                0x0000000000019fb0       0x10 ./APP/peripheral.o
+                0x0000000000019f08       0x10 ./APP/peripheral.o
  .rodata.dump_hex_prefix.str1.4
-                0x0000000000019fc0       0x11 ./APP/peripheral.o
+                0x0000000000019f18       0x11 ./APP/peripheral.o
                                          0x19 (size before relaxing)
- *fill*         0x0000000000019fd1        0x3 
+ *fill*         0x0000000000019f29        0x3 
  .rodata.peripheral_ble_keepalive.str1.4
-                0x0000000000019fd4      0x11f ./APP/peripheral.o
- *fill*         0x000000000001a0f3        0x1 
+                0x0000000000019f2c      0x11f ./APP/peripheral.o
+ *fill*         0x000000000001a04b        0x1 
  .rodata.OTA_Char2Notify.str1.4
-                0x000000000001a0f4       0x89 ./APP/peripheral.o
- *fill*         0x000000000001a17d        0x3 
+                0x000000000001a04c       0x89 ./APP/peripheral.o
+ *fill*         0x000000000001a0d5        0x3 
  .rodata.touch_send_dev_auth_resp.str1.4
-                0x000000000001a180      0x180 ./APP/peripheral.o
+                0x000000000001a0d8      0x180 ./APP/peripheral.o
                                         0x188 (size before relaxing)
  .rodata.notify_state2_sync_snapshot.str1.4
-                0x000000000001a300       0x2f ./APP/peripheral.o
- *fill*         0x000000000001a32f        0x1 
+                0x000000000001a258       0x2f ./APP/peripheral.o
+ *fill*         0x000000000001a287        0x1 
  .rodata.MODEGROUP1ChangeCB.str1.4
-                0x000000000001a330      0x576 ./APP/peripheral.o
- *fill*         0x000000000001a8a6        0x2 
+                0x000000000001a288      0x576 ./APP/peripheral.o
+ *fill*         0x000000000001a7fe        0x2 
  .rodata.MODEGROUP1ChangeCB
-                0x000000000001a8a8       0x4c ./APP/peripheral.o
+                0x000000000001a800       0x4c ./APP/peripheral.o
  .rodata.OTAChangeCB.str1.4
-                0x000000000001a8f4       0xad ./APP/peripheral.o
- *fill*         0x000000000001a9a1        0x3 
+                0x000000000001a84c       0xad ./APP/peripheral.o
+ *fill*         0x000000000001a8f9        0x3 
  .rodata.peripheralStateNotificationCB.str1.4
-                0x000000000001a9a4      0x19c ./APP/peripheral.o
+                0x000000000001a8fc      0x19c ./APP/peripheral.o
                                         0x1b8 (size before relaxing)
  .rodata.peripheralStateNotificationCB
-                0x000000000001ab40       0x18 ./APP/peripheral.o
+                0x000000000001aa98       0x18 ./APP/peripheral.o
  .rodata.EVENTChangeCB.part.0.str1.4
-                0x000000000001ab58      0x2e5 ./APP/peripheral.o
- *fill*         0x000000000001ae3d        0x3 
+                0x000000000001aab0      0x2e5 ./APP/peripheral.o
+ *fill*         0x000000000001ad95        0x3 
  .rodata.WDOG_BAT_IRQHandler.str1.4
-                0x000000000001ae40       0x2f ./APP/peripheral.o
- *fill*         0x000000000001ae6f        0x1 
+                0x000000000001ad98       0x2f ./APP/peripheral.o
+ *fill*         0x000000000001adc7        0x1 
  .rodata.Peripheral_ReportTouchEvent.str1.4
-                0x000000000001ae70       0x7b ./APP/peripheral.o
- *fill*         0x000000000001aeeb        0x1 
+                0x000000000001adc8       0x7b ./APP/peripheral.o
+ *fill*         0x000000000001ae43        0x1 
  .rodata.Peripheral_Init.str1.4
-                0x000000000001aeec      0x156 ./APP/peripheral.o
- *fill*         0x000000000001b042        0x2 
+                0x000000000001ae44      0x156 ./APP/peripheral.o
+ *fill*         0x000000000001af9a        0x2 
  .rodata.Peripheral_ProcessEvent.str1.4
-                0x000000000001b044      0x156 ./APP/peripheral.o
- *fill*         0x000000000001b19a        0x2 
+                0x000000000001af9c      0x156 ./APP/peripheral.o
+ *fill*         0x000000000001b0f2        0x2 
  .rodata.Peripheral_ProcessEvent
-                0x000000000001b19c       0x2c ./APP/peripheral.o
+                0x000000000001b0f4       0x2c ./APP/peripheral.o
  .rodata.Rec_OTA_IAP_DataDeal.str1.4
-                0x000000000001b1c8       0x93 ./APP/peripheral.o
- *fill*         0x000000000001b25b        0x1 
+                0x000000000001b120       0x93 ./APP/peripheral.o
+ *fill*         0x000000000001b1b3        0x1 
  .rodata.Rec_OTA_IAP_DataDeal
-                0x000000000001b25c       0x14 ./APP/peripheral.o
+                0x000000000001b1b4       0x14 ./APP/peripheral.o
  .rodata.str1.4
-                0x000000000001b270       0x33 ./APP/peripheral.o
- *fill*         0x000000000001b2a3        0x1 
+                0x000000000001b1c8       0x33 ./APP/peripheral.o
+ *fill*         0x000000000001b1fb        0x1 
  .rodata.CSWTCH.283
-                0x000000000001b2a4       0x50 ./APP/peripheral.o
- .rodata.tag.1  0x000000000001b2f4       0x10 ./APP/peripheral.o
- .rodata.iv.2   0x000000000001b304        0xc ./APP/peripheral.o
- .rodata.ct.3   0x000000000001b310       0x9c ./APP/peripheral.o
- .rodata.key.4  0x000000000001b3ac       0x20 ./APP/peripheral.o
+                0x000000000001b1fc       0x50 ./APP/peripheral.o
+ .rodata.tag.1  0x000000000001b24c       0x10 ./APP/peripheral.o
+ .rodata.iv.2   0x000000000001b25c        0xc ./APP/peripheral.o
+ .rodata.ct.3   0x000000000001b268       0x9c ./APP/peripheral.o
+ .rodata.key.4  0x000000000001b304       0x20 ./APP/peripheral.o
  .rodata.hex_lut.6
-                0x000000000001b3cc       0x10 ./APP/peripheral.o
+                0x000000000001b324       0x10 ./APP/peripheral.o
  .rodata.touch_crypto_keepalive.str1.4
-                0x000000000001b3dc       0x2e ./APP/touch_crypto.o
- *fill*         0x000000000001b40a        0x2 
+                0x000000000001b334       0x2e ./APP/touch_crypto.o
+ *fill*         0x000000000001b362        0x2 
  .rodata.touch_crypto_set_keepalive_callback.str1.4
-                0x000000000001b40c       0x2b ./APP/touch_crypto.o
- *fill*         0x000000000001b437        0x1 
+                0x000000000001b364       0x2b ./APP/touch_crypto.o
+ *fill*         0x000000000001b38f        0x1 
  .rodata.str1.4
-                0x000000000001b438      0x900 ./APP/touch_crypto.o
+                0x000000000001b390      0x900 ./APP/touch_crypto.o
  .rodata.touch_parse_frame_header.str1.4
-                0x000000000001bd38      0x169 ./APP/touch_proto.o
- *fill*         0x000000000001bea1        0x3 
+                0x000000000001bc90      0x169 ./APP/touch_proto.o
+ *fill*         0x000000000001bdf9        0x3 
  .rodata.__divsf3
-                0x000000000001bea4       0xa8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(divsf3.o)
+                0x000000000001bdfc       0xa8 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(divsf3.o)
  .rodata.__clz_tab
-                0x000000000001bf4c      0x100 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_clz.o)
-                0x000000000001bf4c                __clz_tab
+                0x000000000001bea4      0x100 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libgcc.a(_clz.o)
+                0x000000000001bea4                __clz_tab
  .rodata.__sf_fake_stderr
-                0x000000000001c04c       0x20 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x000000000001c04c                __sf_fake_stderr
+                0x000000000001bfa4       0x20 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x000000000001bfa4                __sf_fake_stderr
  .rodata.__sf_fake_stdout
-                0x000000000001c06c       0x20 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x000000000001c06c                __sf_fake_stdout
+                0x000000000001bfc4       0x20 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x000000000001bfc4                __sf_fake_stdout
  .rodata.__sf_fake_stdin
-                0x000000000001c08c       0x20 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
-                0x000000000001c08c                __sf_fake_stdin
+                0x000000000001bfe4       0x20 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-findfp.o)
+                0x000000000001bfe4                __sf_fake_stdin
  .rodata._svfprintf_r.str1.4
-                0x000000000001c0ac       0x13 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-svfprintf.o)
- *fill*         0x000000000001c0bf        0x1 
+                0x000000000001c004       0x13 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-svfprintf.o)
+ *fill*         0x000000000001c017        0x1 
  .rodata._printf_i.str1.4
-                0x000000000001c0c0       0x25 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
- *fill*         0x000000000001c0e5        0x3 
+                0x000000000001c018       0x25 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
+ *fill*         0x000000000001c03d        0x3 
  .rodata._printf_i
-                0x000000000001c0e8       0x58 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
+                0x000000000001c040       0x58 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf_i.o)
  .rodata._vfprintf_r.str1.4
-                0x000000000001c140       0x13 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
+                0x000000000001c098       0x13 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libg_nano.a(lib_a-nano-vfprintf.o)
  *(.sdata2.*)
  *(.glue_7)
  *(.glue_7t)
  *(.gnu.linkonce.t.*)
-                0x000000000001c154                . = ALIGN (0x4)
+                0x000000000001c0ac                . = ALIGN (0x4)
 
-.rela.dyn       0x000000000001c140        0x0
+.rela.dyn       0x000000000001c098        0x0
  .rela.text._sbrk
-                0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+                0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .rela.sdata.curbrk.0
-                0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
- .rela.init     0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
- .rela.vector   0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+                0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+ .rela.init     0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+ .rela.vector   0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .rela.handle_reset
-                0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+                0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .rela.highcode_init
-                0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+                0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .rela.text._svfprintf_r
-                0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+                0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .rela.text._vfprintf_r
-                0x000000000001c140        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
+                0x000000000001c098        0x0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
 
-.fini           0x000000000001c140        0x0
+.fini           0x000000000001c098        0x0
  *(SORT_NONE(.fini))
-                0x000000000001c140                . = ALIGN (0x4)
+                0x000000000001c098                . = ALIGN (0x4)
                 [!provide]                        PROVIDE (_etext = .)
                 [!provide]                        PROVIDE (_eitcm = .)
 
-.preinit_array  0x000000000001c140        0x0
+.preinit_array  0x000000000001c098        0x0
                 [!provide]                        PROVIDE (__preinit_array_start = .)
  *(.preinit_array)
                 [!provide]                        PROVIDE (__preinit_array_end = .)
 
-.init_array     0x000000000001c140        0x0
+.init_array     0x000000000001c098        0x0
                 [!provide]                        PROVIDE (__init_array_start = .)
  *(SORT_BY_INIT_PRIORITY(.init_array.*) SORT_BY_INIT_PRIORITY(.ctors.*))
  *(.init_array EXCLUDE_FILE(*crtend?.o *crtend.o *crtbegin?.o *crtbegin.o) .ctors)
                 [!provide]                        PROVIDE (__init_array_end = .)
 
-.fini_array     0x000000000001c140        0x0
+.fini_array     0x000000000001c098        0x0
                 [!provide]                        PROVIDE (__fini_array_start = .)
  *(SORT_BY_INIT_PRIORITY(.fini_array.*) SORT_BY_INIT_PRIORITY(.dtors.*))
  *(.fini_array EXCLUDE_FILE(*crtend?.o *crtend.o *crtbegin?.o *crtbegin.o) .dtors)
@@ -4548,11 +4548,11 @@ END GROUP
  *(SORT_BY_NAME(.dtors.*))
  *(.dtors)
 
-.dlalign        0x000000000001c140        0x0
-                0x000000000001c140                . = ALIGN (0x4)
-                0x000000000001c140                PROVIDE (_data_lma = .)
+.dlalign        0x000000000001c098        0x0
+                0x000000000001c098                . = ALIGN (0x4)
+                0x000000000001c098                PROVIDE (_data_lma = .)
 
-.data           0x00000000200078a8      0x948 load address 0x000000000001c140
+.data           0x00000000200078a8      0x948 load address 0x000000000001c098
                 0x00000000200078a8                . = ALIGN (0x4)
                 0x00000000200078a8                PROVIDE (_data_vma = .)
  *(.gnu.linkonce.r.*)
@@ -4833,7 +4833,7 @@ END GROUP
                 0x00000000200081f0                . = ALIGN (0x4)
                 0x00000000200081f0                PROVIDE (_edata = .)
 
-.bss            0x00000000200081f0     0x5344 load address 0x000000000001ca88
+.bss            0x00000000200081f0     0x5344 load address 0x000000000001c9e0
                 0x00000000200081f0                . = ALIGN (0x4)
                 0x00000000200081f0                PROVIDE (_sbss = .)
  *(.sbss*)
@@ -5210,7 +5210,7 @@ END GROUP
                 0x0000000020018000                PROVIDE (_eusrstack = .)
 OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
 
-.debug_info     0x0000000000000000    0x32030
+.debug_info     0x0000000000000000    0x31ef7
  .debug_info    0x0000000000000000      0xb26 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .debug_info    0x0000000000000b26      0xd0b ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1parse.o
  .debug_info    0x0000000000001831      0xf33 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1write.o
@@ -5242,23 +5242,23 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
  .debug_info    0x000000000001e400     0x15c0 ./Profile/modestate1_service.o
  .debug_info    0x000000000001f9c0      0xc7c ./Profile/ota_service.o
  .debug_info    0x000000000002063c       0x23 ./LIB/ble_task_scheduler.o
- .debug_info    0x000000000002065f      0x72a ./HAL/Touch Key/KEY.o
- .debug_info    0x0000000000020d89     0x1310 ./HAL/Touch Key/LED.o
- .debug_info    0x0000000000022099      0xc9b ./HAL/Touch Key/aes256.o
- .debug_info    0x0000000000022d34      0x79e ./HAL/Touch Key/protocol.o
- .debug_info    0x00000000000234d2     0x101f ./HAL/MCU.o
- .debug_info    0x00000000000244f1      0x4ac ./HAL/RTC.o
- .debug_info    0x000000000002499d     0x1b7e ./APP/byd_ota.o
- .debug_info    0x000000000002651b      0x53e ./APP/main.o
- .debug_info    0x0000000000026a59      0x137 ./APP/mbedtls_port.o
- .debug_info    0x0000000000026b90      0xe11 ./APP/mode_control.o
- .debug_info    0x00000000000279a1     0x7e4e ./APP/peripheral.o
- .debug_info    0x000000000002f7ef     0x1b7c ./APP/touch_crypto.o
- .debug_info    0x000000000003136b      0x3ee ./APP/touch_proto.o
- .debug_info    0x0000000000031759      0x6e9 ./APP/touch_security_proto.o
- .debug_info    0x0000000000031e42      0x1ee ./APP/touch_utils.o
+ .debug_info    0x000000000002065f      0x5d7 ./HAL/Touch Key/KEY.o
+ .debug_info    0x0000000000020c36     0x132a ./HAL/Touch Key/LED.o
+ .debug_info    0x0000000000021f60      0xc9b ./HAL/Touch Key/aes256.o
+ .debug_info    0x0000000000022bfb      0x79e ./HAL/Touch Key/protocol.o
+ .debug_info    0x0000000000023399     0x101f ./HAL/MCU.o
+ .debug_info    0x00000000000243b8      0x4ac ./HAL/RTC.o
+ .debug_info    0x0000000000024864     0x1b7e ./APP/byd_ota.o
+ .debug_info    0x00000000000263e2      0x53e ./APP/main.o
+ .debug_info    0x0000000000026920      0x137 ./APP/mbedtls_port.o
+ .debug_info    0x0000000000026a57      0xe11 ./APP/mode_control.o
+ .debug_info    0x0000000000027868     0x7e4e ./APP/peripheral.o
+ .debug_info    0x000000000002f6b6     0x1b7c ./APP/touch_crypto.o
+ .debug_info    0x0000000000031232      0x3ee ./APP/touch_proto.o
+ .debug_info    0x0000000000031620      0x6e9 ./APP/touch_security_proto.o
+ .debug_info    0x0000000000031d09      0x1ee ./APP/touch_utils.o
 
-.debug_abbrev   0x0000000000000000     0x8404
+.debug_abbrev   0x0000000000000000     0x83db
  .debug_abbrev  0x0000000000000000      0x332 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .debug_abbrev  0x0000000000000332      0x2c9 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1parse.o
  .debug_abbrev  0x00000000000005fb      0x23f ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1write.o
@@ -5290,24 +5290,24 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
  .debug_abbrev  0x00000000000051e0      0x337 ./Profile/modestate1_service.o
  .debug_abbrev  0x0000000000005517      0x2de ./Profile/ota_service.o
  .debug_abbrev  0x00000000000057f5       0x12 ./LIB/ble_task_scheduler.o
- .debug_abbrev  0x0000000000005807      0x1ff ./HAL/Touch Key/KEY.o
- .debug_abbrev  0x0000000000005a06      0x446 ./HAL/Touch Key/LED.o
- .debug_abbrev  0x0000000000005e4c      0x27c ./HAL/Touch Key/aes256.o
- .debug_abbrev  0x00000000000060c8      0x301 ./HAL/Touch Key/protocol.o
- .debug_abbrev  0x00000000000063c9      0x4d3 ./HAL/MCU.o
- .debug_abbrev  0x000000000000689c      0x271 ./HAL/RTC.o
- .debug_abbrev  0x0000000000006b0d      0x525 ./APP/byd_ota.o
- .debug_abbrev  0x0000000000007032      0x207 ./APP/main.o
- .debug_abbrev  0x0000000000007239       0xb3 ./APP/mbedtls_port.o
- .debug_abbrev  0x00000000000072ec      0x381 ./APP/mode_control.o
- .debug_abbrev  0x000000000000766d      0x692 ./APP/peripheral.o
- .debug_abbrev  0x0000000000007cff      0x352 ./APP/touch_crypto.o
- .debug_abbrev  0x0000000000008051      0x13c ./APP/touch_proto.o
- .debug_abbrev  0x000000000000818d      0x155 ./APP/touch_security_proto.o
- .debug_abbrev  0x00000000000082e2      0x122 ./APP/touch_utils.o
+ .debug_abbrev  0x0000000000005807      0x1d4 ./HAL/Touch Key/KEY.o
+ .debug_abbrev  0x00000000000059db      0x448 ./HAL/Touch Key/LED.o
+ .debug_abbrev  0x0000000000005e23      0x27c ./HAL/Touch Key/aes256.o
+ .debug_abbrev  0x000000000000609f      0x301 ./HAL/Touch Key/protocol.o
+ .debug_abbrev  0x00000000000063a0      0x4d3 ./HAL/MCU.o
+ .debug_abbrev  0x0000000000006873      0x271 ./HAL/RTC.o
+ .debug_abbrev  0x0000000000006ae4      0x525 ./APP/byd_ota.o
+ .debug_abbrev  0x0000000000007009      0x207 ./APP/main.o
+ .debug_abbrev  0x0000000000007210       0xb3 ./APP/mbedtls_port.o
+ .debug_abbrev  0x00000000000072c3      0x381 ./APP/mode_control.o
+ .debug_abbrev  0x0000000000007644      0x692 ./APP/peripheral.o
+ .debug_abbrev  0x0000000000007cd6      0x352 ./APP/touch_crypto.o
+ .debug_abbrev  0x0000000000008028      0x13c ./APP/touch_proto.o
+ .debug_abbrev  0x0000000000008164      0x155 ./APP/touch_security_proto.o
+ .debug_abbrev  0x00000000000082b9      0x122 ./APP/touch_utils.o
 
 .debug_loclists
-                0x0000000000000000    0x1e2d2
+                0x0000000000000000    0x1e2b6
  .debug_loclists
                 0x0000000000000000     0x107b ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .debug_loclists
@@ -5367,33 +5367,33 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
  .debug_loclists
                 0x0000000000017464      0x7f1 ./Profile/ota_service.o
  .debug_loclists
-                0x0000000000017c55      0x137 ./HAL/Touch Key/KEY.o
+                0x0000000000017c55      0x11b ./HAL/Touch Key/KEY.o
  .debug_loclists
-                0x0000000000017d8c      0xd03 ./HAL/Touch Key/LED.o
+                0x0000000000017d70      0xd03 ./HAL/Touch Key/LED.o
  .debug_loclists
-                0x0000000000018a8f      0x820 ./HAL/Touch Key/aes256.o
+                0x0000000000018a73      0x820 ./HAL/Touch Key/aes256.o
  .debug_loclists
-                0x00000000000192af      0x3d8 ./HAL/Touch Key/protocol.o
+                0x0000000000019293      0x3d8 ./HAL/Touch Key/protocol.o
  .debug_loclists
-                0x0000000000019687      0x3a1 ./HAL/MCU.o
+                0x000000000001966b      0x3a1 ./HAL/MCU.o
  .debug_loclists
-                0x0000000000019a28       0x54 ./HAL/RTC.o
+                0x0000000000019a0c       0x54 ./HAL/RTC.o
  .debug_loclists
-                0x0000000000019a7c      0xf26 ./APP/byd_ota.o
+                0x0000000000019a60      0xf26 ./APP/byd_ota.o
  .debug_loclists
-                0x000000000001a9a2       0x6d ./APP/mbedtls_port.o
+                0x000000000001a986       0x6d ./APP/mbedtls_port.o
  .debug_loclists
-                0x000000000001aa0f      0x565 ./APP/mode_control.o
+                0x000000000001a9f3      0x565 ./APP/mode_control.o
  .debug_loclists
-                0x000000000001af74     0x22e4 ./APP/peripheral.o
+                0x000000000001af58     0x22e4 ./APP/peripheral.o
  .debug_loclists
-                0x000000000001d258      0x697 ./APP/touch_crypto.o
+                0x000000000001d23c      0x697 ./APP/touch_crypto.o
  .debug_loclists
-                0x000000000001d8ef      0x39b ./APP/touch_proto.o
+                0x000000000001d8d3      0x39b ./APP/touch_proto.o
  .debug_loclists
-                0x000000000001dc8a      0x529 ./APP/touch_security_proto.o
+                0x000000000001dc6e      0x529 ./APP/touch_security_proto.o
  .debug_loclists
-                0x000000000001e1b3      0x11f ./APP/touch_utils.o
+                0x000000000001e197      0x11f ./APP/touch_utils.o
 
 .debug_aranges  0x0000000000000000     0x16f0
  .debug_aranges
@@ -5490,7 +5490,7 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
                 0x00000000000016b8       0x38 ./APP/touch_utils.o
 
 .debug_rnglists
-                0x0000000000000000     0x3cc5
+                0x0000000000000000     0x3cb2
  .debug_rnglists
                 0x0000000000000000      0x377 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .debug_rnglists
@@ -5554,37 +5554,37 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
  .debug_rnglists
                 0x0000000000002964       0x1a ./LIB/ble_task_scheduler.o
  .debug_rnglists
-                0x000000000000297e       0x83 ./HAL/Touch Key/KEY.o
+                0x000000000000297e       0x70 ./HAL/Touch Key/KEY.o
  .debug_rnglists
-                0x0000000000002a01      0x1e5 ./HAL/Touch Key/LED.o
+                0x00000000000029ee      0x1e5 ./HAL/Touch Key/LED.o
  .debug_rnglists
-                0x0000000000002be6      0x1b0 ./HAL/Touch Key/aes256.o
+                0x0000000000002bd3      0x1b0 ./HAL/Touch Key/aes256.o
  .debug_rnglists
-                0x0000000000002d96       0xea ./HAL/Touch Key/protocol.o
+                0x0000000000002d83       0xea ./HAL/Touch Key/protocol.o
  .debug_rnglists
-                0x0000000000002e80       0x9f ./HAL/MCU.o
+                0x0000000000002e6d       0x9f ./HAL/MCU.o
  .debug_rnglists
-                0x0000000000002f1f       0x7d ./HAL/RTC.o
+                0x0000000000002f0c       0x7d ./HAL/RTC.o
  .debug_rnglists
-                0x0000000000002f9c      0x30e ./APP/byd_ota.o
+                0x0000000000002f89      0x30e ./APP/byd_ota.o
  .debug_rnglists
-                0x00000000000032aa       0x28 ./APP/main.o
+                0x0000000000003297       0x28 ./APP/main.o
  .debug_rnglists
-                0x00000000000032d2       0x16 ./APP/mbedtls_port.o
+                0x00000000000032bf       0x16 ./APP/mbedtls_port.o
  .debug_rnglists
-                0x00000000000032e8      0x13e ./APP/mode_control.o
+                0x00000000000032d5      0x13e ./APP/mode_control.o
  .debug_rnglists
-                0x0000000000003426      0x7b5 ./APP/peripheral.o
+                0x0000000000003413      0x7b5 ./APP/peripheral.o
  .debug_rnglists
-                0x0000000000003bdb       0x56 ./APP/touch_crypto.o
+                0x0000000000003bc8       0x56 ./APP/touch_crypto.o
  .debug_rnglists
-                0x0000000000003c31       0x1f ./APP/touch_proto.o
+                0x0000000000003c1e       0x1f ./APP/touch_proto.o
  .debug_rnglists
-                0x0000000000003c50       0x31 ./APP/touch_security_proto.o
+                0x0000000000003c3d       0x31 ./APP/touch_security_proto.o
  .debug_rnglists
-                0x0000000000003c81       0x44 ./APP/touch_utils.o
+                0x0000000000003c6e       0x44 ./APP/touch_utils.o
 
-.debug_line     0x0000000000000000    0x3074a
+.debug_line     0x0000000000000000    0x306a4
  .debug_line    0x0000000000000000     0x2207 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .debug_line    0x0000000000002207      0xf43 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1parse.o
  .debug_line    0x000000000000314a     0x1027 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1write.o
@@ -5616,23 +5616,23 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
  .debug_line    0x000000000001f33d      0xcce ./Profile/modestate1_service.o
  .debug_line    0x000000000002000b      0xc32 ./Profile/ota_service.o
  .debug_line    0x0000000000020c3d      0x2a0 ./LIB/ble_task_scheduler.o
- .debug_line    0x0000000000020edd      0x8dc ./HAL/Touch Key/KEY.o
- .debug_line    0x00000000000217b9     0x1a91 ./HAL/Touch Key/LED.o
- .debug_line    0x000000000002324a     0x142c ./HAL/Touch Key/aes256.o
- .debug_line    0x0000000000024676      0x8f7 ./HAL/Touch Key/protocol.o
- .debug_line    0x0000000000024f6d      0xa81 ./HAL/MCU.o
- .debug_line    0x00000000000259ee      0x3fa ./HAL/RTC.o
- .debug_line    0x0000000000025de8     0x1f5d ./APP/byd_ota.o
- .debug_line    0x0000000000027d45      0x21e ./APP/main.o
- .debug_line    0x0000000000027f63      0x176 ./APP/mbedtls_port.o
- .debug_line    0x00000000000280d9     0x1402 ./APP/mode_control.o
- .debug_line    0x00000000000294db     0x57b5 ./APP/peripheral.o
- .debug_line    0x000000000002ec90      0xd58 ./APP/touch_crypto.o
- .debug_line    0x000000000002f9e8      0x406 ./APP/touch_proto.o
- .debug_line    0x000000000002fdee      0x6e2 ./APP/touch_security_proto.o
- .debug_line    0x00000000000304d0      0x27a ./APP/touch_utils.o
+ .debug_line    0x0000000000020edd      0x820 ./HAL/Touch Key/KEY.o
+ .debug_line    0x00000000000216fd     0x1aa7 ./HAL/Touch Key/LED.o
+ .debug_line    0x00000000000231a4     0x142c ./HAL/Touch Key/aes256.o
+ .debug_line    0x00000000000245d0      0x8f7 ./HAL/Touch Key/protocol.o
+ .debug_line    0x0000000000024ec7      0xa81 ./HAL/MCU.o
+ .debug_line    0x0000000000025948      0x3fa ./HAL/RTC.o
+ .debug_line    0x0000000000025d42     0x1f5d ./APP/byd_ota.o
+ .debug_line    0x0000000000027c9f      0x21e ./APP/main.o
+ .debug_line    0x0000000000027ebd      0x176 ./APP/mbedtls_port.o
+ .debug_line    0x0000000000028033     0x1402 ./APP/mode_control.o
+ .debug_line    0x0000000000029435     0x57b5 ./APP/peripheral.o
+ .debug_line    0x000000000002ebea      0xd58 ./APP/touch_crypto.o
+ .debug_line    0x000000000002f942      0x406 ./APP/touch_proto.o
+ .debug_line    0x000000000002fd48      0x6e2 ./APP/touch_security_proto.o
+ .debug_line    0x000000000003042a      0x27a ./APP/touch_utils.o
 
-.debug_str      0x0000000000000000     0x8fc0
+.debug_str      0x0000000000000000     0x8fa7
  .debug_str     0x0000000000000000      0x311 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
                                         0x377 (size before relaxing)
  .debug_str     0x0000000000000311      0x2fe ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1parse.o
@@ -5694,34 +5694,34 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
                                         0x5b2 (size before relaxing)
  .debug_str     0x0000000000006140       0x1c ./LIB/ble_task_scheduler.o
                                          0x8f (size before relaxing)
- .debug_str     0x000000000000615c      0x12b ./HAL/Touch Key/KEY.o
-                                        0x4ce (size before relaxing)
- .debug_str     0x0000000000006287      0x527 ./HAL/Touch Key/LED.o
-                                        0x92b (size before relaxing)
- .debug_str     0x00000000000067ae       0xcb ./HAL/Touch Key/aes256.o
+ .debug_str     0x000000000000615c      0x112 ./HAL/Touch Key/KEY.o
+                                        0x396 (size before relaxing)
+ .debug_str     0x000000000000626e      0x527 ./HAL/Touch Key/LED.o
+                                        0x93f (size before relaxing)
+ .debug_str     0x0000000000006795       0xcb ./HAL/Touch Key/aes256.o
                                         0x2eb (size before relaxing)
- .debug_str     0x0000000000006879      0x12e ./HAL/Touch Key/protocol.o
+ .debug_str     0x0000000000006860      0x12e ./HAL/Touch Key/protocol.o
                                         0x3b6 (size before relaxing)
- .debug_str     0x00000000000069a7      0x2b5 ./HAL/MCU.o
+ .debug_str     0x000000000000698e      0x2b5 ./HAL/MCU.o
                                         0x896 (size before relaxing)
- .debug_str     0x0000000000006c5c      0x119 ./HAL/RTC.o
+ .debug_str     0x0000000000006c43      0x119 ./HAL/RTC.o
                                         0x3f2 (size before relaxing)
- .debug_str     0x0000000000006d75      0x620 ./APP/byd_ota.o
+ .debug_str     0x0000000000006d5c      0x620 ./APP/byd_ota.o
                                         0x963 (size before relaxing)
- .debug_str     0x0000000000007395       0x4d ./APP/main.o
+ .debug_str     0x000000000000737c       0x4d ./APP/main.o
                                         0x6e4 (size before relaxing)
- .debug_str     0x00000000000073e2      0x1f8 ./APP/mbedtls_port.o
- .debug_str     0x00000000000073e2      0x316 ./APP/mode_control.o
+ .debug_str     0x00000000000073c9      0x1f8 ./APP/mbedtls_port.o
+ .debug_str     0x00000000000073c9      0x316 ./APP/mode_control.o
                                         0x8d0 (size before relaxing)
- .debug_str     0x00000000000076f8     0x1669 ./APP/peripheral.o
+ .debug_str     0x00000000000076df     0x1669 ./APP/peripheral.o
                                        0x2cf2 (size before relaxing)
- .debug_str     0x0000000000008d61      0x19d ./APP/touch_crypto.o
+ .debug_str     0x0000000000008d48      0x19d ./APP/touch_crypto.o
                                         0xf01 (size before relaxing)
- .debug_str     0x0000000000008efe       0x3f ./APP/touch_proto.o
+ .debug_str     0x0000000000008ee5       0x3f ./APP/touch_proto.o
                                         0x2ac (size before relaxing)
- .debug_str     0x0000000000008f3d       0x83 ./APP/touch_security_proto.o
+ .debug_str     0x0000000000008f24       0x83 ./APP/touch_security_proto.o
                                         0x373 (size before relaxing)
- .debug_str     0x0000000000008fc0      0x226 ./APP/touch_utils.o
+ .debug_str     0x0000000000008fa7      0x226 ./APP/touch_utils.o
 
 .debug_line_str
                 0x0000000000000000      0xf62
@@ -5820,7 +5820,7 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
                                          0x98 (size before relaxing)
  .debug_line_str
                 0x0000000000000c72       0x9d ./HAL/Touch Key/KEY.o
-                                        0x3d0 (size before relaxing)
+                                        0x3c4 (size before relaxing)
  .debug_line_str
                 0x0000000000000d0f       0x9e ./HAL/Touch Key/LED.o
                                         0x4f0 (size before relaxing)
@@ -6173,7 +6173,7 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
  .riscv.attributes
                 0x0000000000001feb       0x51 d:/app/aaa_work/mounriver_studio2/resources/app/resources/win32/components/wch/toolchain/risc-v embedded gcc12/bin/../lib/gcc/riscv-wch-elf/12.2.0/../../../../riscv-wch-elf/lib/rv32imc_zba_zbb_zbc_zbs_xw/ilp32\libnosys.a(read.o)
 
-.debug_frame    0x0000000000000000     0x577c
+.debug_frame    0x0000000000000000     0x576c
  .debug_frame   0x0000000000000000      0x148 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/aes.o
  .debug_frame   0x0000000000000148      0x2c8 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1parse.o
  .debug_frame   0x0000000000000410      0x2b0 ./ThirdParty/mbedtls/mbedtls-3.6.6/library/asn1write.o
@@ -6203,18 +6203,18 @@ OUTPUT(BackupUpgrade_OTA.elf elf32-littleriscv)
  .debug_frame   0x00000000000038ec      0x390 ./Profile/modegroup1_service.o
  .debug_frame   0x0000000000003c7c      0x1c8 ./Profile/modestate1_service.o
  .debug_frame   0x0000000000003e44      0x1f4 ./Profile/ota_service.o
- .debug_frame   0x0000000000004038      0x1f4 ./HAL/Touch Key/KEY.o
- .debug_frame   0x000000000000422c      0x300 ./HAL/Touch Key/LED.o
- .debug_frame   0x000000000000452c      0x164 ./HAL/Touch Key/aes256.o
- .debug_frame   0x0000000000004690       0xcc ./HAL/Touch Key/protocol.o
- .debug_frame   0x000000000000475c      0x13c ./HAL/MCU.o
- .debug_frame   0x0000000000004898       0x70 ./HAL/RTC.o
- .debug_frame   0x0000000000004908      0x244 ./APP/byd_ota.o
- .debug_frame   0x0000000000004b4c       0x5c ./APP/main.o
- .debug_frame   0x0000000000004ba8       0x20 ./APP/mbedtls_port.o
- .debug_frame   0x0000000000004bc8      0x238 ./APP/mode_control.o
- .debug_frame   0x0000000000004e00      0x6b0 ./APP/peripheral.o
- .debug_frame   0x00000000000054b0      0x11c ./APP/touch_crypto.o
- .debug_frame   0x00000000000055cc       0x88 ./APP/touch_proto.o
- .debug_frame   0x0000000000005654       0xd8 ./APP/touch_security_proto.o
- .debug_frame   0x000000000000572c       0x50 ./APP/touch_utils.o
+ .debug_frame   0x0000000000004038      0x1e4 ./HAL/Touch Key/KEY.o
+ .debug_frame   0x000000000000421c      0x300 ./HAL/Touch Key/LED.o
+ .debug_frame   0x000000000000451c      0x164 ./HAL/Touch Key/aes256.o
+ .debug_frame   0x0000000000004680       0xcc ./HAL/Touch Key/protocol.o
+ .debug_frame   0x000000000000474c      0x13c ./HAL/MCU.o
+ .debug_frame   0x0000000000004888       0x70 ./HAL/RTC.o
+ .debug_frame   0x00000000000048f8      0x244 ./APP/byd_ota.o
+ .debug_frame   0x0000000000004b3c       0x5c ./APP/main.o
+ .debug_frame   0x0000000000004b98       0x20 ./APP/mbedtls_port.o
+ .debug_frame   0x0000000000004bb8      0x238 ./APP/mode_control.o
+ .debug_frame   0x0000000000004df0      0x6b0 ./APP/peripheral.o
+ .debug_frame   0x00000000000054a0      0x11c ./APP/touch_crypto.o
+ .debug_frame   0x00000000000055bc       0x88 ./APP/touch_proto.o
+ .debug_frame   0x0000000000005644       0xd8 ./APP/touch_security_proto.o
+ .debug_frame   0x000000000000571c       0x50 ./APP/touch_utils.o

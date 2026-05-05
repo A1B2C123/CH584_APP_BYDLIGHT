@@ -435,7 +435,7 @@ typedef  enum{
 #define BYD_TEMP_PROTECT_SHUTDOWN_ENABLE    1
 #endif
 #ifndef BYD_TEMP_PULLUP_RES_OHM
-#define BYD_TEMP_PULLUP_RES_OHM             1000u
+#define BYD_TEMP_PULLUP_RES_OHM             51000u
 #endif
 #ifndef BYD_TEMP_HOT_RES_OHM
 #define BYD_TEMP_HOT_RES_OHM                1470u
