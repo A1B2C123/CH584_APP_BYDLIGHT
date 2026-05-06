@@ -2,6 +2,7 @@
  * Touch crypto/protocol utility helpers.
  */
 #include "touch_utils.h"
+#include "CH585SFR.h"
 #include <stddef.h>
 
 uint16_t touch_crc16_modbus(const uint8_t *data, uint16_t len)
@@ -24,6 +25,10 @@ uint16_t touch_crc16_modbus(const uint8_t *data, uint16_t len)
                 crc >>= 1;
         }
     }
+    /* DEBUG: dump CRC input bytes so we can compare against protocol document. */
+    PRINT("CRC16 input: len=%u data=", (unsigned)len);
+    for(i = 0; i < len; i++) PRINT(" %02X", data[i]);
+    PRINT(" => crc=0x%04X\n", (unsigned)crc);
     return crc;
 }
 

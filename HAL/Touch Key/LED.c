@@ -793,7 +793,7 @@ void HalLedUpdate(void)
 	RGB_Effects_Update();   
     Setting_25Group_RGB();
 #endif
-    printf("HalLedUpdate\n");
+  //  printf("HalLedUpdate\n");
     
 }
 

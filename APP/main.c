@@ -68,9 +68,15 @@ __attribute__((section(".highcode")))
 __attribute__((noinline))
 void Main_Circulation(void)
 {
+    static uint32_t loop_cnt = 0;
     while(1)
     {
         TMOS_SystemProcess();
+        if(++loop_cnt >= 50000)
+        {
+            loop_cnt = 0;
+           // PRINT("[APP] alive loop %u\r\n", loop_cnt);
+        }
     }
 }
 

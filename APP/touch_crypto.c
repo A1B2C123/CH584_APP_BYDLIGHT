@@ -155,7 +155,7 @@ static uint8_t touch_crypto_load_device_ltsk(touch_crypto_session_t *s, const ui
                           &s->dev_ltsk.MBEDTLS_PRIVATE(Q),
                           &s->dev_ltsk.MBEDTLS_PRIVATE(d),
                           &s->dev_ltsk.MBEDTLS_PRIVATE(grp).G,
-                          NULL, NULL);
+                          mbedtls_ctr_drbg_random, &s->ctr_drbg);
     if(ret != 0)
     {
         PRINT("CRYPTO AUTH: load ltsk ecp_mul(Q=dG) failed ret=%d\n", ret);
@@ -191,9 +191,9 @@ __attribute__((section(".highcode")))
 uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
                                            const uint8_t dev_ltsk_d[32],
                                            const uint8_t nonce_gw[16],
-                                           const uint8_t pub_gw_eph[33],
+                                           const uint8_t *pub_gw_eph, uint8_t pub_gw_eph_len,
                                            const char *sn, uint16_t sn_len,
-                                           const uint8_t pid_in[3],
+                                           const uint8_t pid[3],
                                            uint8_t nonce_dev_out[16],
                                            uint8_t pub_dev_out[33],
                                            uint8_t pub_dev_eph_out[33],
@@ -203,7 +203,7 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
 {
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
     int ret;
-    uint8_t pid[3];
+    uint8_t pid_buf[3];
     uint8_t sha[32];
     uint8_t to_sign[256];
     uint16_t pos = 0u;
@@ -223,7 +223,7 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     if(sig_len_out)
         *sig_len_out = 0u;
     PRINT("CRYPTO AUTH: entry sn_len=%u sig_max=%u\n", (unsigned)sn_len, (unsigned)sig_dev_out_max);
-    if(!s || !dev_ltsk_d || !nonce_gw || !pub_gw_eph || !sn || !nonce_dev_out || !pub_dev_out || !pub_dev_eph_out || !sig_dev_out || !k_enc_out)
+    if(!s || !dev_ltsk_d || !nonce_gw || !pub_gw_eph || pub_gw_eph_len == 0u || !sn || !nonce_dev_out || !pub_dev_out || !pub_dev_eph_out || !sig_dev_out || !k_enc_out)
     {
         PRINT("CRYPTO AUTH: FAIL null param\n");
         return 0u;
@@ -239,10 +239,10 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         return 0u;
     }
 
-    if(pid_in)
-        memcpy(pid, pid_in, 3u);
+    if(pid)
+        memcpy(pid_buf, pid, 3u);
     else
-        touch_fill_pid_default(pid);
+        touch_fill_pid_default(pid_buf);
 
     if(!touch_crypto_prepare_session(s))
     {
@@ -338,7 +338,8 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         PRINT("CRYPTO AUTH: FAIL ecp_group_load ret=%d\n", ret);
         goto fail_mbed;
     }
-    ret = mbedtls_ecp_point_read_binary(&peer.MBEDTLS_PRIVATE(grp), &peer.MBEDTLS_PRIVATE(Q), pub_gw_eph, 33);
+    /* Protocol spec: PUB_GW_EPH may be compressed (33B, 0x02/0x03 prefix) or uncompressed (65B, 0x04 prefix). */
+    ret = mbedtls_ecp_point_read_binary(&peer.MBEDTLS_PRIVATE(grp), &peer.MBEDTLS_PRIVATE(Q), pub_gw_eph, pub_gw_eph_len);
     if(ret != 0)
     {
         PRINT("CRYPTO AUTH: FAIL read_pub_gw_eph ret=%d\n", ret);
@@ -386,26 +387,28 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     if(!md_info)
         goto fail_mbed;
 
-    /* k_enc = HKDF-Expand(HKDF-Extract(salt, shared_secret), info, 16) [协议规定16B AES-GCM密钥] */
+    /* k_enc = HKDF-Expand(HKDF-Extract(salt, shared_secret), info, 32)
+     * Protocol spec: info="veh-iot-handshake-v1", output 32B for AES-256-GCM.
+     * Note: 16B was insufficient for AES-256 (needs 32B key). */
     if(mbedtls_hkdf_extract(md_info, salt, 32, shared, 32, prk) != 0)
     {
         PRINT("CRYPTO AUTH: FAIL hkdf_extract\n");
         goto fail_mbed;
     }
-    if(mbedtls_hkdf_expand(md_info, prk, 32, (const unsigned char *)"hello-font-handshake-v1", 21, k_enc_out, 16) != 0)
+    if(mbedtls_hkdf_expand(md_info, prk, 32, (const unsigned char *)"veh-iot-handshake-v1", 21, k_enc_out, 32) != 0)
     {
         PRINT("CRYPTO AUTH: FAIL hkdf_expand\n");
         goto fail_mbed;
     }
-    PRINT("CRYPTO AUTH: HKDF k_enc generated ok (16 bytes)\n");
+    PRINT("CRYPTO AUTH: HKDF k_enc generated ok (32 bytes)\n");
 
     /* to_sign = Nonce_GW || Nonce_DEV || PUB_GW_EPH || PUB_DEV_EPH || SN || PID */
     memcpy(&to_sign[pos], nonce_gw, 16); pos = (uint16_t)(pos + 16u);
     memcpy(&to_sign[pos], nonce_dev_out, 16); pos = (uint16_t)(pos + 16u);
-    memcpy(&to_sign[pos], pub_gw_eph, 33); pos = (uint16_t)(pos + 33u);
+    memcpy(&to_sign[pos], pub_gw_eph, pub_gw_eph_len); pos = (uint16_t)(pos + pub_gw_eph_len);
     memcpy(&to_sign[pos], pub_dev_eph_out, 33); pos = (uint16_t)(pos + 33u);
     memcpy(&to_sign[pos], sn, sn_len); pos = (uint16_t)(pos + sn_len);
-    memcpy(&to_sign[pos], pid, 3); pos = (uint16_t)(pos + 3u);
+    memcpy(&to_sign[pos], pid_buf, 3); pos = (uint16_t)(pos + 3u);
 
     {
         mbedtls_sha256_context sha_ctx2;
@@ -475,7 +478,8 @@ fail_mbed:
     mbedtls_ecdh_free(&ecdh);
     return 0u;
 #else
-    (void)s; (void)dev_ltsk_d; (void)nonce_gw; (void)pub_gw_eph; (void)sn; (void)sn_len; (void)pid_in;
+    (void)s; (void)dev_ltsk_d; (void)nonce_gw; (void)pub_gw_eph; (void)pub_gw_eph_len;
+    (void)sn; (void)sn_len; (void)pid;
     (void)nonce_dev_out; (void)pub_dev_out; (void)pub_dev_eph_out; (void)sig_dev_out; (void)sig_dev_out_max;
     (void)sig_len_out; (void)k_enc_out;
     return 0u;

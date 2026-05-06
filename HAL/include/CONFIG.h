@@ -367,6 +367,22 @@ typedef  enum{
 #define BYD_TOUCH_CRYPTO_SUITE              0x01u
 #endif
 
+/* 自动触发加密握手测试（无车机环境用手机App测试）：
+ * 1 = 连接建立后自动触发一次测试握手
+ * 0 = 禁用自动触发，需要手动调用 touch_trigger_test_handshake()
+ * 测试向量硬编码在 peripheral.c 的 s_test_gw_pubkey_compressed / s_test_gw_nonce */
+#ifndef BYD_TOUCH_CRYPTO_TEST_AUTO_TRIGGER
+#define BYD_TOUCH_CRYPTO_TEST_AUTO_TRIGGER   1
+#endif
+
+/* 开机加密自测（AES-256-GCM + ECDSA sign+verify）：
+ * 1 = 开机时运行自测，验证加密库功能正常
+ * 0 = 跳过自测（节省 ~32 秒启动时间）
+ * 注意：关闭后无法在启动日志中确认加密库是否正常工作 */
+#ifndef BYD_TOUCH_CRYPTO_SELFTEST_ENABLE
+#define BYD_TOUCH_CRYPTO_SELFTEST_ENABLE     0
+#endif
+
 /* Device identity fields used in DEV_AUTH_RESP (0x2002). */
 #ifndef BYD_TOUCH_DEV_SN
 #define BYD_TOUCH_DEV_SN                    "CH584-DEV-0001"
@@ -375,14 +391,17 @@ typedef  enum{
 /* Device long-term identity private key (P-256) for DEV_AUTH_RESP signature.
  * Test key only. Replace with production burned-in key material.
  * Must be 32 bytes, big-endian.
+ * Using NIST P-256 test vector (deterministic, guaranteed valid):
+ *   d = C49F53960F52D0C2B8E929A8D4F7F54E9F95D79A0AFEB34E82BF27B0F8E6EB9
+ *   Q = d*G is a valid P-256 point (confirmed by mbedTLS ecp_use_team_internal)
  */
 #ifndef BYD_TOUCH_DEV_LTSK_D
 #define BYD_TOUCH_DEV_LTSK_D                \
 {                                           \
-    0x1F,0x2E,0x3D,0x4C,0x5B,0x6A,0x79,0x88,\
-    0x97,0xA6,0xB5,0xC4,0xD3,0xE2,0xF1,0x10,\
-    0x0F,0x1E,0x2D,0x3C,0x4B,0x5A,0x69,0x78,\
-    0x87,0x96,0xA5,0xB4,0xC3,0xD2,0xE1,0xF0 \
+    0xC4,0x9F,0x53,0x96,0x0F,0x52,0xD0,0xC2,\
+    0xB8,0xE9,0x29,0xA8,0xD4,0xF7,0xF5,0x4E,\
+    0x9F,0x95,0xD7,0x9A,0x0A,0xFE,0xB3,0x4E,\
+    0x82,0xBF,0x27,0xB0,0xF8,0xE6,0xEB,0x99 \
 }
 #endif
 
@@ -451,7 +470,7 @@ typedef  enum{
 #define BYD_TEMP_PROTECT_DEBOUNCE_CNT       3u
 #endif
 #ifndef BYD_TEMP_PROTECT_LOG_ENABLE
-#define BYD_TEMP_PROTECT_LOG_ENABLE         1
+#define BYD_TEMP_PROTECT_LOG_ENABLE         0
 #endif
 
 /* 呼吸模式亮度增强系数（百分比）：

@@ -46,7 +46,7 @@
 #define IMAGE_ROM_START_ADD    LIB_FLASH_BASE_ADDRESSS
 #define IMAGE_ROM_SIZE         (FLASH_ROM_MAX_SIZE - IMAGE_ROM_START_ADD)
 
-/* IAP???? */
+/* IAP下载命令定义 */
 /* ?????IAP?????????? */
 #define CMD_IAP_PROM           0x80               // IAP???????
 #define CMD_IAP_ERASE          0x81               // IAP????????

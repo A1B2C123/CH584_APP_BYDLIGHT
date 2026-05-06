@@ -22,7 +22,21 @@
 #define TOUCH_OP_DEV_OP_PUSH               0x2010u
 #define TOUCH_OP_ERROR                     0x20FFu
 
-/* TLV types */
+/* TLV types - per protocol specification v1.0 (A/0, 2025/11/17)
+ *
+ * GW_INIT_CHL (0x2001) frame TLVs:
+ *   0x01 - Nonce_GW (16B)
+ *   0x0D - PUB_GW_EPH (33B compressed / 65B uncompressed)
+ *   0x0F - Suites (1B, optional)
+ *
+ * DEV_AUTH_RESP (0x2002) frame TLVs:
+ *   0x02 - Nonce_DEV (16B)
+ *   0x03 - SN (variable, ASCII string)
+ *   0x04 - PID (3B, product ID)
+ *   0x05 - PUB_DEV (33B, device long-term public key)
+ *   0x06 - PUB_DEV_EPH (33B, device ephemeral public key)
+ *   0x07 - SIG_DEV (≤80B, ECDSA signature)
+ */
 #define TOUCH_TLV_NONCE_GW                 0x01u
 #define TOUCH_TLV_NONCE_DEV                0x02u
 #define TOUCH_TLV_SN                       0x03u
@@ -62,6 +76,7 @@ uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
                                              const uint8_t *sig_dev, uint8_t sig_len);
 
 /* Parse GW_INIT_CHL payload: extract Nonce_GW and PUB_GW_EPH and (optional) Suites.
+ * pub_len_out (may be NULL): receives actual PUB_GW_EPH TLV length (33 or 65).
  * Returns:
  * - 1 on success
  * - 0 on format error
@@ -70,7 +85,8 @@ uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
 uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload_len,
                                         uint8_t expected_suite,
                                         uint8_t nonce_gw_out[16],
-                                        uint8_t pub_gw_eph_out[33],
+                                        uint8_t pub_gw_eph_out[65],
+                                        uint8_t *pub_len_out,
                                         uint8_t *suite_present,
                                         uint8_t *suite_out);
 

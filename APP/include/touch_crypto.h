@@ -47,12 +47,12 @@ void touch_crypto_set_keepalive_callback(touch_keepalive_fn fn);
  * - PUB_DEV_EPH (33B compressed)
  * - PUB_DEV (33B compressed)
  * - SIG_DEV (DER, <=80B)
- * - k_enc (32B) derived via ECDH+HKDF(SHA256)
+ * - k_enc (32B) derived via ECDH+HKDF(SHA256) per protocol spec
  *
  * Inputs:
  * - device LTSK (32B big-endian)
  * - gateway Nonce_GW (16B)
- * - gateway ephemeral pubkey (33B compressed)
+ * - gateway ephemeral pubkey (33B compressed or 65B uncompressed, auto-detected)
  * - SN string + len
  * - PID (3B)
  *
@@ -61,7 +61,7 @@ void touch_crypto_set_keepalive_callback(touch_keepalive_fn fn);
 uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
                                            const uint8_t dev_ltsk_d[32],
                                            const uint8_t nonce_gw[16],
-                                           const uint8_t pub_gw_eph[33],
+                                           const uint8_t *pub_gw_eph, uint8_t pub_gw_eph_len,
                                            const char *sn, uint16_t sn_len,
                                            const uint8_t pid[3],
                                            uint8_t nonce_dev_out[16],

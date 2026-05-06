@@ -63,7 +63,8 @@ uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
 uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload_len,
                                         uint8_t expected_suite,
                                         uint8_t nonce_gw_out[16],
-                                        uint8_t pub_gw_eph_out[33],
+                                        uint8_t pub_gw_eph_out[65],
+                                        uint8_t *pub_len_out,
                                         uint8_t *suite_present,
                                         uint8_t *suite_out)
 {
@@ -79,7 +80,8 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
 
     if(!p_nonce || nonce_len != 16u)
         return 0u;
-    if(!p_pub || pub_len != 33u)
+    /* Protocol spec: PUB_GW_EPH may be compressed (33B, 0x02/0x03+X) or uncompressed (65B, 0x04+X+Y). */
+    if(!p_pub || (pub_len != 33u && pub_len != 65u))
         return 0u;
 
     if(p_suite && suite_len == 1u)
@@ -91,7 +93,8 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
     }
 
     memcpy(nonce_gw_out, p_nonce, 16u);
-    memcpy(pub_gw_eph_out, p_pub, 33u);
+    memcpy(pub_gw_eph_out, p_pub, (size_t)pub_len);
+    if(pub_len_out) *pub_len_out = (uint8_t)pub_len;
     return 1u;
 }
 

@@ -24,8 +24,8 @@
  * CONSTANTS
  */
 
-// Position of EVENTchar4 value in attribute array
-#define EVENT_CHAR3_VALUE_POS    6
+// Position of EVENTchar3 value in attribute array (after inserting CCCD for CHAR1 at index 3)
+#define EVENT_CHAR3_VALUE_POS    7
 
 /*********************************************************************
  * TYPEDEFS
@@ -76,10 +76,12 @@ static EVENTCBs_t *EVENT_AppCBs = NULL;
 static const gattAttrType_t EVENTService = {ATT_UUID_SIZE, EVENTServUUID};
 
 // Simple Profile Characteristic 1 Properties
-static uint8_t EVENTChar1Props = GATT_PROP_WRITE | GATT_PROP_WRITE_NO_RSP;
+static uint8_t EVENTChar1Props = GATT_PROP_WRITE | GATT_PROP_WRITE_NO_RSP | GATT_PROP_NOTIFY;
 
 // Characteristic 1 Value
 static uint8_t EVENTChar1[EVENT_CHAR1_LEN] = {0};
+
+static gattCharCfg_t EVENTChar1Config[PERIPHERAL_MAX_CONNECTION];
 
 // Simple Profile Characteristic 1 User Description
 static uint8_t EVENTChar1UserDesp[] = "Characteristic 1\0";
@@ -139,6 +141,13 @@ static gattAttribute_t EVENTAttrTbl[] = {
         GATT_PERMIT_WRITE,
         0,
         EVENTChar1},
+
+    // Characteristic 1 Client Characteristic Configuration Descriptor
+    {
+        {ATT_BT_UUID_SIZE, clientCharCfgUUID},
+        GATT_PERMIT_READ | GATT_PERMIT_WRITE,
+        0,
+        (uint8_t *)EVENTChar1Config},
 
     // // Characteristic 1 User Description
     // {
@@ -259,6 +268,7 @@ bStatus_t EVENT_AddService(uint32_t services)
 
     // Initialize Client Characteristic Configuration attributes
 
+    GATTServApp_InitCharCfg(INVALID_CONNHANDLE, EVENTChar1Config);
     GATTServApp_InitCharCfg(INVALID_CONNHANDLE, EVENTChar3Config);
 
 
@@ -446,6 +456,32 @@ bStatus_t EVENT_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *pNoti)
     {
         // Set the handle
         pNoti->handle = EVENTAttrTbl[EVENT_CHAR3_VALUE_POS].handle;
+
+        // Send the notification
+        return GATT_Notification(connHandle, pNoti, FALSE);
+    }
+    return bleIncorrectMode;
+}
+
+/*********************************************************************
+ * @fn          EVENT_Notify_CHAR1
+ *
+ * @brief       Send notification for Characteristic 1 (0x0021).
+ *
+ * @param       connHandle - connection handle
+ * @param       pNoti - pointer to notification data
+ *
+ * @return      Success or Failure
+ */
+bStatus_t EVENT_Notify_CHAR1(uint16_t connHandle, attHandleValueNoti_t *pNoti)
+{
+    uint16_t value = GATTServApp_ReadCharCfg(connHandle, EVENTChar1Config);
+
+    // If notifications enabled
+    if(value & GATT_CLIENT_CFG_NOTIFY)
+    {
+        // Set the handle to CHAR1 value attribute (index 2 in EVENTAttrTbl)
+        pNoti->handle = EVENTAttrTbl[2].handle;
 
         // Send the notification
         return GATT_Notification(connHandle, pNoti, FALSE);
@@ -791,7 +827,7 @@ static bStatus_t EVENT_WriteAttrCB(uint16_t connHandle, gattAttribute_t *pAttr,
                 //Write the value
                 if(status == SUCCESS)
                 {
-                    tmos_memcpy(pAttr->pValue, pValue, EVENT_CHAR1_LEN);
+                    tmos_memcpy(pAttr->pValue, pValue, len);
                     notifyApp = EVENT_CHAR1;
                 }
                 break;
@@ -861,6 +897,7 @@ static void EVENT_HandleConnStatusCB(uint16_t connHandle, uint8_t changeType)
             (!linkDB_Up(connHandle))))
         {
 
+            GATTServApp_InitCharCfg(connHandle, EVENTChar1Config);
             GATTServApp_InitCharCfg(connHandle, EVENTChar3Config);
 
         }

@@ -127,6 +127,8 @@ extern bStatus_t EVENT_GetParameter(uint8_t param, void *value);
  *    connHandle - connect handle
  *    pNoti - pointer to structure to notify.
  */
+extern bStatus_t EVENT_Notify_CHAR1(uint16_t connHandle, attHandleValueNoti_t *pNoti);
+
 extern bStatus_t EVENT_Notify_CHAR2(uint16_t connHandle, attHandleValueNoti_t *pNoti);
 
 extern bStatus_t EVENT_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *pNoti);

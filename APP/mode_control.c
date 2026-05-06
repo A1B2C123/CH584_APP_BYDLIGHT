@@ -183,44 +183,58 @@ void RGB_Effects_Update(void)
     	RGB_Brightness = (float)frame.payload.auto_bright_val / 100.0f;
     }
 
-    // 颜色选择
+    // 颜色选择 - 统一使用渐变色效果
     if (frame.payload.color_mode >= LIGHT_EFFECT_SPORTS &&
         frame.payload.color_mode <= LIGHT_EFFECT_FANTASY)     //主题颜色
     {
-        // 预设效果：写死颜色和效果
-        const PresetEffect *p = &g_preset[frame.payload.color_mode-1];
-
-			  for(uint8_t ii=0; ii<25; ii++) 
-		    {			    	
-		   	 RGBdataArray[ii] = (p->r<<16)|(p->g<<8) |(p->b<<0) ;
-		    }	        
+        // 预设效果：使用渐变色（与拾音模式一致）
+        uint8_t sr=0, sg=0, sb=0, er=0, eg=0, eb=0;
+        switch(frame.payload.color_mode)
+        {
+            case LIGHT_EFFECT_SPORTS:     sr = 0xFF; sg = 0x00; sb = 0x00; er = 0x00; eg = 0x00; eb = 0xFF; break;
+            case LIGHT_EFFECT_ROMANTIC:   sr = 0xFF; sg = 0x00; sb = 0x80; er = 0x00; eg = 0xFF; eb = 0xFF; break;
+            case LIGHT_EFFECT_MEDITATION: sr = 0x00; sg = 0x00; sb = 0xFF; er = 0xFF; eg = 0xFF; eb = 0x00; break;
+            case LIGHT_EFFECT_FOREST:     sr = 0x00; sg = 0xFF; sb = 0x00; er = 0xFF; eg = 0x00; eb = 0xFF; break;
+            case LIGHT_EFFECT_FANTASY:    sr = 0x00; sg = 0xFF; sb = 0xFF; er = 0xFF; eg = 0x80; eb = 0x00; break;
+            default:                      sr = 0x30; sg = 0x30; sb = 0x30; er = 0xC0; eg = 0xC0; eb = 0xC0; break;
+        }
+        for(uint8_t ii=0; ii<25; ii++)
+        {
+            float ratio = (float)ii / 24.0f;
+            unsigned char r = sr + (er - sr) * ratio;
+            unsigned char g = sg + (eg - sg) * ratio;
+            unsigned char b = sb + (eb - sb) * ratio;
+            RGBdataArray[ii] = (r<<16)|(g<<8)|(b<<0);
+        }
     }
     else       //自定义颜色
     {
-        // 单色：使用自定义颜色
          if(frame.payload.color_mode==LIGHT_EFFECT_MONOCHROME)
          {
-				  for(uint8_t ii=0; ii<25; ii++) 
-			    {			    	
-			   	 RGBdataArray[ii] = (frame.payload.custom_rgb[0]<<16)|(frame.payload.custom_rgb[1]<<8) |(frame.payload.custom_rgb[2]<<0) ;
-			    }			      
-			      
+            float ratio;
+            unsigned char r,g,b;
+            for(uint8_t ii=0; ii<25; ii++)
+            {
+                ratio = (float)ii / 24.0f;
+                r = frame.payload.custom_rgb[0] + (frame.payload.custom_rgb[0] - frame.payload.custom_rgb[0]) * ratio;
+                g = frame.payload.custom_rgb[1] + (frame.payload.custom_rgb[1] - frame.payload.custom_rgb[1]) * ratio;
+                b = frame.payload.custom_rgb[2] + (frame.payload.custom_rgb[2] - frame.payload.custom_rgb[2]) * ratio;
+                RGBdataArray[ii] = (r<<16)|(g<<8) |(b<<0) ;
+            }
          }
-         else if(frame.payload.color_mode==LIGHT_EFFECT_GRADIENT) //渐变色
+         else if(frame.payload.color_mode==LIGHT_EFFECT_GRADIENT)
          {
 					float ratio;
 					unsigned char r,g,b;
-			    /* Use host-provided gradient start/end colors and interpolate across 25 LEDs. */
-				 
-				  for(uint8_t ii=0; ii<25; ii++) 
+
+				  for(uint8_t ii=0; ii<25; ii++)
 			    {
 			     ratio = (float)ii / 24.0f;
 					 r = frame.payload.grad_start_rgb[0] + (frame.payload.grad_end_rgb[0] - frame.payload.grad_start_rgb[0]) * ratio;
 					 g = frame.payload.grad_start_rgb[1] + (frame.payload.grad_end_rgb[1] - frame.payload.grad_start_rgb[1]) * ratio;
-					 b = frame.payload.grad_start_rgb[2] + (frame.payload.grad_end_rgb[2] - frame.payload.grad_start_rgb[2]) * ratio;				    	
+					 b = frame.payload.grad_start_rgb[2] + (frame.payload.grad_end_rgb[2] - frame.payload.grad_start_rgb[2]) * ratio;
 			   	 RGBdataArray[ii] = (r<<16)|(g<<8) |(b<<0) ;
 			    }
-//			    Setting_25Group_RGB(); // 立即关闭所有灯珠
          }
     }
 
@@ -289,15 +303,15 @@ void ModeControl_Init(void)
     
     // 自定义红色
     frame.payload.custom_rgb[0] = 0xFF;
-    frame.payload.custom_rgb[1] = 0x00;
-    frame.payload.custom_rgb[2] = 0x00;
+    frame.payload.custom_rgb[1] = 0xFF;
+    frame.payload.custom_rgb[2] = 0xFF;
 
     frame.payload.grad_start_rgb[0] = 0xFF;
-    frame.payload.grad_start_rgb[1] = 0x00;
-    frame.payload.grad_start_rgb[2] = 0x00;
+    frame.payload.grad_start_rgb[1] = 0xFF;
+    frame.payload.grad_start_rgb[2] = 0xFF;
     frame.payload.grad_end_rgb[0] = 0xFF;
-    frame.payload.grad_end_rgb[1] = 0x00;
-    frame.payload.grad_end_rgb[2] = 0x00;
+    frame.payload.grad_end_rgb[1] = 0xFF;
+    frame.payload.grad_end_rgb[2] = 0xFF;
     
     // 渐变：蓝→绿
     memset(frame.payload.grad_start_rgb, 0x00, 3);

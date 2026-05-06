@@ -170,7 +170,8 @@ static uint8_t g_touchEncKey[32] = BYD_TOUCH_EVENT_AES256_KEY;
 static uint8_t g_touchDevLtskD[32] = BYD_TOUCH_DEV_LTSK_D;
 static uint8_t g_touchNonceGw[16];
 static uint8_t g_touchNonceDev[16];
-static uint8_t g_touchPubGwEph[33];
+static uint8_t g_touchPubGwEph[65];
+static uint8_t g_touchPubGwEphLen = 0;
 static uint8_t g_touchPubDevEph[33];
 static uint8_t g_touchPubDevId[33];
 static uint8_t g_touchSigDev[80];
@@ -316,6 +317,7 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
 static void OTA_Char2Notify(uint8_t *pValue, uint16_t len);
 static void OTA_Char3Notify(uint8_t *pValue, uint16_t len);
 static void OTA_Char4Notify(uint8_t *pValue, uint16_t len);
+static void EVENT_Char1Notify(uint8_t *pValue, uint16_t len);
 static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len);
 static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len);
 static void MODEGROUP1_Char5Notify(uint8_t *pValue, uint16_t len);
@@ -357,7 +359,8 @@ static uint8_t touch_crypto_generate_auth_material_local(void);
 static void touch_crypto_selftest(void);
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 /* Keepalive: send minimal Notify to refresh BLE link supervision timer during long crypto ops.
- * Uses MODEGROUP1 CHAR1 (0x000D) which is already subscribed by the central (car machine).
+ * Primary: MODEGROUP1 CHAR1 (0x000D) - used by car machine (production).
+ * Fallback: EVENT CHAR3 (0x0022) - used by nRF Connect (testing/debug).
  * This isolates keepalive from EVENT service protocol parsing to avoid frame format issues. */
 static void peripheral_ble_keepalive(void)
 {
@@ -371,7 +374,7 @@ static void peripheral_ble_keepalive(void)
         uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
         if(m >= ATT_MTU_SIZE)
             mtu_now = m;
-        PRINT("BLE KEEPALIVE: MODEGROUP1 CHAR1 notify len=1 conn=0x%04X mtu=%u max_write=%u\n",
+        PRINT("BLE KEEPALIVE: notify len=1 conn=0x%04X mtu=%u max_write=%u\n",
               (unsigned)peripheralConnList.connHandle,
               (unsigned)mtu_now,
               (unsigned)(mtu_now - 3u));
@@ -383,21 +386,26 @@ static void peripheral_ble_keepalive(void)
             return;
         }
         noti.pValue[0] = s_keepalive_byte;
+
         st = MODEGROUP1_Notify_CHAR1(peripheralConnList.connHandle, &noti);
-        if(st != SUCCESS)
+        if(st == SUCCESS)
         {
-            PRINT("BLE KEEPALIVE: notify send fail st=0x%02X(%s) conn=0x%04X\n",
-                  (unsigned)st,
-                  (st == blePending) ? "blePending" :
-                  (st == bleNotConnected) ? "bleNotConnected" :
-                  (st == bleTimeout) ? "bleTimeout" :
-                  (st == MSG_BUFFER_NOT_AVAIL) ? "MSG_BUFFER_NOT_AVAIL" : "?",
-                  (unsigned)peripheralConnList.connHandle);
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            PRINT("BLE KEEPALIVE: MODEGROUP1 CHAR1 ok conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
+            return;
+        }
+
+        PRINT("BLE KEEPALIVE: MODEGROUP1 CHAR1 fail st=0x%02X, fallback EVENT CHAR3\n", (unsigned)st);
+
+        st = EVENT_Notify_CHAR3(peripheralConnList.connHandle, &noti);
+        if(st == SUCCESS)
+        {
+            PRINT("BLE KEEPALIVE: EVENT CHAR3 ok conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
         }
         else
         {
-            PRINT("BLE KEEPALIVE: notify ok conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
+            PRINT("BLE KEEPALIVE: all channels fail st=0x%02X conn=0x%04X\n",
+                  (unsigned)st, (unsigned)peripheralConnList.connHandle);
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
         }
     }
     else
@@ -435,6 +443,7 @@ static void touch_reset_handshake_state(void)
     tmos_memset(g_touchNonceGw, 0, sizeof(g_touchNonceGw));
     tmos_memset(g_touchNonceDev, 0, sizeof(g_touchNonceDev));
     tmos_memset(g_touchPubGwEph, 0, sizeof(g_touchPubGwEph));
+    g_touchPubGwEphLen = 0u;
     tmos_memset(g_touchPubDevEph, 0, sizeof(g_touchPubDevEph));
     tmos_memset(g_touchEncKey, 0, sizeof(g_touchEncKey));
     g_touchAesInited = 0u;
@@ -445,7 +454,7 @@ static void touch_send_crypto_error(uint8_t seq, uint8_t err_code)
     uint8_t out[32];
     uint16_t n = touch_sec_build_error_frame(out, sizeof(out), seq, err_code);
     if(n > 0u)
-        EVENT_Char3Notify(out, n);
+        EVENT_Char1Notify(out, n);
 }
 
 static void touch_send_dev_cap_resp(uint8_t seq)
@@ -453,7 +462,7 @@ static void touch_send_dev_cap_resp(uint8_t seq)
     uint8_t out[32];
     uint16_t n = touch_sec_build_dev_cap_resp_frame(out, sizeof(out), seq, BYD_TOUCH_CRYPTO_SUITE);
     if(n > 0u)
-        EVENT_Char3Notify(out, n);
+        EVENT_Char1Notify(out, n);
 }
 
 static void touch_rng_fill(uint8_t *buf, uint16_t len)
@@ -479,7 +488,7 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
     if(touch_crypto_generate_auth_material(&g_touchCrypto,
                                           g_touchDevLtskD,
                                           g_touchNonceGw,
-                                          g_touchPubGwEph,
+                                          g_touchPubGwEph, g_touchPubGwEphLen,
                                           BYD_TOUCH_DEV_SN, sn_len,
                                           pid,
                                           g_touchNonceDev,
@@ -551,7 +560,7 @@ static void touch_send_dev_auth_resp(uint8_t seq)
         if(n > dump_len)
             PRINT(" ..(%u)", (unsigned)(n - dump_len));
         PRINT("\n");
-        EVENT_Char3Notify(out, n);
+        EVENT_Char1Notify(out, n);
     }
     else
     {
@@ -562,12 +571,24 @@ static void touch_send_dev_auth_resp(uint8_t seq)
 
 static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len, uint8_t seq)
 {
+    /* Debug: dump first 32 bytes of raw payload so we can see what device actually received */
+    PRINT("GW_INIT payload dump (first %u bytes):\n", (unsigned)(payload_len < 32u ? payload_len : 32u));
+    for(unsigned i = 0; i < (payload_len < 32u ? payload_len : 32u); i++) {
+        if(i % 16 == 0) PRINT("  [%02X]", i);
+        PRINT(" %02X", payload[i]);
+        if(i % 16 == 15 || i == payload_len - 1u) {
+            PRINT("\n");
+            if(i == payload_len - 1u && (i % 16) != 15) PRINT("\n");
+        }
+    }
+
     uint8_t suite_present = 0u;
     uint8_t suite = 0u;
     uint8_t nonce_tmp[16];
-    uint8_t pub_tmp[33];
+    uint8_t pub_tmp[65];
+    uint8_t pub_len_tmp = 0u;
     uint8_t r = touch_sec_parse_gw_init_payload(payload, payload_len, BYD_TOUCH_CRYPTO_SUITE,
-                                                nonce_tmp, pub_tmp,
+                                                nonce_tmp, pub_tmp, &pub_len_tmp,
                                                 &suite_present, &suite);
     PRINT("TOUCH GW_INIT: seq=%u payload_len=%u parse_ret=%u suite_present=%u suite=0x%02X\n",
           (unsigned)seq, (unsigned)payload_len, (unsigned)r,
@@ -584,7 +605,8 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
     }
     touch_reset_handshake_state();
     tmos_memcpy(g_touchNonceGw, nonce_tmp, 16u);
-    tmos_memcpy(g_touchPubGwEph, pub_tmp, 33u);
+    tmos_memcpy(g_touchPubGwEph, pub_tmp, 65u);
+    g_touchPubGwEphLen = pub_len_tmp;
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
     g_handshakePending = 1u;
@@ -1036,7 +1058,7 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
 
     PRINT("EVENT frame notify: seq=%u len=%u tv_len=%u enc=%u crc=0x%04X\n",
           (unsigned)seq, (unsigned)frameLen, (unsigned)outLen, (unsigned)use_encrypt, (unsigned)crc);
-    EVENT_Char3Notify(frameBuf, frameLen);
+    EVENT_Char1Notify(frameBuf, frameLen);
 }
 
 void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps)
@@ -1128,7 +1150,9 @@ void Peripheral_Init()
           (unsigned)CurrImageFlag);
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
+#if (BYD_TOUCH_CRYPTO_SELFTEST_ENABLE)
     touch_crypto_selftest();
+#endif
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
     if(touch_crypto_precompute_ephemeral(&g_touchCrypto))
     {
@@ -2044,6 +2068,51 @@ static void EVENT_Char2Notify(uint8_t *pValue, uint16_t len)
     }
 }
 
+static void EVENT_Char1Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    uint16_t effMtu = ATT_MTU_SIZE;
+    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+       peripheralConnList.connHandle != INVALID_CONNHANDLE)
+    {
+        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+        if(m >= ATT_MTU_SIZE)
+            effMtu = m;
+    }
+    else if(peripheralMTU >= ATT_MTU_SIZE)
+        effMtu = peripheralMTU;
+
+    if(len > (effMtu - 3u))
+    {
+        static uint8_t s_drop_div = 0;
+        if((s_drop_div++ & 0x0Fu) == 0u)
+        {
+            PRINT("EVENT_Char1Notify drop: len=%u > max_write=%u (mtu=%u)\n",
+                  (unsigned)len,
+                  (unsigned)(effMtu - 3u),
+                  (unsigned)effMtu);
+        }
+        return;
+    }
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(EVENT_Notify_CHAR1(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            PRINT("EVENT CHAR1 notify send fail len=%u conn=0x%04X\n",
+                  (unsigned)len, (unsigned)peripheralConnList.connHandle);
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+        }
+        else
+        {
+            PRINT("EVENT CHAR1 notify ok len=%u conn=0x%04X\n",
+                  (unsigned)len, (unsigned)peripheralConnList.connHandle);
+        }
+    }
+}
+
 static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -2114,7 +2183,7 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
     }
     else
     {
-        PRINT("EVENT CHAR3 GATT_bm_alloc fail len=%u conn=0x%04X\n",
+        PRINT("EVENT CHAR1 GATT_bm_alloc fail len=%u conn=0x%04X\n",
               (unsigned)len, (unsigned)peripheralConnList.connHandle);
     }
 }
