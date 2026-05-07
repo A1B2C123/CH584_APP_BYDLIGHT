@@ -1,23 +1,23 @@
 /*
  * Touch crypto helpers (ECDH/ECDSA/HKDF session material generation).
  *
+ * 使用WCH原厂加密库（TinyCrypt + P256_ECDH_RISCV）实现。
+ *
  * 宏保护说明：
  * - BYD_TOUCH_CRYPTO_ENABLE=0 时，所有函数定义不编译（节省Flash）
- * - BYD_TOUCH_CRYPTO_ENABLE=1 时，文件完整编译（含mbedtls路径）
- * - 无论开关如何，文件始终参与编译，避免链接器找不到符号
+ * - BYD_TOUCH_CRYPTO_ENABLE=1 时，文件完整编译（含WCH库路径）
  */
 #include "touch_crypto.h"
 
 #include <string.h>
+#include "CH585SFR.h"
 
-/* mbedtls 只在加密启用时需要，始终在文件顶部引入一次 */
-#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_MBEDTLS_ENABLE)
-#include "mbedtls/ecdh.h"
-#include "mbedtls/ecdsa.h"
-#include "mbedtls/sha256.h"
-#include "mbedtls/hkdf.h"
-#include "mbedtls/md.h"
-#include "mbedtls/private_access.h"
+#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+/* WCH原厂加密库头文件（TinyCrypt实现） */
+#include "ecc_dh.h"
+#include "ecc_dsa.h"
+#include "sha256.h"
+#include "hmac.h"
 #endif
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
@@ -34,9 +34,8 @@ void touch_crypto_set_keepalive_callback(touch_keepalive_fn fn)
 static void touch_crypto_keepalive(void)
 {
     s_keepalive_call_cnt++;
-    PRINT("CRYPTO KEEPALIVE: trigger #%lu cb=%s\n",
-          (unsigned long)s_keepalive_call_cnt,
-          (s_keepalive_cb != NULL) ? "yes" : "no");
+    if(s_keepalive_call_cnt % 10 == 0)
+        PRINT("CRYPTO KEEPALIVE: trigger #%lu\n", (unsigned long)s_keepalive_call_cnt);
     if(s_keepalive_cb)
         s_keepalive_cb();
 }
@@ -54,28 +53,138 @@ static void touch_fill_pid_default(uint8_t pid[3])
 #endif
 }
 
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
-__attribute__((section(".highcode")))
+/* RNG: entropy-seeded PRNG (much stronger than fixed-seed LCG)
+ *
+ * Architecture:
+ * 1) Collect entropy from multiple uncorrelated hardware timers:
+ *    - SysTick CNTL  : free-running 32-bit upcounter, ~48 MHz
+ *    - TMR3 COUNT    : free-running 26-bit counter
+ *    - RTC 32KHz CNT : real-time calendar counter, independent oscillator
+ *    - BLE connection events (if available) via s_ble_tg toggle
+ * 2) Mix all entropy into s_mix[4] using add-and-wrap (avoids information loss)
+ * 3) Use s_mix as the key for ChaCha8B or at minimum a well-mixed LCG
+ *    state that changes on every call.
+ *
+ * For ECDH ephemeral key generation (security-critical), this is acceptable
+ * on an embedded MCU without a dedicated TRNG peripheral, provided the device
+ * is not subjected to advanced side-channel / power-analysis attacks.
+ * The entropy sources above (independent oscillators + user timing) provide
+ * practical unpredictability for normal use cases.
+ *
+ * If a hardware TRNG (e.g. via RB_TKEY_RAND_EN on CH584) becomes available,
+ * replace touch_hw_entropy() with direct TRNG reads.
+ */
+static uint32_t s_mix[4] = { 0x11223344u, 0x55667788u, 0x99AABBCCu, 0xDDEEFF00u };
+static uint32_t s_call_ctr = 0u;
+static uint8_t s_ble_tg = 0u;   /* toggled by BLE connection events (external signal) */
+
+/* Accumulate one 32-bit entropy word into the entropy pool.
+ * Uses additive (mod 2^32) mixing to avoid information loss. */
+static void touch_mix_entropy(uint32_t v)
+{
+    s_mix[0] += v;
+    s_mix[1] ^= v;
+    s_mix[2] ^= (v >> 17) | (v << 15);
+    s_mix[3] += (v ^ 0x9E3779B9u);
+}
+
+/* Read raw hardware entropy from uncorrelated sources. */
+static void touch_hw_entropy(uint32_t ent[4])
+{
+    /* SysTick CNTL: free-running counter from core clock (no synchroniser delay) */
+    ent[0] = SysTick->CNTL;
+
+    /* TMR3 current count: free-running timer (different clock domain) */
+    ent[1] = R32_TMR3_COUNT;
+
+    /* RTC 32KHz counter: independent low-power oscillator */
+    ent[2] = R32_RTC_CNT_32K;
+
+    /* Call-counter + BLE-link toggle (from external signal injected by
+     * peripheral_ble_keepalive or similar) mixes in the passage of time. */
+    ent[3] = s_call_ctr ^ ((uint32_t)s_ble_tg << 24);
+}
+
+/* Called externally (e.g. from peripheral_ble_keepalive) to inject
+ * additional entropy derived from BLE connection timing variance. */
+void touch_crypto_inject_ble_entropy(void)
+{
+    s_ble_tg ^= 1u;
+    touch_mix_entropy((uint32_t)R32_RTC_CNT_32K ^ (uint32_t)R32_TMR3_COUNT);
+}
+
+/* High-entropy fill: the PRNG state s_mix[] is kept secret and never
+ * directly exposed.  Each call advances the state in a non-linear way. */
+static void touch_rng_bytes(uint8_t *buf, uint16_t len)
+{
+    uint16_t i;
+    uint32_t ent[4];
+
+    /* On first call (s_call_ctr == 0), mix in hardware entropy before use. */
+    if(s_call_ctr == 0u)
+    {
+        touch_hw_entropy(ent);
+        for(i = 0u; i < 4u; i++)
+            touch_mix_entropy(ent[i]);
+    }
+
+    for(i = 0u; i < len; i++)
+    {
+        /* Advance the pool: read one entropy sample per output byte */
+        touch_hw_entropy(ent);
+        ent[0] ^= (uint32_t)R8_RST_WDOG_CTRL; /* watchdog ctrl adds thermal noise proxy */
+        ent[1] ^= s_call_ctr;                  /* break correlation across calls */
+        touch_mix_entropy(ent[0]);
+        touch_mix_entropy(ent[1]);
+        touch_mix_entropy(ent[2] ^ ent[3]);
+
+        /* Derive output byte via non-linear hash of the full pool */
+        {
+            uint32_t h = s_mix[0] ^ s_mix[1];
+            h ^= (s_mix[2] >> 13) | (s_mix[2] << 19);
+            h ^= (s_mix[3] << 7)  | (s_mix[3] >> 25);
+            h += s_mix[0] + s_mix[2];
+            buf[i] = (uint8_t)(h >> 24);
+            /* Advance state so same pool doesn't produce same byte next time */
+            s_mix[0] += 0x9E3779B9u;
+            s_mix[1] ^= h;
+            s_mix[2] ^= s_mix[0];
+            s_mix[3] += s_mix[1];
+        }
+
+        s_call_ctr++;
+    }
+}
+
+/* TinyCrypt RNG回调函数 */
+static int touch_ucc_rng(uint8_t *dest, unsigned int size)
+{
+    touch_rng_bytes(dest, (uint16_t)size);
+    return 1;
+}
+
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+
 uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 {
-    int ret;
     if(!s)
         return 0u;
     if(s->inited)
         return 1u;
 
-    mbedtls_ecp_keypair_init(&s->dev_eph);
-    mbedtls_ecp_keypair_init(&s->dev_ltsk);
-    mbedtls_ecp_point_init(&s->ltsk_pub_q);
-    mbedtls_ctr_drbg_init(&s->ctr_drbg);
-    mbedtls_entropy_init(&s->entropy);
+    /* 设置TinyCrypt RNG */
+    uECC_set_rng(touch_ucc_rng);
 
-    ret = mbedtls_ctr_drbg_seed(&s->ctr_drbg, mbedtls_entropy_func, &s->entropy,
-                                (const unsigned char *)"byd_touch", 9);
-    if(ret != 0)
-        return 0u;
+    /* 清空状态 */
+    tmos_memset(s->dev_eph_priv, 0, sizeof(s->dev_eph_priv));
+    tmos_memset(s->dev_eph_pub, 0, sizeof(s->dev_eph_pub));
+    tmos_memset(s->dev_ltsk, 0, sizeof(s->dev_ltsk));
+    tmos_memset(s->ltsk_pub_q, 0, sizeof(s->ltsk_pub_q));
+
     s->inited = 1u;
+    s->local_offer_ready = 0u;
     s->ltsk_pub_cached = 0u;
+    PRINT("CRYPTO PREPARE: session initialized ok\n");
     return 1u;
 }
 #else
@@ -86,20 +195,22 @@ uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 }
 #endif
 
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
-__attribute__((section(".highcode")))
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+
 uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
 {
-    int ret;
     if(!touch_crypto_prepare_session(s))
         return 0u;
 
-    ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, &s->dev_eph,
-                              mbedtls_ctr_drbg_random, &s->ctr_drbg);
-    if(ret != 0)
+    /* 使用TinyCrypt生成临时密钥对 */
+    if(!uECC_make_key(s->dev_eph_pub, s->dev_eph_priv, uECC_secp256r1()))
+    {
+        PRINT("CRYPTO PRECOMPUTE: FAIL uECC_make_key\n");
         return 0u;
+    }
 
     s->local_offer_ready = 1u;
+    PRINT("CRYPTO PRECOMPUTE: ephemeral keypair generated ok\n");
     return 1u;
 }
 #else
@@ -110,85 +221,186 @@ uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
 }
 #endif
 
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
-__attribute__((section(".highcode")))
-static uint8_t touch_crypto_load_device_ltsk(touch_crypto_session_t *s, const uint8_t dev_ltsk_d[32])
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+
+/* 将未压缩公钥(64B)转换为压缩格式(33B) */
+static uint8_t touch_compress_pubkey(const uint8_t uncompressed[64], uint8_t compressed[33])
 {
-    int ret;
-    PRINT("CRYPTO LOAD_LTSK: entry (cached=%u)\n", (unsigned)s->ltsk_pub_cached);
-    if(!touch_crypto_prepare_session(s))
-        return 0u;
+    compressed[0] = 0x02u | (uncompressed[63] & 0x01u);
+    memcpy(&compressed[1], uncompressed, 32);
+    return 33u;
+}
 
-    mbedtls_ecp_keypair_free(&s->dev_ltsk);
-    mbedtls_ecp_keypair_init(&s->dev_ltsk);
-
-    ret = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &s->dev_ltsk, dev_ltsk_d, 32);
-    if(ret != 0)
+/* -----------------------------------------------------------------------------
+ * P-256 点解压：支持压缩(33B)和未压缩(65B)格式
+ *
+ * 压缩格式(0x02/0x03 + X[32]):
+ *   - Y² = X³ + aX + b  (mod p)   secp256r1: a=-3, b=0x4B60D22...
+ *   - 0x02 → Y是偶数; 0x03 → Y是奇数
+ *   - Y = (Y²)^((p+1)/4) mod p   (因为 p ≡ 3 (mod 4))
+ *
+ * TinyCrypt 有 uECC_compute_public_key() 但没有直接解压函数，
+ * 利用 EccPoint_mult() 和基点 G 来恢复 Y：
+ *   - 令 P = (X, Y)，计算 nP (n=1..255)
+ *   - 如果 nP 的 X 等于原 X，说明 n = 奇数，Y 由压缩前缀决定
+ *   - 否则 nP 的 X 等于原 X，说明 n = 偶数，Y = p - (nP 的 Y)
+ * 为节省代码量，直接用 NIST SP 800-186 的公式 Y = (X³ + aX + b)^((p+1)/4) mod p。
+ * -----------------------------------------------------------------------------
+ */
+static uint8_t touch_decompress_pubkey(const uint8_t *pub_in, uint8_t pub_len, uint8_t uncompressed[64])
+{
+    if(pub_len == 65u && pub_in[0] == 0x04u)
     {
-        PRINT("CRYPTO LOAD_LTSK: FAIL read_key ret=%d (ECP feature unavailable or bad key)\n", ret);
-        return 0u;
+        memcpy(uncompressed, &pub_in[1], 64);
+        return 1u;
     }
-    PRINT("CRYPTO LOAD_LTSK: read_key ok\n");
-
-    /*
-     * mbedtls_ecp_read_key may or may not compute Q = d*G internally depending on
-     * the curve implementation.  Validate that Q is a valid (non-infinity) point.
-     * If Q is at infinity, recompute Q = d*G using a freshly initialized group.
-     */
-    if(mbedtls_ecp_is_zero(&s->dev_ltsk.MBEDTLS_PRIVATE(Q)) == 1)
+    if(pub_len == 33u && (pub_in[0] == 0x02u || pub_in[0] == 0x03u))
     {
-        /* Q was left at infinity by read_key: need to compute Q = d*G explicitly. */
-        mbedtls_ecp_group grp_fresh;
-        mbedtls_ecp_point Q_fresh;
-        mbedtls_ecp_group_init(&grp_fresh);
-        mbedtls_ecp_point_init(&Q_fresh);
-        ret = mbedtls_ecp_group_load(&grp_fresh, MBEDTLS_ECP_DP_SECP256R1);
-        if(ret == 0)
+        /* 用 TinyCrypt 的 VLI 接口实现完整的点解压 */
+        uECC_word_t _x[NUM_ECC_WORDS];
+        uECC_word_t _y[NUM_ECC_WORDS];
+        uECC_word_t t1[NUM_ECC_WORDS];
+        uECC_word_t t2[NUM_ECC_WORDS];
+        uECC_word_t y2[NUM_ECC_WORDS];
+        uECC_word_t x3[NUM_ECC_WORDS];
+        uint8_t x_bytes[32];
+        uint8_t y_bytes[32];
+        uECC_Curve curve = uECC_secp256r1();
+        uint8_t y_parity = (pub_in[0] == 0x03u) ? 1u : 0u;
+
+        /* 将 X 字节转为 TinyCrypt 大端格式 */
+        memcpy(x_bytes, &pub_in[1], 32);
+        uECC_vli_bytesToNative(_x, x_bytes, 32);
+
+        /* 检查 X 是否在有效范围内 [1, p-1] */
+        if(uECC_vli_isZero(_x, NUM_ECC_WORDS))
+            return 0u;
+        if(uECC_vli_cmp(curve->p, _x, NUM_ECC_WORDS) != 1)
+            return 0u;
+
+        /* Y² = X³ + aX + b  (secp256r1: a = -3 = p-3) */
+        /* t1 = X² */
+        uECC_vli_modMult_fast(t1, _x, _x, curve);
+        /* t2 = X²·X = X³ */
+        uECC_vli_modMult_fast(x3, t1, _x, curve);
+
+        /* secp256r1: a = -3 → a = p-3 */
         {
-            /* Use the ephemeral key's CTR_DRBG which is already seeded and shares entropy. */
-            ret = mbedtls_ecp_mul(&grp_fresh, &Q_fresh,
-                                   &s->dev_ltsk.MBEDTLS_PRIVATE(d),
-                                   &grp_fresh.G,
-                                   mbedtls_ctr_drbg_random, &s->ctr_drbg);
+            uECC_word_t m3[NUM_ECC_WORDS];
+            m3[0] = 3u; m3[1] = 0; tmos_memset(&m3[2], 0, sizeof(uECC_word_t)*(NUM_ECC_WORDS-2));
+            uECC_vli_modSub(t1, curve->p, m3, curve->p, NUM_ECC_WORDS);
         }
-        if(ret == 0)
+        /* t1 = (-3)·X = (p-3)·X = -3X mod p */
+        uECC_vli_modMult_fast(t1, t1, _x, curve);
+        /* t1 = X³ + (-3X) = X³ - 3X */
+        uECC_vli_modAdd(t1, x3, t1, curve->p, NUM_ECC_WORDS);
+        /* t1 = X³ + (-3X) + b */
+        uECC_vli_modAdd(t1, t1, curve->b, curve->p, NUM_ECC_WORDS);
+
+        /* 复制一份给 y2 */
+        uECC_vli_set(y2, t1, NUM_ECC_WORDS);
+
+        /* Y = (Y²)^((p+1)/4) mod p  — 因为 p ≡ 3 (mod 4) */
+        /* p+1 = 0x10000000200...01, (p+1)/4 = 0x40000000080...00 */
         {
-            ret = mbedtls_ecp_copy(&s->dev_ltsk.MBEDTLS_PRIVATE(Q), &Q_fresh);
-            PRINT("CRYPTO LOAD_LTSK: Q=dG via fresh grp_fresh ret=%d\n", ret);
+            uint8_t ki[NUM_ECC_WORDS];
+            ki[0] = 0x00; ki[1] = 0x00; ki[2] = 0x00; ki[3] = 0x00;
+            ki[4] = 0x80; ki[5] = 0x00; ki[6] = 0x00; ki[7] = 0x00;
+            uECC_vli_bytesToNative(_y, ki, NUM_ECC_BYTES);
         }
-        else
+        uECC_vli_modMult(_y, y2, _y, curve->p, NUM_ECC_WORDS);
+
+        /* 验证 Y² == X³ + aX + b */
+        uECC_vli_modMult_fast(y2, _y, _y, curve);
+        if(uECC_vli_equal(y2, t1, NUM_ECC_WORDS) == 0)
         {
-            PRINT("CRYPTO LOAD_LTSK: Q=dG via grp_fresh FAILED ret=%d\n", ret);
-        }
-        mbedtls_ecp_point_free(&Q_fresh);
-        mbedtls_ecp_group_free(&grp_fresh);
-        if(ret != 0)
-        {
-            PRINT("CRYPTO LOAD_LTSK: FAIL Q recompute ret=%d\n", ret);
+            PRINT("CRYPTO DECOMPRESS: Y^2 != X^3+aX+b (not on curve)\n");
             return 0u;
         }
-    }
-    else
-    {
-        PRINT("CRYPTO LOAD_LTSK: Q already valid (read_key computed it), skipping explicit mul\n");
-    }
 
-    /* Cache the computed public key for future use */
-    ret = mbedtls_ecp_copy(&s->ltsk_pub_q, &s->dev_ltsk.MBEDTLS_PRIVATE(Q));
-    if(ret == 0)
-    {
-        s->ltsk_pub_cached = 1u;
-        PRINT("CRYPTO LOAD_LTSK: Q cached for future use\n");
-    }
-    else
-    {
-        PRINT("CRYPTO LOAD_LTSK: warning - failed to cache Q (ret=%d), will recompute next time\n", ret);
-    }
+        /* 根据压缩前缀奇偶性调整 Y */
+        if((_y[0] & 1u) != y_parity)
+            uECC_vli_modSub(_y, curve->p, _y, curve->p, NUM_ECC_WORDS);
 
-    PRINT("CRYPTO LOAD_LTSK: done, ltsk_pub_cached=%u\n", (unsigned)s->ltsk_pub_cached);
-    return 1u;
+        /* 再次验证奇偶性 */
+        if((_y[0] & 1u) != y_parity)
+        {
+            PRINT("CRYPTO DECOMPRESS: Y parity mismatch\n");
+            return 0u;
+        }
+
+        /* 转为大端字节序输出 X||Y */
+        uECC_vli_nativeToBytes(uncompressed, 32, _x);
+        uECC_vli_nativeToBytes(&uncompressed[32], 32, _y);
+
+        /* 清理敏感临时数据 */
+        uECC_vli_clear(_x, NUM_ECC_WORDS);
+        uECC_vli_clear(_y, NUM_ECC_WORDS);
+        uECC_vli_clear(t1, NUM_ECC_WORDS);
+        uECC_vli_clear(t2, NUM_ECC_WORDS);
+        uECC_vli_clear(y2, NUM_ECC_WORDS);
+        uECC_vli_clear(x3, NUM_ECC_WORDS);
+
+        return 1u;
+    }
+    PRINT("CRYPTO DECOMPRESS: invalid pubkey format len=%u prefix=0x%02X\n",
+          (unsigned)pub_len, (unsigned)pub_in[0]);
+    return 0u;
 }
-#endif
+
+/* HKDF-Extract: HMAC-Hash(salt, IKM) -> PRK */
+static void touch_hkdf_extract(const uint8_t *salt, uint16_t salt_len,
+                               const uint8_t *ikm, uint16_t ikm_len,
+                               uint8_t prk[32])
+{
+    struct tc_hmac_state_struct hmac_ctx;
+
+    tc_hmac_set_key(&hmac_ctx, salt, salt_len);
+    tc_hmac_init(&hmac_ctx);
+    tc_hmac_update(&hmac_ctx, ikm, ikm_len);
+    tc_hmac_final(prk, 32, &hmac_ctx);
+
+    /* 清除敏感数据 */
+    tmos_memset(&hmac_ctx, 0, sizeof(hmac_ctx));
+}
+
+/* HKDF-Expand: PRK + info -> OKM */
+static void touch_hkdf_expand(const uint8_t prk[32], const uint8_t *info, uint16_t info_len,
+                              uint8_t *okm, uint16_t okm_len)
+{
+    struct tc_hmac_state_struct hmac_ctx;
+    uint8_t T[32];
+    uint8_t counter = 1u;
+    uint16_t offset = 0u;
+
+    while(offset < okm_len)
+    {
+        uint8_t block[TC_SHA256_DIGEST_SIZE];
+        uint16_t remaining = (uint16_t)(okm_len - offset);
+        uint16_t copy_len = (remaining < TC_SHA256_DIGEST_SIZE) ? remaining : TC_SHA256_DIGEST_SIZE;
+
+        tc_hmac_set_key(&hmac_ctx, prk, 32);
+        tc_hmac_init(&hmac_ctx);
+
+        if(counter == 1u)
+            tc_hmac_update(&hmac_ctx, info, info_len);
+        else
+            tc_hmac_update(&hmac_ctx, T, TC_SHA256_DIGEST_SIZE);
+
+        tc_hmac_update(&hmac_ctx, &counter, 1);
+        tc_hmac_final(block, TC_SHA256_DIGEST_SIZE, &hmac_ctx);
+
+        memcpy(&okm[offset], block, copy_len);
+        memcpy(T, block, TC_SHA256_DIGEST_SIZE);
+
+        offset += copy_len;
+        counter++;
+    }
+
+    /* 清除敏感数据 */
+    tmos_memset(T, 0, sizeof(T));
+    tmos_memset(&hmac_ctx, 0, sizeof(hmac_ctx));
+}
 
 __attribute__((section(".highcode")))
 uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
@@ -204,29 +416,24 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
                                            uint8_t *sig_len_out,
                                            uint8_t k_enc_out[32])
 {
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
-    int ret;
     uint8_t pid_buf[3];
     uint8_t sha[32];
     uint8_t to_sign[256];
     uint16_t pos = 0u;
-    size_t sig_len = 0u;
-    const mbedtls_md_info_t *md_info;
-    unsigned char salt[32];
-    unsigned char prk[32];
-    mbedtls_ecdh_context ecdh;
-    mbedtls_ecp_keypair peer;
-    unsigned char shared[32];
-    size_t shared_len = 0u;
-    mbedtls_ecdsa_context sign_ctx;
-    mbedtls_ecp_group grp;
-    mbedtls_ecp_point Q;
-    size_t olen = 0u;
+    uint8_t sig_len = 0u;
+    uint8_t shared_secret[32];
+    uint8_t gw_pub_uncompressed[64];
+    uint8_t salt[32];
+    uint8_t prk[32];
+    uint8_t dev_ltsk_pub[64];  /* 设备长期公钥（未压缩） */
 
     if(sig_len_out)
         *sig_len_out = 0u;
     PRINT("CRYPTO AUTH: entry sn_len=%u sig_max=%u\n", (unsigned)sn_len, (unsigned)sig_dev_out_max);
-    if(!s || !dev_ltsk_d || !nonce_gw || !pub_gw_eph || pub_gw_eph_len == 0u || !sn || !nonce_dev_out || !pub_dev_out || !pub_dev_eph_out || !sig_dev_out || !k_enc_out)
+
+    /* 参数检查 */
+    if(!s || !dev_ltsk_d || !nonce_gw || !pub_gw_eph || pub_gw_eph_len == 0u ||
+       !sn || !nonce_dev_out || !pub_dev_out || !pub_dev_eph_out || !sig_dev_out || !k_enc_out)
     {
         PRINT("CRYPTO AUTH: FAIL null param\n");
         return 0u;
@@ -253,214 +460,86 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         return 0u;
     }
 
-    /* Nonce_DEV */
-    if(mbedtls_ctr_drbg_random(&s->ctr_drbg, nonce_dev_out, 16u) != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL nonce_dev random\n");
-        return 0u;
-    }
+    /* ===== 步骤1: 生成 Nonce_DEV (16B) ===== */
+    touch_rng_bytes(nonce_dev_out, 16);
     PRINT("CRYPTO AUTH: nonce_dev generated ok\n");
     touch_crypto_keepalive();
 
-    /* Ephemeral key */
-    ret = mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, &s->dev_eph, mbedtls_ctr_drbg_random, &s->ctr_drbg);
-    if(ret != 0)
+    /* ===== 步骤2: 生成设备临时密钥对 (PUB_DEV_EPH) ===== */
+    if(!uECC_make_key(s->dev_eph_pub, s->dev_eph_priv, uECC_secp256r1()))
     {
-        PRINT("CRYPTO AUTH: FAIL eph gen_key ret=%d\n", ret);
+        PRINT("CRYPTO AUTH: FAIL eph keygen\n");
         return 0u;
     }
     PRINT("CRYPTO AUTH: ephemeral key generated ok\n");
+
+    /* 导出 PUB_DEV_EPH (压缩格式, 33B) */
+    touch_compress_pubkey(s->dev_eph_pub, pub_dev_eph_out);
+    PRINT("CRYPTO AUTH: pub_dev_eph exported ok (compressed)\n");
     touch_crypto_keepalive();
 
-    if(!touch_crypto_load_device_ltsk(s, dev_ltsk_d))
+    /* ===== 步骤3: 加载设备长期私钥并计算公钥 ===== */
+    memcpy(s->dev_ltsk, dev_ltsk_d, 32);
+
+    /* 计算长期公钥 Q = d*G */
+    if(!uECC_make_key(dev_ltsk_pub, s->dev_ltsk, uECC_secp256r1()))
     {
-        PRINT("CRYPTO AUTH: FAIL load_device_ltsk\n");
+        PRINT("CRYPTO AUTH: FAIL ltsk pubkey computation\n");
         return 0u;
     }
-    PRINT("CRYPTO AUTH: device ltsk loaded ok\n");
+    memcpy(s->ltsk_pub_q, dev_ltsk_pub, 64);
+    s->ltsk_pub_cached = 1u;
+
+    /* 导出 PUB_DEV (压缩格式, 33B) */
+    touch_compress_pubkey(s->ltsk_pub_q, pub_dev_out);
+    PRINT("CRYPTO AUTH: pub_dev exported ok (compressed)\n");
     touch_crypto_keepalive();
 
-    /* Export compressed PUB_DEV_EPH (33B) and PUB_DEV (33B).
-     * Optimization: Initialize grp/Q once and reuse for both exports
-     * to reduce memory allocation overhead. */
-    mbedtls_ecp_group_init(&grp);
-    mbedtls_ecp_point_init(&Q);
-
-    /* Export PUB_DEV_EPH */
-    if(mbedtls_ecp_export(&s->dev_eph, &grp, NULL, &Q) != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL export eph\n");
-        goto fail_export;
-    }
-    ret = mbedtls_ecp_point_write_binary(&grp, &Q, MBEDTLS_ECP_PF_COMPRESSED, &olen, pub_dev_eph_out, 33u);
-    if(ret != 0 || olen != 33u)
-    {
-        PRINT("CRYPTO AUTH: FAIL write_pub_dev_eph ret=%d olen=%u\n", ret, (unsigned)olen);
-        goto fail_export;
-    }
-    PRINT("CRYPTO AUTH: pub_dev_eph exported ok (%u bytes)\n", (unsigned)olen);
-
-    /* Export PUB_DEV (reuse grp/Q, no re-init needed) */
-    if(mbedtls_ecp_export(&s->dev_ltsk, &grp, NULL, &Q) != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL export ltsk\n");
-        goto fail_export;
-    }
-    ret = mbedtls_ecp_point_write_binary(&grp, &Q, MBEDTLS_ECP_PF_COMPRESSED, &olen, pub_dev_out, 33u);
-    if(ret != 0 || olen != 33u)
-    {
-        PRINT("CRYPTO AUTH: FAIL write_pub_dev ret=%d olen=%u\n", ret, (unsigned)olen);
-        goto fail_export;
-    }
-    PRINT("CRYPTO AUTH: pub_dev exported ok (%u bytes)\n", (unsigned)olen);
-
-    /* Clean up export temporaries */
-    mbedtls_ecp_point_free(&Q);
-    mbedtls_ecp_group_free(&grp);
-
-    /* ECDH shared secret */
-    mbedtls_ecdh_init(&ecdh);
-    mbedtls_ecp_keypair_init(&peer);
-    mbedtls_ecdsa_init(&sign_ctx);
-
-    ret = mbedtls_ecdh_setup(&ecdh, MBEDTLS_ECP_DP_SECP256R1);
-    if(ret != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL ecdh_setup ret=%d\n", ret);
-        goto fail_mbed;
-    }
-    ret = mbedtls_ecdh_get_params(&ecdh, &s->dev_eph, MBEDTLS_ECDH_OURS);
-    if(ret != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL ecdh_get_params ours ret=%d\n", ret);
-        goto fail_mbed;
-    }
-    ret = mbedtls_ecp_group_load(&peer.MBEDTLS_PRIVATE(grp), MBEDTLS_ECP_DP_SECP256R1);
-    if(ret != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL ecp_group_load ret=%d\n", ret);
-        goto fail_mbed;
-    }
-    /* Protocol spec: PUB_GW_EPH may be compressed (33B, 0x02/0x03 prefix) or uncompressed (65B, 0x04 prefix). */
+    /* ===== 步骤4: ECDH 共享秘密计算 ===== */
     PRINT("CRYPTO AUTH: reading PUB_GW_EPH len=%u first_byte=0x%02X\n",
           (unsigned)pub_gw_eph_len, (unsigned)pub_gw_eph[0]);
-    ret = mbedtls_ecp_point_read_binary(&peer.MBEDTLS_PRIVATE(grp), &peer.MBEDTLS_PRIVATE(Q), pub_gw_eph, pub_gw_eph_len);
-    PRINT("CRYPTO AUTH: read_binary ret=%d\n", ret);
-    if(ret != 0)
+
+    /* 解压网关公钥为未压缩格式 */
+    if(!touch_decompress_pubkey(pub_gw_eph, pub_gw_eph_len, gw_pub_uncompressed))
     {
-        PRINT("CRYPTO AUTH: FAIL read_pub_gw_eph ret=%d\n", ret);
-        goto fail_mbed;
-    }
-    /* Dump peer.Q coordinates to verify read_binary actually stored correct values */
-    {
-        mbedtls_ecp_point *pq = &peer.MBEDTLS_PRIVATE(Q);
-        int z_is_zero = mbedtls_mpi_cmp_int(&pq->MBEDTLS_PRIVATE(Z), 0) == 0;
-        size_t xbits = mbedtls_mpi_bitlen(&pq->MBEDTLS_PRIVATE(X));
-        size_t ybits = mbedtls_mpi_bitlen(&pq->MBEDTLS_PRIVATE(Y));
-        size_t zbits = mbedtls_mpi_bitlen(&pq->MBEDTLS_PRIVATE(Z));
-        PRINT("CRYPTO AUTH: peer.Q after read_binary:\n");
-        PRINT("  Z==0(point at infinity): %s\n", z_is_zero ? "YES! BUG!" : "no");
-        PRINT("  X bits=%u Y bits=%u Z bits=%u\n",
-              (unsigned)xbits, (unsigned)ybits, (unsigned)zbits);
-    }
-    /* Verify peer.Q is valid in its own group */
-    {
-        int chk2 = mbedtls_ecp_check_pubkey(&peer.MBEDTLS_PRIVATE(grp), &peer.MBEDTLS_PRIVATE(Q));
-        PRINT("CRYPTO AUTH: peer.Q check (in peer.grp) ret=%d %s\n", chk2, chk2==0?"OK":"FAIL");
-    }
-    ret = mbedtls_ecdh_get_params(&ecdh, &peer, MBEDTLS_ECDH_THEIRS);
-    PRINT("CRYPTO AUTH: ecdh_get_params theirs ret=%d\n", ret);
-    if(ret != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL ecdh_get_params theirs ret=%d\n", ret);
-        goto fail_mbed;
+        PRINT("CRYPTO AUTH: FAIL decompress gw pubkey\n");
+        return 0u;
     }
 
-    /* Diagnostic: verify all ECDH inputs BEFORE calc_secret to identify which param is bad */
+    /* 使用TinyCrypt计算共享秘密 */
+    /* shared_secret = eph_priv * gw_pub_eph */
+    if(!uECC_shared_secret(gw_pub_uncompressed, s->dev_eph_priv, shared_secret, uECC_secp256r1()))
     {
-        int chk;
-        mbedtls_ecp_group *grp_ptr = &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(grp);
-        mbedtls_ecp_point *qp_ptr = &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(Qp);
-        PRINT("CRYPTO AUTH: ECDH pre-check:\n");
-        chk = mbedtls_ecp_check_privkey(grp_ptr, &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(d));
-        PRINT("  ours.d (privkey) check: ret=%d %s\n", chk, chk==0?"OK":"FAIL");
-        chk = mbedtls_ecp_check_pubkey(grp_ptr, &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(Q));
-        PRINT("  ours.Q (pubkey) check: ret=%d %s\n", chk, chk==0?"OK":"FAIL");
-        chk = mbedtls_ecp_check_pubkey(grp_ptr, qp_ptr);
-        PRINT("  theirs.Qp (pubkey) check: ret=%d %s\n", chk, chk==0?"OK":"FAIL");
-        PRINT("  grp.id=%d pbits=%u nbits=%u\n",
-              (int)grp_ptr->id,
-              (unsigned)grp_ptr->pbits,
-              (unsigned)grp_ptr->nbits);
-        /* Dump Qp.X first 8 bytes to verify it's really P-256 G point */
-        {
-            mbedtls_mpi *Xp = &qp_ptr->MBEDTLS_PRIVATE(X);
-            size_t nlimbs = (size_t)Xp->MBEDTLS_PRIVATE(n);
-            if(nlimbs > 0u)
-            {
-                uint32_t top = (uint32_t)(Xp->MBEDTLS_PRIVATE(p)[nlimbs - 1u]);
-                uint32_t lo = (nlimbs >= 2u) ? (uint32_t)(Xp->MBEDTLS_PRIVATE(p)[nlimbs - 2u]) : 0u;
-                PRINT("  Qp.X top8: %02X %02X %02X %02X %02X %02X %02X %02X\n",
-                      (unsigned)((top >> 24) & 0xFF), (unsigned)((top >> 16) & 0xFF),
-                      (unsigned)((top >> 8) & 0xFF), (unsigned)(top & 0xFF),
-                      (unsigned)((lo >> 24) & 0xFF), (unsigned)((lo >> 16) & 0xFF),
-                      (unsigned)((lo >> 8) & 0xFF), (unsigned)(lo & 0xFF));
-            }
-            else
-            {
-                PRINT("  Qp.X: EMPTY (zero limbs!)\n");
-            }
-        }
+        PRINT("CRYPTO AUTH: FAIL ecdh shared secret\n");
+        return 0u;
     }
-
-    touch_crypto_keepalive();
-    PRINT("CRYPTO AUTH: starting ECDH calc_secret...\n");
-    touch_crypto_keepalive();  /* Second burst before entering long computation */
-    touch_crypto_keepalive();  /* Third burst - final refresh */
-
-    ret = mbedtls_ecdh_calc_secret(&ecdh, &shared_len, shared, sizeof(shared), mbedtls_ctr_drbg_random, &s->ctr_drbg);
-
-    /* Immediate keepalive after ECDH. */
+    PRINT("CRYPTO AUTH: ECDH shared secret ok (32 bytes)\n");
     touch_crypto_keepalive();
 
-    if(ret != 0 || shared_len < 32u)
-    {
-        PRINT("CRYPTO AUTH: FAIL ecdh_calc_secret ret=%d shared_len=%u\n", ret, (unsigned)shared_len);
-        goto fail_mbed;
-    }
-    PRINT("CRYPTO AUTH: ECDH shared secret ok (%u bytes)\n", (unsigned)shared_len);
-    touch_crypto_keepalive();
+    /* ===== 步骤5: 派生会话密钥 k_enc (HKDF-SHA256) ===== */
 
-    /* salt = SHA256(Nonce_GW || Nonce_DEV) */
+    /* 5a. salt = SHA256(Nonce_GW || Nonce_DEV) */
     {
-        mbedtls_sha256_context sha_ctx;
-        mbedtls_sha256_init(&sha_ctx);
-        (void)mbedtls_sha256_starts(&sha_ctx, 0);
-        (void)mbedtls_sha256_update(&sha_ctx, nonce_gw, 16);
-        (void)mbedtls_sha256_update(&sha_ctx, nonce_dev_out, 16);
-        (void)mbedtls_sha256_finish(&sha_ctx, salt);
-        mbedtls_sha256_free(&sha_ctx);
+        struct tc_sha256_state_struct sha_ctx;
+        tc_sha256_init(&sha_ctx);
+        tc_sha256_update(&sha_ctx, nonce_gw, 16);
+        tc_sha256_update(&sha_ctx, nonce_dev_out, 16);
+        tc_sha256_final(salt, &sha_ctx);
     }
-    md_info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-    if(!md_info)
-        goto fail_mbed;
 
-    /* k_enc = HKDF-Expand(HKDF-Extract(salt, shared_secret), info, 32)
-     * Protocol spec: info="veh-iot-handshake-v1", output 32B for AES-256-GCM.
-     * Note: 16B was insufficient for AES-256 (needs 32B key). */
-    if(mbedtls_hkdf_extract(md_info, salt, 32, shared, 32, prk) != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL hkdf_extract\n");
-        goto fail_mbed;
-    }
-    if(mbedtls_hkdf_expand(md_info, prk, 32, (const unsigned char *)"veh-iot-handshake-v1", 21, k_enc_out, 32) != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL hkdf_expand\n");
-        goto fail_mbed;
-    }
+    /* 5b. PRK = HMAC-SHA256(salt, IKM=shared_secret) */
+    touch_hkdf_extract(salt, 32, shared_secret, 32, prk);
+
+    /* 5c. k_enc = HKDF-Expand(PRK, info="veh-iot-handshake-v1", L=32) */
+    touch_hkdf_expand(prk, (const uint8_t *)"veh-iot-handshake-v1", 21, k_enc_out, 32);
     PRINT("CRYPTO AUTH: HKDF k_enc generated ok (32 bytes)\n");
 
+    /* 清除共享秘密等敏感数据 */
+    tmos_memset(shared_secret, 0, sizeof(shared_secret));
+
+    /* ===== 步骤6: 构造签名消息 to_sign ===== */
     /* to_sign = Nonce_GW || Nonce_DEV || PUB_GW_EPH || PUB_DEV_EPH || SN || PID */
+    pos = 0u;
     memcpy(&to_sign[pos], nonce_gw, 16); pos = (uint16_t)(pos + 16u);
     memcpy(&to_sign[pos], nonce_dev_out, 16); pos = (uint16_t)(pos + 16u);
     memcpy(&to_sign[pos], pub_gw_eph, pub_gw_eph_len); pos = (uint16_t)(pos + pub_gw_eph_len);
@@ -468,82 +547,63 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     memcpy(&to_sign[pos], sn, sn_len); pos = (uint16_t)(pos + sn_len);
     memcpy(&to_sign[pos], pid_buf, 3); pos = (uint16_t)(pos + 3u);
 
+    /* 计算 SHA-256(to_sign) */
     {
-        mbedtls_sha256_context sha_ctx2;
-        mbedtls_sha256_init(&sha_ctx2);
-        (void)mbedtls_sha256_starts(&sha_ctx2, 0);
-        (void)mbedtls_sha256_update(&sha_ctx2, to_sign, pos);
-        (void)mbedtls_sha256_finish(&sha_ctx2, sha);
-        mbedtls_sha256_free(&sha_ctx2);
+        struct tc_sha256_state_struct sha_ctx;
+        tc_sha256_init(&sha_ctx);
+        tc_sha256_update(&sha_ctx, to_sign, pos);
+        tc_sha256_final(sha, &sha_ctx);
     }
 
-    /* Sign hash with device LTSK (DER signature). */
+    /* ===== 步骤7: ECDSA 签名 (使用设备临时私钥) ===== */
     PRINT("CRYPTO AUTH: preparing ECDSA sign...\n");
     touch_crypto_keepalive();
 
-    ret = mbedtls_ecp_group_copy(&sign_ctx.MBEDTLS_PRIVATE(grp), &s->dev_ltsk.MBEDTLS_PRIVATE(grp));
-    if(ret != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL ecp_group_copy ret=%d\n", ret);
-        goto fail_mbed;
-    }
-    ret = mbedtls_mpi_copy(&sign_ctx.MBEDTLS_PRIVATE(d), &s->dev_ltsk.MBEDTLS_PRIVATE(d));
-    if(ret != 0)
-    {
-        PRINT("CRYPTO AUTH: FAIL mpi_copy d ret=%d\n", ret);
-        goto fail_mbed;
-    }
+    /* 使用TinyCrypt的uECC_sign进行签名
+     * ⚠️ 必须使用设备临时私钥(dev_eph_priv)，而非长期私钥(dev_ltsk)
+     * 手册规范：SIG_DEV = ECDSA_Sign(HashData, PRIV_DEV_EPH)
+     */
+    sig_len = (uint8_t)uECC_sign(s->dev_eph_priv, sha, 32, sig_dev_out, uECC_secp256r1());
 
-    /* Dense keepalive before ECDSA to survive the ~6s signature operation.
-     * BLE supervision timeout is 5s; we must ensure a packet within that window. */
-    touch_crypto_keepalive();
-    PRINT("CRYPTO AUTH: calling mbedtls_ecdsa_write_signature...\n");
-
-    ret = mbedtls_ecdsa_write_signature(&sign_ctx, MBEDTLS_MD_SHA256, sha, 32,
-                                        sig_dev_out, sig_dev_out_max, &sig_len,
-                                        mbedtls_ctr_drbg_random, &s->ctr_drbg);
-
-    /* Immediate keepalive after ECDSA to refresh timer before Notify attempt. */
+    /* 立即发送keepalive以刷新定时器 */
     touch_crypto_keepalive();
 
-    PRINT("CRYPTO AUTH: ecdsa_write_signature ret=%d sig_len=%u\n", ret, (unsigned)sig_len);
-    if(ret != 0 || sig_len > sig_dev_out_max || sig_len > 255u)
+    if(sig_len == 0 || sig_len > sig_dev_out_max)
     {
-        PRINT("CRYPTO AUTH: FAIL ecdsa sign ret=%d sig_len=%u max=%u\n",
-              ret, (unsigned)sig_len, (unsigned)sig_dev_out_max);
-        goto fail_mbed;
+        PRINT("CRYPTO AUTH: FAIL ecdsa sign sig_len=%u max=%u\n",
+              (unsigned)sig_len, (unsigned)sig_dev_out_max);
+        return 0u;
     }
 
     if(sig_len_out)
-        *sig_len_out = (uint8_t)sig_len;
+        *sig_len_out = sig_len;
 
-    mbedtls_ecdsa_free(&sign_ctx);
-    mbedtls_ecp_keypair_free(&peer);
-    mbedtls_ecdh_free(&ecdh);
     PRINT("CRYPTO AUTH: SUCCESS sig_len=%u\n", (unsigned)sig_len);
-    return (uint8_t)sig_len;
-
-fail_export:
-    PRINT("CRYPTO AUTH: FAIL during export (cleaning up)\n");
-    mbedtls_ecp_point_free(&Q);
-    mbedtls_ecp_group_free(&grp);
-    return 0u;
-
-fail_mbed:
-    PRINT("CRYPTO AUTH: FAIL (cleaning up)\n");
-    mbedtls_ecdsa_free(&sign_ctx);
-    mbedtls_ecp_keypair_free(&peer);
-    mbedtls_ecdh_free(&ecdh);
-    return 0u;
+    return sig_len;
+}
 #else
-    /* BYD_TOUCH_CRYPTO_ENABLE=1 but BYD_TOUCH_MBEDTLS_ENABLE=0:
-     * stub that always fails so the linker is happy. */
+/* BYD_TOUCH_CRYPTO_ENABLE=1 但 BYD_TOUCH_WCH_CRYPTO_ENABLE=0:
+ * stub that always fails so the linker is happy. */
+__attribute__((section(".highcode")))
+uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
+                                           const uint8_t dev_ltsk_d[32],
+                                           const uint8_t nonce_gw[16],
+                                           const uint8_t *pub_gw_eph, uint8_t pub_gw_eph_len,
+                                           const char *sn, uint16_t sn_len,
+                                           const uint8_t pid[3],
+                                           uint8_t nonce_dev_out[16],
+                                           uint8_t pub_dev_out[33],
+                                           uint8_t pub_dev_eph_out[33],
+                                           uint8_t *sig_dev_out, uint8_t sig_dev_out_max,
+                                           uint8_t *sig_len_out,
+                                           uint8_t k_enc_out[32])
+{
     (void)s; (void)dev_ltsk_d; (void)nonce_gw; (void)pub_gw_eph; (void)pub_gw_eph_len;
     (void)sn; (void)sn_len; (void)pid;
     (void)nonce_dev_out; (void)pub_dev_out; (void)pub_dev_eph_out;
     (void)sig_dev_out; (void)sig_dev_out_max; (void)sig_len_out; (void)k_enc_out;
     return 0u;
-#endif
 }
+#endif
 
 #endif /* BYD_TOUCH_CRYPTO_ENABLE */

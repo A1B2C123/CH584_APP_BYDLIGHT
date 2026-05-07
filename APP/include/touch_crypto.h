@@ -1,11 +1,11 @@
 /*
  * Touch crypto helpers (ECDH/ECDSA/HKDF session material generation).
  *
- * This module focuses on mbedTLS operations and keeps peripheral.c smaller.
+ * This module uses WCH TinyCrypt + P256_ECDH_RISCV library for crypto operations.
  *
  * 宏保护说明：
  * - 外层: BYD_TOUCH_CRYPTO_ENABLE 控制整个加密模块是否编译
- * - 内层: BYD_TOUCH_MBEDTLS_ENABLE 控制mbedtls依赖（在CRYPTO_ENABLE=1时生效）
+ * - 内层: BYD_TOUCH_WCH_CRYPTO_ENABLE 控制原厂加密库依赖（在CRYPTO_ENABLE=1时生效）
  * - 关闭 CRYPTO_ENABLE 后，所有加密相关类型和函数声明都不暴露
  */
 #ifndef TOUCH_CRYPTO_H
@@ -16,7 +16,15 @@
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+/* 原厂WCH加密库头文件（TinyCrypt实现） */
+#include "ecc.h"
+#include "ecc_dh.h"
+#include "ecc_dsa.h"
+#include "sha256.h"
+#include "hmac.h"
+#include "aes.h"
+#elif (BYD_TOUCH_MBEDTLS_ENABLE)
 #include "mbedtls/ecp.h"
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
@@ -32,7 +40,14 @@ typedef struct
     uint8_t inited;
     uint8_t local_offer_ready;
     uint8_t ltsk_pub_cached;
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+    /* WCH TinyCrypt + P256_ECDH 上下文 */
+    uint8_t dev_eph_priv[32];          /* 设备临时私钥 (32B) */
+    uint8_t dev_eph_pub[64];           /* 设备临时公钥 (未压缩, 64B) */
+    uint8_t dev_ltsk[32];              /* 设备长期私钥 (32B) */
+    uint8_t ltsk_pub_q[64];            /* 长期公钥缓存 (未压缩, 64B) */
+    uint8_t rng_state[32];             /* RNG状态 */
+#elif (BYD_TOUCH_MBEDTLS_ENABLE)
     mbedtls_ecp_keypair dev_eph;
     mbedtls_ecp_keypair dev_ltsk;
     mbedtls_ecp_point ltsk_pub_q;
@@ -41,12 +56,17 @@ typedef struct
 #endif
 } touch_crypto_session_t;
 
-/* Initialize/seed crypto session (CTR_DRBG, entropy). Returns 1 on success. */
+/* Initialize/seed crypto session. Returns 1 on success. */
 uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s);
 
 /* Register a keepalive callback for long crypto operations (optional).
  * Pass NULL to disable. Call before touch_crypto_generate_auth_material(). */
 void touch_crypto_set_keepalive_callback(touch_keepalive_fn fn);
+
+/* Inject additional entropy from BLE connection timing variance.
+ * Call from peripheral_ble_keepalive() or equivalent timing-sensitive context.
+ * This mixes uncorrelated hardware timer values into the entropy pool. */
+void touch_crypto_inject_ble_entropy(void);
 
 /* Generate:
  * - Nonce_DEV (16B)

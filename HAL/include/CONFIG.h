@@ -318,12 +318,28 @@ typedef  enum{
  * 1 = 启用完整 ECDH/ECDSA/HKDF 握手 + AES-GCM 加密通信
  */
 #ifndef BYD_TOUCH_CRYPTO_ENABLE
-#define BYD_TOUCH_CRYPTO_ENABLE             0
+#define BYD_TOUCH_CRYPTO_ENABLE             1  /* 启用完整加密握手 */
+#endif
+
+/* 原厂加密库（WCH TinyCrypt + P256_ECDH_RISCV）：
+ * 1 = 使用原厂提供的加密库（Enc目录下的TinyCrypt + P256优化实现）
+ * 0 = 禁用（保留mbedtls兼容路径）
+ */
+#ifndef BYD_TOUCH_WCH_CRYPTO_ENABLE
+#define BYD_TOUCH_WCH_CRYPTO_ENABLE         1
+#endif
+
+/* mbedTLS-based handshake and key derivation (已废弃，将被移除)：
+ * 0 = 禁用mbedtls，使用原厂加密库
+ * 1 = enable mbedTLS ECDH/ECDSA/HKDF flow for Event security protocol
+ */
+#ifndef BYD_TOUCH_MBEDTLS_ENABLE
+#define BYD_TOUCH_MBEDTLS_ENABLE            0
 #endif
 
 /* 触摸事件上报加密（Event Response1 / 0x00000022） */
 #ifndef BYD_TOUCH_EVENT_ENCRYPT_ENABLE
-#define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      0
+#define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      1
 #endif
 
 /* 握手完成前是否强制明文上报：
@@ -343,7 +359,9 @@ typedef  enum{
 #define BYD_OTA_REPORT_TRIGGER_REBOOT       1
 #endif
 
-/* 调试会话密钥（32B，AES-256-GCM）。正式版本需替换为握手派生 k_enc。 */
+/* 调试会话密钥（32B，AES-256-GCM）。正式版本须由握手派生 k_enc，此值仅作测试用途。
+ * WARNING: 此宏仅供测试/开发使用。生产固件必须通过 ECDH+HKDF 握手派生的 k_enc 初始化
+ * g_touchEncKey，且 BYD_TOUCH_EVENT_AES256_KEY 应在编译时被设为全零或直接删除。 */
 #ifndef BYD_TOUCH_EVENT_AES256_KEY
 #define BYD_TOUCH_EVENT_AES256_KEY          \
 {                                           \
@@ -354,12 +372,11 @@ typedef  enum{
 }
 #endif
 
-/* mbedTLS-based handshake and key derivation:
- * 0 = keep legacy local crypto path only
- * 1 = enable mbedTLS ECDH/ECDSA/HKDF flow for Event security protocol
- */
-#ifndef BYD_TOUCH_MBEDTLS_ENABLE
-#define BYD_TOUCH_MBEDTLS_ENABLE            1
+/* 生产固件密钥存在模式：
+ * 1 = 使用编译时硬编码密钥（仅供测试/烧录后门密钥）
+ * 0 = 密钥在首次握手时由 ECDH+HKDF 派生（生产模式，生产固件必须设为0） */
+#ifndef BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY
+#define BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY   1
 #endif
 
 /* Event security capability suite (fixed by protocol examples). */
@@ -383,18 +400,21 @@ typedef  enum{
 #define BYD_TOUCH_CRYPTO_SELFTEST_ENABLE     0
 #endif
 
-/* Device identity fields used in DEV_AUTH_RESP (0x2002). */
+/* Device identity fields used in DEV_AUTH_RESP (0x2002).
+ * 生产要求：SN 应为设备唯一标识，建议使用芯片序列号或 BLE MAC 地址。
+ * 当前为测试用固定 SN，正式生产必须替换为运行时唯一值。 */
 #ifndef BYD_TOUCH_DEV_SN
 #define BYD_TOUCH_DEV_SN                    "CH584-DEV-0001"
 #endif
 
 /* Device long-term identity private key (P-256) for DEV_AUTH_RESP signature.
- * Test key only. Replace with production burned-in key material.
- * Must be 32 bytes, big-endian.
- * Using NIST P-256 test vector (deterministic, guaranteed valid):
- *   d = C49F53960F52D0C2B8E929A8D4F7F54E9F95D79A0AFEB34E82BF27B0F8E6EB9
- *   Q = d*G is a valid P-256 point (confirmed by mbedTLS ecp_use_team_internal)
- */
+ * ⚠️ 生产警告 ⚠️：
+ *   - 测试密钥，仅供开发/烧录后门使用
+ *   - 正式产品必须使用安全烧录方式（JTAG-lock + eFuse 或加密OTP）烧录唯一私钥
+ *   - 私钥不得出现在固件源码或镜像中
+ *   - 设备公钥 (PUB_DEV) 须在出厂前注册到后端系统
+ * 当前使用 NIST P-256 标准测试向量（确定性，可验证）：
+ *   d = C49F53960F52D0C2B8E929A8D4F7F54E9F95D79A0AFEB34E82BF27B0F8E6EB9 */
 #ifndef BYD_TOUCH_DEV_LTSK_D
 #define BYD_TOUCH_DEV_LTSK_D                \
 {                                           \

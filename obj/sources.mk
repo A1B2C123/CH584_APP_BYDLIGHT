@@ -28,8 +28,9 @@ CALLGRAPH_DOT := callgraph.dot \
 # Every subdirectory with source files must be described here
 SUBDIRS := \
 APP \
+Enc \
 HAL \
-HAL/Touch\ Key \
+HAL/Touch_Key \
 LIB \
 Profile \
 Startup \

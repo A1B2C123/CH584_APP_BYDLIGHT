@@ -4,6 +4,7 @@
 #include "touch_utils.h"
 #include "CH585SFR.h"
 #include <stddef.h>
+#include <stdio.h>
 
 uint16_t touch_crc16_modbus(const uint8_t *data, uint16_t len)
 {

@@ -49,7 +49,12 @@ extern void aes256_init(AES256_CTX *ctx, const uint8_t *key);
 extern void aes256_encrypt_block(AES256_CTX *ctx, const uint8_t in[16], uint8_t out[16]);
 #endif
 
-#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+/* Only used by touch_crypto_selftest() here. Core handshake lives in touch_crypto.c. */
+#include "ecc.h"
+#include "ecc_dsa.h"
+#include "sha256.h"
+#elif (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_MBEDTLS_ENABLE)
 /* Only used by touch_crypto_selftest() here. Core handshake lives in touch_crypto.c. */
 #include "mbedtls/ecdsa.h"
 #include "mbedtls/sha256.h"
@@ -376,6 +381,11 @@ static void peripheral_ble_keepalive(void)
     attHandleValueNoti_t noti;
     bStatus_t st;
     uint16_t mtu_now = ATT_MTU_SIZE;
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+    /* Inject BLE timing variance into the entropy pool on every keepalive.
+     * This mixes connection interval jitter into the PRNG state. */
+    touch_crypto_inject_ble_entropy();
+#endif
     if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
        peripheralConnList.connHandle != INVALID_CONNHANDLE)
     {
@@ -485,7 +495,7 @@ static void touch_rng_fill(uint8_t *buf, uint16_t len)
 
 static uint8_t touch_crypto_generate_auth_material_local(void)
 {
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
     uint8_t pid[3];
     uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
     uint8_t sig_len = 0u;
@@ -513,9 +523,37 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
     g_touchSigDevLen = sig_len;
     PRINT("TOUCH AUTH LOCAL: success sig_len=%u\n", (unsigned)sig_len);
     return sig_len;
+#elif (BYD_TOUCH_MBEDTLS_ENABLE)
+    uint8_t pid[3];
+    uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
+    uint8_t sig_len = 0u;
+    uint8_t k_enc[32];
+    touch_fill_pid(pid);
+    PRINT("TOUCH AUTH LOCAL: start sn_len=%u (mbedtls)\n", (unsigned)sn_len);
+    if(touch_crypto_generate_auth_material(&g_touchCrypto,
+                                          g_touchDevLtskD,
+                                          g_touchNonceGw,
+                                          g_touchPubGwEph, g_touchPubGwEphLen,
+                                          BYD_TOUCH_DEV_SN, sn_len,
+                                          pid,
+                                          g_touchNonceDev,
+                                          g_touchPubDevId,
+                                          g_touchPubDevEph,
+                                          g_touchSigDev, (uint8_t)sizeof(g_touchSigDev),
+                                          &sig_len,
+                                          k_enc) == 0u)
+    {
+        PRINT("TOUCH AUTH LOCAL: generate_auth_material failed (mbedtls)\n");
+        return 0u;
+    }
+    tmos_memcpy(g_touchEncKey, k_enc, 32u);
+    g_touchAesInited = 0u;
+    g_touchSigDevLen = sig_len;
+    PRINT("TOUCH AUTH LOCAL: success sig_len=%u (mbedtls)\n", (unsigned)sig_len);
+    return sig_len;
 #else
     touch_rng_fill(g_touchNonceDev, sizeof(g_touchNonceDev));
-    touch_fill_pid(g_touchPubDevId); /* keep deterministic non-zero debug payload */
+    touch_fill_pid(g_touchPubDevId);
     touch_rng_fill(g_touchPubDevEph, sizeof(g_touchPubDevEph));
     g_touchPubDevEph[0] = 0x02u;
     g_touchPubDevId[0] = 0x02u;
@@ -722,13 +760,15 @@ static void touch_event_encrypt_gcm(const uint8_t *plain, uint16_t plain_len,
 
     aes256_encrypt_block(&g_touchAesCtx, h, h); /* H = E(K,0^128) */
     tmos_memcpy(j0, iv, 12);
-    j0[15] = 0x01; /* 96-bit IV fast path */
+    j0[13] = 0x00;
+    j0[14] = 0x00;
+    j0[15] = 0x01;
     tmos_memcpy(ctr, j0, 16);
 
+    /* First block: counter starts at j0+1 = 1 */
+    aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
     while(off < plain_len)
     {
-        gcm_inc32(ctr);
-        aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
         chunk = (uint16_t)((plain_len - off) > 16u ? 16u : (plain_len - off));
         {
             uint16_t i;
@@ -736,6 +776,11 @@ static void touch_event_encrypt_gcm(const uint8_t *plain, uint16_t plain_len,
                 cipher[off + i] = (uint8_t)(plain[off + i] ^ stream[i]);
         }
         off = (uint16_t)(off + chunk);
+        if(off < plain_len)
+        {
+            gcm_inc32(ctr);
+            aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
+        }
     }
 
     off = 0;
@@ -792,6 +837,8 @@ static uint8_t touch_event_decrypt_gcm(const uint8_t *cipher, uint16_t cipher_le
 
     aes256_encrypt_block(&g_touchAesCtx, h, h); /* H = E(K,0^128) */
     tmos_memcpy(j0, iv, 12);
+    j0[13] = 0x00;
+    j0[14] = 0x00;
     j0[15] = 0x01;
     tmos_memcpy(ctr, j0, 16);
 
@@ -825,16 +872,20 @@ static uint8_t touch_event_decrypt_gcm(const uint8_t *cipher, uint16_t cipher_le
             return 0u;
     }
 
-    /* CTR decrypt */
+    /* CTR decrypt: first keystream block pre-computed from j0+1=1 */
+    aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
     off = 0;
     while(off < cipher_len)
     {
-        gcm_inc32(ctr);
-        aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
         chunk = (uint16_t)((cipher_len - off) > 16u ? 16u : (cipher_len - off));
         for(i = 0u; i < chunk; i++)
             plain[off + i] = (uint8_t)(cipher[off + i] ^ stream[i]);
         off = (uint16_t)(off + chunk);
+        if(off < cipher_len)
+        {
+            gcm_inc32(ctr);
+            aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
+        }
     }
 
     return 1u;
@@ -846,7 +897,7 @@ static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payl
     const uint8_t *p_iv = touch_find_tlv(payload, payload_len, TOUCH_TLV_IV, &iv_len);
     const uint8_t *p_tag = touch_find_tlv(payload, payload_len, TOUCH_TLV_TAG, &tag_len);
     const uint8_t *p_c = touch_find_tlv(payload, payload_len, TOUCH_TLV_CIPHER, &c_len);
-    if(!p_iv || !p_tag || !p_c || iv_len != 12u || tag_len != 16u || c_len == 0u || c_len > 16u)
+    if(!p_iv || !p_tag || !p_c || iv_len != 12u || tag_len != 16u || c_len == 0u || c_len > 200u)
         return 0u;
     if(!g_touchSecureReady)
         return 0u;
@@ -858,7 +909,97 @@ static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payl
 #endif /* BYD_TOUCH_CRYPTO_ENABLE - AES-GCM functions */
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+static void touch_crypto_selftest(void)
+{
+    /* Vector source: document short link -> CyberChef AES-GCM decrypt recipe (AAD empty). */
+    static uint8_t ran = 0u;
+    if(ran)
+        return;
+    ran = 1u;
+
+    /* AES-256-GCM decrypt test */
+    {
+        static const uint8_t key[32] = {
+            0x62,0x60,0xC1,0x7E,0x70,0x7D,0xE6,0xCC,0xD0,0x77,0xFD,0x09,0x55,0x79,0xBC,0xEB,
+            0xEB,0xEF,0x28,0x8B,0x73,0x3B,0xBA,0x8D,0x79,0xBA,0x24,0xFE,0x64,0x97,0x7B,0x43
+        };
+        static const uint8_t iv[12] = { 0x05,0x4F,0x01,0x62,0x76,0x52,0x29,0x8B,0x22,0x41,0xB6,0x1D };
+        static const uint8_t tag[16] = { 0x15,0x83,0xD9,0x2E,0x8F,0xFC,0x8C,0x7D,0x2A,0x88,0xD0,0x13,0x31,0x17,0x45,0x0F };
+        static const uint8_t ct[] = {
+            0x67,0x88,0xE6,0xE8,0x45,0xD0,0xF7,0x98,0xCE,0xB2,0x16,0x42,0x54,0xB7,0xEE,0x23,
+            0x18,0xAC,0xAE,0x0C,0xA9,0x82,0x34,0xF3,0xE8,0x73,0xC6,0x2E,0xDE,0x89,0xC2,0x70,
+            0xEB,0x76,0xF8,0x39,0x14,0x7A,0x27,0xF1,0x56,0x63,0xC2,0x01,0x49,0xB2,0xF3,0xE6,
+            0xE2,0xC0,0xFE,0x8E,0xA1,0x9A,0xBF,0x87,0x4B,0x9D,0x40,0x83,0x45,0x40,0x01,0x90,
+            0x3D,0xDB,0xEF,0x0C,0x2B,0xE0,0x02,0x89,0x24,0xBA,0xC0,0x9C,0xC3,0x79,0xA6,0xB1,
+            0x11,0x8C,0x21,0x1D,0xB1,0x2F,0x96,0x92,0x92,0x65,0xE8,0x21,0x87,0x10,0x02,0xEC,
+            0x82,0x1B,0xE9,0xD2,0x1A,0x7D,0x02,0xB6,0xDF,0x1C,0x50,0x2A,0x9D,0x2C,0x58,0xE5,
+            0x27,0xD6,0x19,0x02,0x37,0x7A,0x03,0x01,0x95,0x19,0x38,0x4A,0xE7,0x7F,0x21,0xF6,
+            0x9D,0xEF,0x23,0xD4,0x2F,0x53,0x29,0xF1,0x6D,0x13,0x22,0xD6,0x5E,0x61,0x18,0x95,
+            0xDD,0xB7,0x59,0x71,0xAF,0xC8,0xAD,0xB0,0x49,0x35,0x32,0x81
+        };
+        uint8_t pt[sizeof(ct)];
+        uint8_t ok;
+        uint16_t i;
+
+        tmos_memcpy(g_touchEncKey, key, 32);
+        g_touchAesInited = 0u;
+        ok = touch_event_decrypt_gcm(ct, (uint16_t)sizeof(ct), iv, tag, pt);
+        PRINT("TOUCH CRYPTO SELFTEST: AES-256-GCM decrypt=%u len=%u\n", (unsigned)ok, (unsigned)sizeof(ct));
+        if(ok)
+        {
+            PRINT("TOUCH CRYPTO SELFTEST: PT_HEX=");
+            for(i = 0u; i < (uint16_t)sizeof(ct); i++)
+                PRINT("%02X", (unsigned)pt[i]);
+            PRINT("\n");
+        }
+    }
+
+    /* ECDSA sign+verify sanity test - WCH TinyCrypt version
+     * ⚠️ 安全改进：使用临时生成的测试密钥对，而非真实设备长期私钥(g_touchDevLtskD)
+     * 原因：避免在启动时暴露真实私钥的使用模式，同时验证ECDSA库功能正常 */
+    {
+        int ret;
+        uint8_t hash[32];
+        uint8_t sig[80];
+        uint8_t test_priv[32];  /* 临时测试私钥 */
+        uint8_t test_pub[64];   /* 临时测试公钥（未压缩） */
+        const uint8_t msg[] = { 'B','Y','D','_','T','O','U','C','H' };
+
+        (void)touch_crypto_prepare_session(&g_touchCrypto);
+
+        /* Compute SHA-256 hash using TinyCrypt */
+        {
+            struct tc_sha256_state_struct sha_ctx;
+            tc_sha256_init(&sha_ctx);
+            tc_sha256_update(&sha_ctx, msg, sizeof(msg));
+            tc_sha256_final(hash, &sha_ctx);
+        }
+
+        /* 生成临时测试密钥对（不使用真实设备长期私钥） */
+        if(!uECC_make_key(test_pub, test_priv, uECC_secp256r1()))
+        {
+            PRINT("TOUCH CRYPTO SELFTEST: ECDSA keygen FAIL\n");
+        }
+        else
+        {
+            /* ECDSA sign using temporary test private key */
+            ret = (int)uECC_sign(test_priv, hash, 32, sig, uECC_secp256r1());
+
+            if(ret != 0)
+            {
+                /* ECDSA verify using the corresponding public key */
+                ret = (int)uECC_verify(test_pub, hash, 32, sig, uECC_secp256r1());
+            }
+
+            PRINT("TOUCH CRYPTO SELFTEST: ECDSA sign+verify ret=%d (using temp key)\n", ret);
+
+            /* 清理临时测试密钥 */
+            tmos_memset(test_priv, 0, sizeof(test_priv));
+        }
+    }
+}
+#elif (BYD_TOUCH_MBEDTLS_ENABLE)
 static void touch_crypto_selftest(void)
 {
     /* Vector source: document short link -> CyberChef AES-GCM decrypt recipe (AAD empty). */
@@ -1014,7 +1155,17 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
     {
 #if (BYD_TOUCH_CRYPTO_ENABLE)
         /* TLV: 23(IV12) + 24(TAG16) + 25(CIPHER_N) */
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+        if(touch_crypto_prepare_session(&g_touchCrypto))
+        {
+            /* 使用简单RNG生成IV（基于系统时钟） */
+            touch_rng_fill(iv, sizeof(iv));
+        }
+        else
+        {
+            touch_rng_fill(iv, sizeof(iv));
+        }
+#elif (BYD_TOUCH_MBEDTLS_ENABLE)
         if(touch_crypto_prepare_session(&g_touchCrypto))
         {
             (void)mbedtls_ctr_drbg_random(&g_touchCrypto.ctr_drbg, iv, sizeof(iv));
@@ -1166,7 +1317,7 @@ void Peripheral_Init()
 #if (BYD_TOUCH_CRYPTO_SELFTEST_ENABLE)
     touch_crypto_selftest();
 #endif
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE) || (BYD_TOUCH_MBEDTLS_ENABLE)
     if(touch_crypto_precompute_ephemeral(&g_touchCrypto))
     {
         PRINT("TOUCH CRYPTO: ephemeral keypair pre-generated at boot\n");
@@ -1583,7 +1734,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
             tmos_start_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT, BYD_STATE2_CONNECT_SYNC_DELAY_MS);
 #if (BYD_TOUCH_CRYPTO_ENABLE)
             touch_reset_handshake_state();
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE) || (BYD_TOUCH_MBEDTLS_ENABLE)
             if(g_ephemeralPrecomputed)
                 PRINT("TOUCH CRYPTO: ephemeral keypair ready\n");
             else

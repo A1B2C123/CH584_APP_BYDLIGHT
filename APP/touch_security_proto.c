@@ -99,6 +99,16 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
             return 2u;
     }
 
+    /* 检查并记录可选字段 T=0x22 (车辆识别信息，如denzo/M0yCQJN...) */
+    {
+        uint16_t vehicle_id_len = 0u;
+        const uint8_t *p_vehicle = touch_find_tlv(payload, payload_len, 0x22u, &vehicle_id_len);
+        if(p_vehicle && vehicle_id_len > 0u)
+        {
+            PRINT("GW_INIT: optional vehicle_id present, len=%u\n", (unsigned)vehicle_id_len);
+        }
+    }
+
     memcpy(nonce_gw_out, p_nonce, 16u);
     memcpy(pub_gw_eph_out, p_pub, (size_t)pub_len);
     if(pub_len_out) *pub_len_out = (uint8_t)pub_len;

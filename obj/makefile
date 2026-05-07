@@ -13,8 +13,9 @@ RM := rm -rf
 -include Startup/subdir.mk
 -include Profile/subdir.mk
 -include LIB/subdir.mk
--include HAL/Touch\ Key/subdir.mk
+-include HAL/Touch_Key/subdir.mk
 -include HAL/subdir.mk
+-include Enc/subdir.mk
 -include APP/subdir.mk
 -include subdir.mk
 -include objects.mk

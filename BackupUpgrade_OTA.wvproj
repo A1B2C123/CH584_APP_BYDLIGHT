@@ -165,7 +165,8 @@
 							"${project}/RVMSIS",
 							"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/include",
 							"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/library",
-							"${project}/ThirdParty/mbedtls/port"
+							"${project}/ThirdParty/mbedtls/port",
+							"${project}/Enc"
 						],
 						"include_system_paths": [],
 						"include_files": []

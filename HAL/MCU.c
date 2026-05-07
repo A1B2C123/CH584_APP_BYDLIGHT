@@ -15,7 +15,7 @@
 #include <stdint.h>
 #include "HAL.h"
 #include "LED.h"
-#include "Touch Key/protocol.h"
+#include "Touch_Key/protocol.h"
 #include "mode_control.h"
 #include "peripheral.h"
 #include "CH585SFR.h"

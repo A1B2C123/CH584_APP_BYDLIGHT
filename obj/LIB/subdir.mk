@@ -5,12 +5,15 @@
 
 # Add inputs and outputs from these tool invocations to the build variables 
 S_UPPER_SRCS += \
+../LIB/P256_ECDH_RISCV.S \
 ../LIB/ble_task_scheduler.S 
 
 S_UPPER_DEPS += \
+./LIB/P256_ECDH_RISCV.d \
 ./LIB/ble_task_scheduler.d 
 
 OBJS += \
+./LIB/P256_ECDH_RISCV.o \
 ./LIB/ble_task_scheduler.o 
 
 DIR_OBJS += \

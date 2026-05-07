@@ -58,13 +58,44 @@
 #define TOUCH_TLV_TAG                      0x24u
 #define TOUCH_TLV_CIPHER                   0x25u
 
-/* Error codes (device -> gateway) */
-#define TOUCH_CRYPTO_ERR_SIGNATURE_VERIFY_FAIL 0x01u
-#define TOUCH_CRYPTO_ERR_SUITE_NOT_SUPPORTED   0x02u
-#define TOUCH_CRYPTO_ERR_PUBKEY_FORMAT_ERROR   0x03u
-#define TOUCH_CRYPTO_ERR_DEVICE_NOT_REGISTERED 0x04u
-#define TOUCH_CRYPTO_ERR_HANDSHAKE_INCOMPLETE  0x05u
-#define TOUCH_CRYPTO_ERR_UNKNOWN               0xFFu
+/* Error codes (T=0x02 CRYPTO_ERROR, per protocol spec v1.0)
+ *
+ * 加密协议专用错误码 (T=0x02):
+ *   0x01 - SIGNATURE_VERIFY_FAIL (签名验证失败)
+ *   0x02 - SUITE_NOT_SUPPORTED  (加密套件暂不支持)
+ *   0x03 - PUBKEY_FORMAT_ERROR   (公钥格式错误)   [协议规范值]
+ *   0x04 - DEVICE_NOT_REGISTERED (设备未注册)     [协议规范值]
+ *   0x05 - HANDSHAKE_INCOMPLETE (握手未完成)     [协议规范值]
+ *   0xFF - UNKNOWN_ERROR       (未知错误)
+ *
+ * 通用错误码（T=0x01, 语音/TTS用）：
+ *   0x00 - NULL
+ *   0x01 - EXECUTE_SUCCESS
+ *   0x02 - EXECUTE_FAIL
+ *   0x03 - INSTRUCTION_REPEAT
+ *   0x04 - LOW_BATTERY
+ *   0x05 - UNSUPPORTED
+ *   0x06 - CONDITION_NOT_MET
+ *   0x07 - INVALID_PARAM
+ *   0x08 - DEVICE_ABNORMAL
+ */
+#define TOUCH_CRYPTO_ERR_NULL                     0x00u
+#define TOUCH_CRYPTO_ERR_SUCCESS                  0x01u
+#define TOUCH_CRYPTO_ERR_EXECUTE_FAIL             0x02u
+#define TOUCH_CRYPTO_ERR_INSTRUCTION_REPEAT       0x03u
+#define TOUCH_CRYPTO_ERR_LOW_BATTERY              0x04u
+#define TOUCH_CRYPTO_ERR_UNSUPPORTED              0x05u
+#define TOUCH_CRYPTO_ERR_CONDITION_NOT_MET        0x06u
+#define TOUCH_CRYPTO_ERR_INVALID_PARAM            0x07u
+#define TOUCH_CRYPTO_ERR_DEVICE_ABNORMAL          0x08u
+
+/* 加密协议专用错误码（T=0x02）：与旧版协议 ble+通用加密部分协议++ 保持一致 */
+#define TOUCH_CRYPTO_ERR_SIGNATURE_VERIFY_FAIL    0x01u
+#define TOUCH_CRYPTO_ERR_SUITE_NOT_SUPPORTED      0x02u
+#define TOUCH_CRYPTO_ERR_PUBKEY_FORMAT_ERROR      0x03u  /* 协议规范: 0x03 */
+#define TOUCH_CRYPTO_ERR_DEVICE_NOT_REGISTERED    0x04u  /* 协议规范: 0x04 */
+#define TOUCH_CRYPTO_ERR_HANDSHAKE_INCOMPLETE     0x05u  /* 协议规范: 0x05 */
+#define TOUCH_CRYPTO_ERR_UNKNOWN                  0xFFu
 
 /* Build an ERROR(0x20FF) frame. Returns frame length or 0. */
 uint16_t touch_sec_build_error_frame(uint8_t *out, uint16_t out_max, uint8_t seq, uint8_t err_code);
