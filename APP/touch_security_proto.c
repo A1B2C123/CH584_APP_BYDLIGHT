@@ -1,11 +1,18 @@
 /*
- * Touch security handshake protocol helpers.
+ * Touch security handshake protocol helpers (TLV payloads & frames).
+ *
+ * 宏保护说明：
+ * - BYD_TOUCH_CRYPTO_ENABLE=0 时，所有函数定义不编译（节省Flash）
+ * - BYD_TOUCH_CRYPTO_ENABLE=1 时，文件完整编译
+ * - 无论开关如何，文件始终参与编译，避免链接器找不到符号
  */
 #include "touch_security_proto.h"
 #include "touch_proto.h"
 #include "touch_utils.h"
 
 #include <string.h>
+
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 
 uint16_t touch_sec_build_error_frame(uint8_t *out, uint16_t out_max, uint8_t seq, uint8_t err_code)
 {
@@ -98,3 +105,50 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
     return 1u;
 }
 
+#else  /* BYD_TOUCH_CRYPTO_ENABLE == 0 */
+
+/* 当加密总开关关闭时，提供空桩函数满足链接。
+ * peripheral.c 在 BYD_TOUCH_CRYPTO_ENABLE=0 时不会引用这些符号。 */
+
+uint16_t touch_sec_build_error_frame(uint8_t *out, uint16_t out_max, uint8_t seq, uint8_t err_code)
+{
+    (void)out; (void)out_max; (void)seq; (void)err_code;
+    return 0u;
+}
+
+uint16_t touch_sec_build_dev_cap_resp_frame(uint8_t *out, uint16_t out_max, uint8_t seq, uint8_t suite)
+{
+    (void)out; (void)out_max; (void)seq; (void)suite;
+    return 0u;
+}
+
+uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
+                                             uint8_t seq,
+                                             const uint8_t nonce_dev[16],
+                                             const char *sn, uint16_t sn_len,
+                                             const uint8_t pid[3],
+                                             const uint8_t pub_dev[33],
+                                             const uint8_t pub_dev_eph[33],
+                                             const uint8_t *sig_dev, uint8_t sig_len)
+{
+    (void)out; (void)out_max; (void)seq; (void)nonce_dev; (void)sn; (void)sn_len;
+    (void)pid; (void)pub_dev; (void)pub_dev_eph; (void)sig_dev; (void)sig_len;
+    return 0u;
+}
+
+uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload_len,
+                                        uint8_t expected_suite,
+                                        uint8_t nonce_gw_out[16],
+                                        uint8_t pub_gw_eph_out[65],
+                                        uint8_t *pub_len_out,
+                                        uint8_t *suite_present,
+                                        uint8_t *suite_out)
+{
+    (void)payload; (void)payload_len; (void)expected_suite;
+    (void)nonce_gw_out; (void)pub_gw_eph_out;
+    if(pub_len_out) *pub_len_out = 0u;
+    if(suite_present) *suite_present = 0u;
+    if(suite_out) *suite_out = 0u;
+    return 0u;
+}
+#endif /* BYD_TOUCH_CRYPTO_ENABLE */

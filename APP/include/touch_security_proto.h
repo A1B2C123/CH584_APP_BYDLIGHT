@@ -3,11 +3,18 @@
  *
  * This module only builds/parses handshake payloads/frames.
  * Actual transport (EVENT_Char3Notify) remains in peripheral.c.
+ *
+ * 宏保护说明：
+ * - 当 BYD_TOUCH_CRYPTO_ENABLE=0 时，整个加密协议模块不编译
+ * - 节省Flash空间并避免不必要的依赖
  */
 #ifndef TOUCH_SECURITY_PROTO_H
 #define TOUCH_SECURITY_PROTO_H
 
 #include <stdint.h>
+#include "CONFIG.h"
+
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 
 /* Flags (same meaning as spec examples). */
 #define TOUCH_FLAG_ACK_REQ                 0x80u
@@ -90,5 +97,6 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
                                         uint8_t *suite_present,
                                         uint8_t *suite_out);
 
-#endif /* TOUCH_SECURITY_PROTO_H */
+#endif /* BYD_TOUCH_CRYPTO_ENABLE */
 
+#endif /* TOUCH_SECURITY_PROTO_H */

@@ -2,13 +2,19 @@
  * Touch crypto helpers (ECDH/ECDSA/HKDF session material generation).
  *
  * This module focuses on mbedTLS operations and keeps peripheral.c smaller.
+ *
+ * 宏保护说明：
+ * - 外层: BYD_TOUCH_CRYPTO_ENABLE 控制整个加密模块是否编译
+ * - 内层: BYD_TOUCH_MBEDTLS_ENABLE 控制mbedtls依赖（在CRYPTO_ENABLE=1时生效）
+ * - 关闭 CRYPTO_ENABLE 后，所有加密相关类型和函数声明都不暴露
  */
 #ifndef TOUCH_CRYPTO_H
 #define TOUCH_CRYPTO_H
 
 #include <stdint.h>
-
 #include "CONFIG.h"
+
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
 #include "mbedtls/ecp.h"
@@ -77,5 +83,6 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
  * Returns 1 on success, 0 on failure. */
 uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s);
 
-#endif /* TOUCH_CRYPTO_H */
+#endif /* BYD_TOUCH_CRYPTO_ENABLE */
 
+#endif /* TOUCH_CRYPTO_H */

@@ -18,6 +18,7 @@
 /* 头文件包含 */
 #include "HAL.h"
 #include "mode_control.h"
+#include <math.h>  /* powf() for Gamma correction in breath effect */
 uint16_t Audio_Single_change = 0;  //??led??????λ?? Audio_Single????1
 float RGB_Brightness = 1.0f;     //????
 uint8_t rgb_color_mode_index = 6;     //audio
@@ -396,43 +397,89 @@ void Setting_25Group_RGB(void)  //RGB
 ////////////////////////////////////////effect/////////////////////////////////////////////////////////////////
 
 
-//呼吸灯
+//呼吸灯 - V3.0 动态对比度增强版（解决低亮度无呼吸感问题）
 __attribute__((section(".highcode")))
-void Effect_Breath(void) 
+void Effect_Breath(void)
 {
 
   static uint8_t breath_val = 0;
-	static uint8_t breath_dir = 0;            
-	
-  if (breath_dir == 0) 
+	static uint8_t breath_dir = 0;
+
+  if (breath_dir == 0)
   {
-      if (breath_val > 0) 
+      if (breath_val > 0)
       	breath_val--;
-      else 
+      else
       	breath_dir = 1;
-  } 
-  else 
+  }
+  else
   {
-      if (breath_val < 255) 
+      if (breath_val < 255)
       	breath_val++;
-      else 
+      else
       	breath_dir = 0;
   }
 
 
-   /* RGB_Brightness is already normalized to 0..1 in mode_control.c.
-    * Apply breath waveform on top of base brightness, then optionally boost.
+   /* ★ V3.0 核心改进：动态对比度增强
+    * ================================
+    * 问题：V2.0版本在低亮度下呼吸感弱（只变暗了一点）
+    * 原因：最小保底5%太高 + Gamma不够激进 → 动态范围被压缩
+    *
+    * 解决策略（三管齐下）：
+    *   1. 降低保底线至 2%（几乎看不见但非零）
+    *   2. 使用超增强Gamma (pow(x, 0.333)) 拉大暗部差异
+    *   3. 低亮度时自动提升对比度倍率（动态boost）
     */
    {
        float base = RGB_Brightness;
        float wave = (float)breath_val / 255.0f;
        float boost = (float)BYD_BREATH_BRIGHTNESS_BOOST_PCT / 100.0f;
-       float out = base * wave * boost;
-       if(out > 1.0f)
-           out = 1.0f;
-       if(out < 0.0f)
-           out = 0.0f;
-       RGB_Brightness = out;
+
+       /* 线性计算 */
+       float linear = base * wave * boost;
+
+       /* ★ 改进1：动态对比度增强
+        * 当base很低时，自动提高有效boost系数，
+        * 确保即使5%的基础亮度也能产生明显的明暗变化。
+        *
+        * 公式：effective_boost = 1.0 + (1.0 - base) * 2.0
+        * - base=1.0(100%) → effective_boost=1.0 (不增强)
+        * - base=0.5 (50%)  → effective_boost=2.0 (翻倍)
+        * - base=0.1 (10%)  → effective_boost=2.8 (近3倍)
+        * - base=0.05(5%)   → effective_boost=2.9 (接近3倍)
+        */
+       float dynamic_boost = 1.0f + (1.0f - base) * 2.0f;
+       float enhanced = linear * dynamic_boost;
+
+       /* ★ 改进2：超激进Gamma校正 (指数0.333 = 1/3)
+        * 相比标准Gamma 2.2 (指数0.4545)，使用更强的非线性：
+        * - pow(0.01, 0.333) = 0.215  (提升21倍!)
+        * - pow(0.001, 0.333) = 0.1 (提升100倍!!)
+        *
+        * 这让极微弱的信号也能产生可见的变化。
+        */
+       float gamma_out;
+       if(enhanced > 0.0f)
+           gamma_out = powf(enhanced, 0.333333f);  /* 1/3 超增强 */
+       else
+           gamma_out = 0.0f;
+
+       /* ★ 改进3：极低保底 (仅防止完全熄灭)
+        * 从5%降到2%，允许更深的暗部，
+        * 让呼吸的"低谷"足够暗，形成强烈对比。
+        */
+       const float MIN_VISIBLE_BRIGHTNESS = 0.02f;  /* 仅2%保底（几乎不可见） */
+       if(gamma_out < MIN_VISIBLE_BRIGHTNESS && base > 0.005f)
+           gamma_out = MIN_VISIBLE_BRIGHTNESS;
+
+       /* 范围限制 */
+       if(gamma_out > 1.0f)
+           gamma_out = 1.0f;
+       if(gamma_out < 0.0f)
+           gamma_out = 0.0f;
+
+       RGB_Brightness = gamma_out;
    }
 }
 

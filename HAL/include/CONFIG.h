@@ -318,7 +318,7 @@ typedef  enum{
  * 1 = 启用完整 ECDH/ECDSA/HKDF 握手 + AES-GCM 加密通信
  */
 #ifndef BYD_TOUCH_CRYPTO_ENABLE
-#define BYD_TOUCH_CRYPTO_ENABLE             1
+#define BYD_TOUCH_CRYPTO_ENABLE             0
 #endif
 
 /* 触摸事件上报加密（Event Response1 / 0x00000022） */

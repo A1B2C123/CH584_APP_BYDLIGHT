@@ -1,11 +1,17 @@
 /*
  * Touch crypto helpers (ECDH/ECDSA/HKDF session material generation).
+ *
+ * 宏保护说明：
+ * - BYD_TOUCH_CRYPTO_ENABLE=0 时，所有函数定义不编译（节省Flash）
+ * - BYD_TOUCH_CRYPTO_ENABLE=1 时，文件完整编译（含mbedtls路径）
+ * - 无论开关如何，文件始终参与编译，避免链接器找不到符号
  */
 #include "touch_crypto.h"
 
 #include <string.h>
 
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+/* mbedtls 只在加密启用时需要，始终在文件顶部引入一次 */
+#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_MBEDTLS_ENABLE)
 #include "mbedtls/ecdh.h"
 #include "mbedtls/ecdsa.h"
 #include "mbedtls/sha256.h"
@@ -13,6 +19,8 @@
 #include "mbedtls/md.h"
 #include "mbedtls/private_access.h"
 #endif
+
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 
 static touch_keepalive_fn s_keepalive_cb = NULL;
 static uint32_t s_keepalive_call_cnt = 0u;
@@ -46,10 +54,10 @@ static void touch_fill_pid_default(uint8_t pid[3])
 #endif
 }
 
+#if (BYD_TOUCH_MBEDTLS_ENABLE)
 __attribute__((section(".highcode")))
 uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 {
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
     int ret;
     if(!s)
         return 0u;
@@ -69,11 +77,14 @@ uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
     s->inited = 1u;
     s->ltsk_pub_cached = 0u;
     return 1u;
+}
 #else
+uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
+{
     (void)s;
     return 0u;
-#endif
 }
+#endif
 
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
 __attribute__((section(".highcode")))
@@ -92,11 +103,10 @@ uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
     return 1u;
 }
 #else
-__attribute__((section(".highcode")))
 uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
 {
     (void)s;
-    return 1u;
+    return 0u;
 }
 #endif
 
@@ -115,59 +125,52 @@ static uint8_t touch_crypto_load_device_ltsk(touch_crypto_session_t *s, const ui
     ret = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &s->dev_ltsk, dev_ltsk_d, 32);
     if(ret != 0)
     {
-        PRINT("CRYPTO AUTH: load ltsk read_key failed ret=%d\n", ret);
+        PRINT("CRYPTO LOAD_LTSK: FAIL read_key ret=%d (ECP feature unavailable or bad key)\n", ret);
         return 0u;
     }
+    PRINT("CRYPTO LOAD_LTSK: read_key ok\n");
 
     /*
-     * Optimization: Use cached public key Q if available.
-     * Device LTSK is fixed per device, so Q = d*G only needs to be computed once.
-     * This saves ~5-6 seconds on subsequent handshakes.
+     * mbedtls_ecp_read_key may or may not compute Q = d*G internally depending on
+     * the curve implementation.  Validate that Q is a valid (non-infinity) point.
+     * If Q is at infinity, recompute Q = d*G using a freshly initialized group.
      */
-    if(s->ltsk_pub_cached)
+    if(mbedtls_ecp_is_zero(&s->dev_ltsk.MBEDTLS_PRIVATE(Q)) == 1)
     {
-        PRINT("CRYPTO LOAD_LTSK: using cached Q (skip ecp_mul ~5-6s)\n");
-        ret = mbedtls_ecp_copy(&s->dev_ltsk.MBEDTLS_PRIVATE(Q), &s->ltsk_pub_q);
-        if(ret != 0)
+        /* Q was left at infinity by read_key: need to compute Q = d*G explicitly. */
+        mbedtls_ecp_group grp_fresh;
+        mbedtls_ecp_point Q_fresh;
+        mbedtls_ecp_group_init(&grp_fresh);
+        mbedtls_ecp_point_init(&Q_fresh);
+        ret = mbedtls_ecp_group_load(&grp_fresh, MBEDTLS_ECP_DP_SECP256R1);
+        if(ret == 0)
         {
-            PRINT("CRYPTO AUTH: load ltsk ecp_copy cached Q failed ret=%d\n", ret);
-            s->ltsk_pub_cached = 0u;
+            /* Use the ephemeral key's CTR_DRBG which is already seeded and shares entropy. */
+            ret = mbedtls_ecp_mul(&grp_fresh, &Q_fresh,
+                                   &s->dev_ltsk.MBEDTLS_PRIVATE(d),
+                                   &grp_fresh.G,
+                                   mbedtls_ctr_drbg_random, &s->ctr_drbg);
+        }
+        if(ret == 0)
+        {
+            ret = mbedtls_ecp_copy(&s->dev_ltsk.MBEDTLS_PRIVATE(Q), &Q_fresh);
+            PRINT("CRYPTO LOAD_LTSK: Q=dG via fresh grp_fresh ret=%d\n", ret);
         }
         else
         {
-            touch_crypto_keepalive();
-            PRINT("CRYPTO AUTH: load ltsk Q from cache ok\n");
-            return 1u;
+            PRINT("CRYPTO LOAD_LTSK: Q=dG via grp_fresh FAILED ret=%d\n", ret);
+        }
+        mbedtls_ecp_point_free(&Q_fresh);
+        mbedtls_ecp_group_free(&grp_fresh);
+        if(ret != 0)
+        {
+            PRINT("CRYPTO LOAD_LTSK: FAIL Q recompute ret=%d\n", ret);
+            return 0u;
         }
     }
-
-    /* Cache miss or copy failed: compute Q = d * G */
-    PRINT("CRYPTO LOAD_LTSK: computing Q=d*G (cache miss)...\n");
-
-    /*
-     * Some builds may leave Q at infinity after read_key(raw d).
-     * Recompute Q = d * G explicitly to ensure PUB_DEV export is valid.
-     *
-     * Optimization: Use grp directly from keypair to avoid extra copy.
-     * The generator point G is already embedded in the group structure.
-     */
-    ret = mbedtls_ecp_mul(&s->dev_ltsk.MBEDTLS_PRIVATE(grp),
-                          &s->dev_ltsk.MBEDTLS_PRIVATE(Q),
-                          &s->dev_ltsk.MBEDTLS_PRIVATE(d),
-                          &s->dev_ltsk.MBEDTLS_PRIVATE(grp).G,
-                          mbedtls_ctr_drbg_random, &s->ctr_drbg);
-    if(ret != 0)
+    else
     {
-        PRINT("CRYPTO AUTH: load ltsk ecp_mul(Q=dG) failed ret=%d\n", ret);
-        return 0u;
-    }
-    PRINT("CRYPTO LOAD_LTSK: ecp_mul success, checking if Q is zero/infinity...\n");
-    touch_crypto_keepalive();
-
-    if(mbedtls_ecp_is_zero(&s->dev_ltsk.MBEDTLS_PRIVATE(Q)) == 1)
-    {
-        PRINT("CRYPTO AUTH: load ltsk invalid Q(infinity) - KEY MAY BE INVALID!\n");
-        return 0u;
+        PRINT("CRYPTO LOAD_LTSK: Q already valid (read_key computed it), skipping explicit mul\n");
     }
 
     /* Cache the computed public key for future use */
@@ -182,7 +185,7 @@ static uint8_t touch_crypto_load_device_ltsk(touch_crypto_session_t *s, const ui
         PRINT("CRYPTO LOAD_LTSK: warning - failed to cache Q (ret=%d), will recompute next time\n", ret);
     }
 
-    PRINT("CRYPTO AUTH: load ltsk Q recomputed ok (valid public key)\n");
+    PRINT("CRYPTO LOAD_LTSK: done, ltsk_pub_cached=%u\n", (unsigned)s->ltsk_pub_cached);
     return 1u;
 }
 #endif
@@ -339,24 +342,79 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         goto fail_mbed;
     }
     /* Protocol spec: PUB_GW_EPH may be compressed (33B, 0x02/0x03 prefix) or uncompressed (65B, 0x04 prefix). */
+    PRINT("CRYPTO AUTH: reading PUB_GW_EPH len=%u first_byte=0x%02X\n",
+          (unsigned)pub_gw_eph_len, (unsigned)pub_gw_eph[0]);
     ret = mbedtls_ecp_point_read_binary(&peer.MBEDTLS_PRIVATE(grp), &peer.MBEDTLS_PRIVATE(Q), pub_gw_eph, pub_gw_eph_len);
+    PRINT("CRYPTO AUTH: read_binary ret=%d\n", ret);
     if(ret != 0)
     {
         PRINT("CRYPTO AUTH: FAIL read_pub_gw_eph ret=%d\n", ret);
         goto fail_mbed;
     }
+    /* Dump peer.Q coordinates to verify read_binary actually stored correct values */
+    {
+        mbedtls_ecp_point *pq = &peer.MBEDTLS_PRIVATE(Q);
+        int z_is_zero = mbedtls_mpi_cmp_int(&pq->MBEDTLS_PRIVATE(Z), 0) == 0;
+        size_t xbits = mbedtls_mpi_bitlen(&pq->MBEDTLS_PRIVATE(X));
+        size_t ybits = mbedtls_mpi_bitlen(&pq->MBEDTLS_PRIVATE(Y));
+        size_t zbits = mbedtls_mpi_bitlen(&pq->MBEDTLS_PRIVATE(Z));
+        PRINT("CRYPTO AUTH: peer.Q after read_binary:\n");
+        PRINT("  Z==0(point at infinity): %s\n", z_is_zero ? "YES! BUG!" : "no");
+        PRINT("  X bits=%u Y bits=%u Z bits=%u\n",
+              (unsigned)xbits, (unsigned)ybits, (unsigned)zbits);
+    }
+    /* Verify peer.Q is valid in its own group */
+    {
+        int chk2 = mbedtls_ecp_check_pubkey(&peer.MBEDTLS_PRIVATE(grp), &peer.MBEDTLS_PRIVATE(Q));
+        PRINT("CRYPTO AUTH: peer.Q check (in peer.grp) ret=%d %s\n", chk2, chk2==0?"OK":"FAIL");
+    }
     ret = mbedtls_ecdh_get_params(&ecdh, &peer, MBEDTLS_ECDH_THEIRS);
+    PRINT("CRYPTO AUTH: ecdh_get_params theirs ret=%d\n", ret);
     if(ret != 0)
     {
         PRINT("CRYPTO AUTH: FAIL ecdh_get_params theirs ret=%d\n", ret);
         goto fail_mbed;
     }
 
-    /* Dense keepalive before ECDH to survive the ~15s shared secret computation.
-     * Send multiple times to fully refresh BLE supervision timer before the long operation.
-     * Strategy: burst 3 packets with minimal delay to maximize timeout window utilization. */
+    /* Diagnostic: verify all ECDH inputs BEFORE calc_secret to identify which param is bad */
+    {
+        int chk;
+        mbedtls_ecp_group *grp_ptr = &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(grp);
+        mbedtls_ecp_point *qp_ptr = &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(Qp);
+        PRINT("CRYPTO AUTH: ECDH pre-check:\n");
+        chk = mbedtls_ecp_check_privkey(grp_ptr, &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(d));
+        PRINT("  ours.d (privkey) check: ret=%d %s\n", chk, chk==0?"OK":"FAIL");
+        chk = mbedtls_ecp_check_pubkey(grp_ptr, &ecdh.MBEDTLS_PRIVATE(ctx).MBEDTLS_PRIVATE(mbed_ecdh).MBEDTLS_PRIVATE(Q));
+        PRINT("  ours.Q (pubkey) check: ret=%d %s\n", chk, chk==0?"OK":"FAIL");
+        chk = mbedtls_ecp_check_pubkey(grp_ptr, qp_ptr);
+        PRINT("  theirs.Qp (pubkey) check: ret=%d %s\n", chk, chk==0?"OK":"FAIL");
+        PRINT("  grp.id=%d pbits=%u nbits=%u\n",
+              (int)grp_ptr->id,
+              (unsigned)grp_ptr->pbits,
+              (unsigned)grp_ptr->nbits);
+        /* Dump Qp.X first 8 bytes to verify it's really P-256 G point */
+        {
+            mbedtls_mpi *Xp = &qp_ptr->MBEDTLS_PRIVATE(X);
+            size_t nlimbs = (size_t)Xp->MBEDTLS_PRIVATE(n);
+            if(nlimbs > 0u)
+            {
+                uint32_t top = (uint32_t)(Xp->MBEDTLS_PRIVATE(p)[nlimbs - 1u]);
+                uint32_t lo = (nlimbs >= 2u) ? (uint32_t)(Xp->MBEDTLS_PRIVATE(p)[nlimbs - 2u]) : 0u;
+                PRINT("  Qp.X top8: %02X %02X %02X %02X %02X %02X %02X %02X\n",
+                      (unsigned)((top >> 24) & 0xFF), (unsigned)((top >> 16) & 0xFF),
+                      (unsigned)((top >> 8) & 0xFF), (unsigned)(top & 0xFF),
+                      (unsigned)((lo >> 24) & 0xFF), (unsigned)((lo >> 16) & 0xFF),
+                      (unsigned)((lo >> 8) & 0xFF), (unsigned)(lo & 0xFF));
+            }
+            else
+            {
+                PRINT("  Qp.X: EMPTY (zero limbs!)\n");
+            }
+        }
+    }
+
     touch_crypto_keepalive();
-    PRINT("CRYPTO AUTH: starting ECDH calc_secret (expect ~10-16s)...\n");
+    PRINT("CRYPTO AUTH: starting ECDH calc_secret...\n");
     touch_crypto_keepalive();  /* Second burst before entering long computation */
     touch_crypto_keepalive();  /* Third burst - final refresh */
 
@@ -478,11 +536,14 @@ fail_mbed:
     mbedtls_ecdh_free(&ecdh);
     return 0u;
 #else
+    /* BYD_TOUCH_CRYPTO_ENABLE=1 but BYD_TOUCH_MBEDTLS_ENABLE=0:
+     * stub that always fails so the linker is happy. */
     (void)s; (void)dev_ltsk_d; (void)nonce_gw; (void)pub_gw_eph; (void)pub_gw_eph_len;
     (void)sn; (void)sn_len; (void)pid;
-    (void)nonce_dev_out; (void)pub_dev_out; (void)pub_dev_eph_out; (void)sig_dev_out; (void)sig_dev_out_max;
-    (void)sig_len_out; (void)k_enc_out;
+    (void)nonce_dev_out; (void)pub_dev_out; (void)pub_dev_eph_out;
+    (void)sig_dev_out; (void)sig_dev_out_max; (void)sig_len_out; (void)k_enc_out;
     return 0u;
 #endif
 }
 
+#endif /* BYD_TOUCH_CRYPTO_ENABLE */

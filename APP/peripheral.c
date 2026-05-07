@@ -16,8 +16,10 @@
 #include "CONFIG.h"
 #include "touch_utils.h"
 #include "touch_proto.h"
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 #include "touch_security_proto.h"
 #include "touch_crypto.h"
+#endif
 #include "CH58x_common.h"
 #include "CH585SFR.h"
 #include "devinfoservice.h"
@@ -39,13 +41,15 @@
 #include "byd_ota.h"
 #include "devinfo_service.h"
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 typedef struct {
     uint32_t rk[4 * (14 + 1)];
 } AES256_CTX;
 extern void aes256_init(AES256_CTX *ctx, const uint8_t *key);
 extern void aes256_encrypt_block(AES256_CTX *ctx, const uint8_t in[16], uint8_t out[16]);
+#endif
 
-#if (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_MBEDTLS_ENABLE)
 /* Only used by touch_crypto_selftest() here. Core handshake lives in touch_crypto.c. */
 #include "mbedtls/ecdsa.h"
 #include "mbedtls/sha256.h"
@@ -158,10 +162,13 @@ static uint8_t g_otaStatus = 0; // 0=Not in ota, 1=In ota
 static uint8_t g_brightness = 65; // 亮度百分比 0~100
 static uint8_t g_touchSlideDirection = 0; // 0=下滑, 1=上滑
 static uint8_t g_touchSlideSteps = 0; // 1~6
-static uint8_t g_touchEvent = 0; // 触摸事件类型
-static uint8_t g_touchEventValue = 0; // 触摸事件值
 static uint8_t g_state2SyncSeq = 0; // State2 同步序号
 static uint8_t g_touchFrameSeq = 0; // 触摸事件帧序号
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+static uint8_t g_touchEvent = 0; // 触摸事件类型
+static uint8_t g_touchEventValue = 0; // 触摸事件值
+#endif
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 static uint8_t g_touchSecureReady = 0; // 收到 AUTH_RESULT 成功后置 1
 static uint8_t g_touchAesInited = 0;
 static uint32_t g_touchIvCounter = 1;
@@ -180,7 +187,6 @@ static uint8_t g_touchHandshakeDone = 0;
 
 static touch_crypto_session_t g_touchCrypto = {0};
 
-#if (BYD_TOUCH_CRYPTO_ENABLE)
 static uint8_t  g_handshakePending = 0;
 static uint8_t  g_handshakeSeq = 0;
 static uint8_t  g_handshakePayload[128];
@@ -350,6 +356,7 @@ static void modegroup1_fanout_notify_step(void);
 /* touch_parse_frame_header is provided by touch_proto.c */
 /* touch_find_tlv is provided by touch_utils.c */
 /* touch_build_frame is provided by touch_proto.c */
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 static void touch_send_crypto_error(uint8_t seq, uint8_t err_code);
 static void touch_send_dev_cap_resp(uint8_t seq);
 static void touch_send_dev_auth_resp(uint8_t seq);
@@ -357,6 +364,7 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
 static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payload_len, uint8_t *plain, uint16_t *plain_len);
 static uint8_t touch_crypto_generate_auth_material_local(void);
 static void touch_crypto_selftest(void);
+#endif
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 /* Keepalive: send minimal Notify to refresh BLE link supervision timer during long crypto ops.
  * Primary: MODEGROUP1 CHAR1 (0x000D) - used by car machine (production).
@@ -431,15 +439,14 @@ static void touch_fill_pid(uint8_t pid[3])
 #endif
 }
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 static void touch_reset_handshake_state(void)
 {
     g_touchSecureReady = 0u;
     g_touchHandshakeDone = 0u;
-#if (BYD_TOUCH_CRYPTO_ENABLE)
     g_handshakePending = 0u;
     g_handshakeSeq = 0u;
     g_handshakePayloadLen = 0u;
-#endif
     tmos_memset(g_touchNonceGw, 0, sizeof(g_touchNonceGw));
     tmos_memset(g_touchNonceDev, 0, sizeof(g_touchNonceDev));
     tmos_memset(g_touchPubGwEph, 0, sizeof(g_touchPubGwEph));
@@ -527,10 +534,9 @@ static void touch_send_dev_auth_resp(uint8_t seq)
     uint8_t out[240];
     uint16_t n;
 
-#if (BYD_TOUCH_CRYPTO_ENABLE)
     PRINT("TOUCH AUTH RESP: register keepalive callback\n");
     touch_crypto_set_keepalive_callback(peripheral_ble_keepalive);
-#endif
+
     sig_len = touch_crypto_generate_auth_material_local();
 
     touch_fill_pid(pid);
@@ -568,7 +574,9 @@ static void touch_send_dev_auth_resp(uint8_t seq)
               (unsigned)seq, (unsigned)sig_len);
     }
 }
+#endif /* BYD_TOUCH_CRYPTO_ENABLE - handshake/auth functions */
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len, uint8_t seq)
 {
     /* Debug: dump first 32 bytes of raw payload so we can see what device actually received */
@@ -631,7 +639,9 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
 #endif
     return 1u;
 }
+#endif /* BYD_TOUCH_CRYPTO_ENABLE - touch_handle_gw_init */
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
 static void xor_block_16(uint8_t out[16], const uint8_t a[16], const uint8_t b[16])
 {
     uint8_t i;
@@ -845,6 +855,7 @@ static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payl
     *plain_len = c_len;
     return 1u;
 }
+#endif /* BYD_TOUCH_CRYPTO_ENABLE - AES-GCM functions */
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 #if (BYD_TOUCH_MBEDTLS_ENABLE)
@@ -951,8 +962,10 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
     uint16_t i;
     uint8_t seq;
 
+#if (BYD_TOUCH_CRYPTO_ENABLE)
     g_touchEvent = eventType;
     g_touchEventValue = eventValue;
+#endif
 
     if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
         return;
@@ -2576,6 +2589,7 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 
             if(len >= 14u && newValue[0] == TOUCH_FRM_HDR0 && newValue[1] == TOUCH_FRM_HDR1 && newValue[2] == TOUCH_FRM_HDR2)
             {
+#if (BYD_TOUCH_CRYPTO_ENABLE)
                 uint8_t flags = 0u;
                 uint8_t seq = 0u;
                 uint16_t opcode = 0u;
@@ -2593,7 +2607,6 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 {
                     touch_send_dev_cap_resp(seq);
                 }
-#if (BYD_TOUCH_CRYPTO_ENABLE)
                 else if(opcode == TOUCH_OP_GW_INIT_CHL)
                 {
                     if(!touch_handle_gw_init(payload, payload_len, seq))
@@ -2635,11 +2648,11 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                         PRINT("EVENT Request1 plaintext payload len=%u\n", (unsigned)payload_len);
                     }
                 }
-#endif
                 else
                 {
                     touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
                 }
+#endif
             }
             else
             {
