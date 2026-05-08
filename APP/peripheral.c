@@ -438,7 +438,7 @@ static void touch_send_crypto_error(uint8_t seq, uint8_t err_code)
     uint8_t out[32];
     uint16_t n = touch_sec_build_error_frame(out, sizeof(out), seq, err_code);
     if(n > 0u)
-        EVENT_Char1Notify(out, n);
+        EVENT_Char3Notify(out, n);
 }
 
 static void touch_send_dev_cap_resp(uint8_t seq)
@@ -446,7 +446,7 @@ static void touch_send_dev_cap_resp(uint8_t seq)
     uint8_t out[32];
     uint16_t n = touch_sec_build_dev_cap_resp_frame(out, sizeof(out), seq, BYD_TOUCH_CRYPTO_SUITE);
     if(n > 0u)
-        EVENT_Char1Notify(out, n);
+        EVENT_Char3Notify(out, n);
 }
 
 static void touch_rng_fill(uint8_t *buf, uint16_t len)
@@ -571,8 +571,8 @@ static void touch_send_dev_auth_resp(uint8_t seq)
         if(n > dump_len)
             PRINT(" ..(%u)", (unsigned)(n - dump_len));
         PRINT("\n");
-        EVENT_Char1Notify(out, n);
-        PRINT("⭐ HANDSHAKE COMPLETE: DEV_AUTH_RESP sent (%u bytes), waiting for AUTH_RESULT...\n", (unsigned)n);
+        EVENT_Char3Notify(out, n);
+        PRINT("HANDSHAKE COMPLETE: DEV_AUTH_RESP sent via Char3 (%u bytes)\n", (unsigned)n);
         PRINT("⭐ WARNING: If disconnect occurs within ~1-2s, supervision timeout is too short!\n");
     }
     else
@@ -1191,7 +1191,7 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
 
     PRINT("EVENT frame notify: seq=%u len=%u tv_len=%u enc=%u crc=0x%04X\n",
           (unsigned)seq, (unsigned)frameLen, (unsigned)outLen, (unsigned)use_encrypt, (unsigned)crc);
-    EVENT_Char1Notify(frameBuf, frameLen);
+    EVENT_Char3Notify(frameBuf, frameLen);
 }
 
 void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps)

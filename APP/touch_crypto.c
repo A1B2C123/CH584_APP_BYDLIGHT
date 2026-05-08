@@ -610,6 +610,7 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         return 0u;
     }
     PRINT("CRYPTO AUTH: ECDH shared secret ok (32 bytes)\n");
+    { uint8_t _i; PRINT("CRYPTO AUTH: SHARED_SECRET="); for(_i=0;_i<32;_i++) PRINT("%02X",shared_secret[_i]); PRINT("\n"); }
     touch_crypto_keepalive();
 
     /* ===== 步骤5: 派生会话密钥 k_enc (HKDF-SHA256) ===== */
