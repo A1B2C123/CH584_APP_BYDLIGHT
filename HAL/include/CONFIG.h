@@ -329,6 +329,27 @@ typedef  enum{
 #define BYD_TOUCH_WCH_CRYPTO_ENABLE         1
 #endif
 
+/* ECDSA 签名格式选择（协议手册要求 ASN.1 DER 编码）：
+ *
+ * ⚠️⚠️⚠️ 重要：必须与网关 SDK 的验证逻辑一致！⚠️⚠️⚠️
+ *
+ * 协议规范 (ble+通用加密部分协议++ v1.0, 第5/22页) 明确要求:
+ *   "算法：ASN.1 DER编码"
+ *
+ * Java 标准 Signature API (SHA256withECDSA) 默认输出 DER 格式。
+ * 如果网关使用 Java/C# 标准库验证签名，必须设为 1 (DER)。
+ *
+ * TinyCrypt uECC_sign() 原始输出 RAW 格式 (64B: R[32] || S[32])。
+ * 如果网关也使用 TinyCrypt 或兼容 RAW 的库，可以设为 0。
+ *
+ * 格式对比:
+ *   DER (~70-72B): 30 [len] 02 [R_len] [R] 02 [S_len] [S]
+ *   RAW (64B):     R[32 bytes] || S[32 bytes]
+ */
+#ifndef BYD_TOUCH_ECDSA_DER_FORMAT
+#define BYD_TOUCH_ECDSA_DER_FORMAT          1  /* ★ 生产固件必须为 1 (DER) ★ */
+#endif
+
 /* mbedTLS-based handshake and key derivation (已废弃，将被移除)：
  * 0 = 禁用mbedtls，使用原厂加密库
  * 1 = enable mbedTLS ECDH/ECDSA/HKDF flow for Event security protocol
@@ -359,10 +380,28 @@ typedef  enum{
 #define BYD_OTA_REPORT_TRIGGER_REBOOT       1
 #endif
 
-/* 调试会话密钥（32B，AES-256-GCM）。正式版本须由握手派生 k_enc，此值仅作测试用途。
- * WARNING: 此宏仅供测试/开发使用。生产固件必须通过 ECDH+HKDF 握手派生的 k_enc 初始化
- * g_touchEncKey，且 BYD_TOUCH_EVENT_AES256_KEY 应在编译时被设为全零或直接删除。 */
+/* 调试会话密钥（32B，AES-256-GCM）。
+ *
+ * ⚠️⚠️⚠️ 生产环境安全警告 ⚠️⚠️⚠️
+ *
+ * 【生产模式】（当前配置 - 安全）
+ *   此值必须为全零 (0x00*32)。
+ *   实际加密密钥 k_enc 由 ECDH+HKDF 握手动态派生，
+ *   在握手成功后写入 g_touchEncKey[]。
+ *
+ * 【开发/测试模式】（不安全，仅限调试）
+ *   如需使用固定测试密钥，请取消下方注释并修改值。
+ *   警告：使用硬编码密钥会导致所有设备共享同一密钥！
+ */
 #ifndef BYD_TOUCH_EVENT_AES256_KEY
+#define BYD_TOUCH_EVENT_AES256_KEY          \
+{                                           \
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
+    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00 \
+}
+/* [开发用] 测试密钥（取消注释以启用，生产固件严禁使用！）:
 #define BYD_TOUCH_EVENT_AES256_KEY          \
 {                                           \
     0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,\
@@ -370,13 +409,25 @@ typedef  enum{
     0x10,0x21,0x32,0x43,0x54,0x65,0x76,0x87,\
     0x98,0xA9,0xBA,0xCB,0xDC,0xED,0xFE,0x0F \
 }
+*/
 #endif
 
 /* 生产固件密钥存在模式：
- * 1 = 使用编译时硬编码密钥（仅供测试/烧录后门密钥）
- * 0 = 密钥在首次握手时由 ECDH+HKDF 派生（生产模式，生产固件必须设为0） */
+ *
+ * ⚠️⚠️⚠️ 生产环境必须设为 0 ⚠️⚠️⚠️
+ *
+ * 0 = 【生产模式】密钥在首次握手时由 ECDH+HKDF 动态派生（安全）
+ *     - 每次连接生成唯一会话密钥
+ *     - 具备前向安全性(PFS)
+ *     - 所有设备不共享相同密钥
+ *
+ * 1 = 【测试模式】使用编译时硬编码密钥 BYD_TOUCH_EVENT_AES256_KEY（不安全）
+ *     - 所有设备共享同一固定密钥
+ *     - 无前向安全性
+ *     - 仅限开发调试使用！
+ */
 #ifndef BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY
-#define BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY   1
+#define BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY   0  /* ★ 生产固件必须为 0 ★ */
 #endif
 
 /* Event security capability suite (fixed by protocol examples). */
@@ -384,12 +435,13 @@ typedef  enum{
 #define BYD_TOUCH_CRYPTO_SUITE              0x01u
 #endif
 
-/* 自动触发加密握手测试（无车机环境用手机App测试）：
- * 1 = 连接建立后自动触发一次测试握手
- * 0 = 禁用自动触发，需要手动调用 touch_trigger_test_handshake()
- * 测试向量硬编码在 peripheral.c 的 s_test_gw_pubkey_compressed / s_test_gw_nonce */
+/* [已废弃] 自动触发加密握手测试（无车机环境用手机App测试）
+ * 原功能: 连接建立后自动触发一次测试握手
+ * 当前状态: 此宏已不再使用，相关逻辑已移除
+ * 保留此定义仅为向后兼容，实际无效
+ * 如需测试握手，请使用 touch_trigger_test_handshake() 手动触发 */
 #ifndef BYD_TOUCH_CRYPTO_TEST_AUTO_TRIGGER
-#define BYD_TOUCH_CRYPTO_TEST_AUTO_TRIGGER   1
+#define BYD_TOUCH_CRYPTO_TEST_AUTO_TRIGGER   0  /* 已禁用 - 功能已移除 */
 #endif
 
 /* 开机加密自测（AES-256-GCM + ECDSA sign+verify）：
@@ -408,13 +460,30 @@ typedef  enum{
 #endif
 
 /* Device long-term identity private key (P-256) for DEV_AUTH_RESP signature.
- * ⚠️ 生产警告 ⚠️：
- *   - 测试密钥，仅供开发/烧录后门使用
- *   - 正式产品必须使用安全烧录方式（JTAG-lock + eFuse 或加密OTP）烧录唯一私钥
- *   - 私钥不得出现在固件源码或镜像中
- *   - 设备公钥 (PUB_DEV) 须在出厂前注册到后端系统
- * 当前使用 NIST P-256 标准测试向量（确定性，可验证）：
- *   d = C49F53960F52D0C2B8E929A8D4F7F54E9F95D79A0AFEB34E82BF27B0F8E6EB9 */
+ *
+ * ⚠️⚠️⚠️ 致命安全警告 ⚠️⚠️⚠️
+ *
+ * 【当前值】NIST P-256 标准测试向量（公开已知，仅用于开发验证）
+ *   d = C49F53960F52D0C2B8E929A8D4F7F54E9F95D79A0AFEB34E82BF27B0F8E6EB9
+ *
+ * ⚠️ 此密钥已在公开文档中发布，任何人都可推导对应公钥并伪造签名！
+ *
+ * 【生产环境要求】
+ *   ✅ 必须使用安全烧录方式注入唯一私钥：
+ *     - 方案A: JTAG-lock + eFuse/OTP 一次性编程
+ *     - 方案B: 安全启动 + 加密Flash分区
+ *     - 方案C: 生产线烧录工具动态写入（不编译进固件）
+ *
+ *   ❌ 绝对禁止：
+ *     - 将真实私钥硬编码在源码中
+ *     - 在版本控制系统中提交私钥
+ *     - 多个设备共享同一私钥
+ *
+ *   ✅ 出厂前必须完成：
+ *     - 将对应公钥(PUB_DEV)注册到网关后端系统
+ *     - 建立设备SN与公钥的绑定关系
+ *     - 测试签名验证流程
+ */
 #ifndef BYD_TOUCH_DEV_LTSK_D
 #define BYD_TOUCH_DEV_LTSK_D                \
 {                                           \
@@ -423,6 +492,7 @@ typedef  enum{
     0x9F,0x95,0xD7,0x9A,0x0A,0xFE,0xB3,0x4E,\
     0x82,0xBF,0x27,0xB0,0xF8,0xE6,0xEB,0x99 \
 }
+/* ★★★ 生产固件部署前必须替换为真实设备唯一私钥！★★★ */
 #endif
 
 /* 麦克风拾音灵敏度（软件增益）：

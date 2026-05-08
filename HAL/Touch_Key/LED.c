@@ -678,7 +678,7 @@ void Audio_light_side_To_middle(void)
  * @return  none
  */
 void HAL_LedInit(void)
-{	
+{
 #if (BYD_FEATURE_RGB_ENABLE)
     /* Initialize all LEDs to OFF */
     GPIOA_ModeCfg(CH59X_DET_PIN, GPIO_ModeIN_Floating);

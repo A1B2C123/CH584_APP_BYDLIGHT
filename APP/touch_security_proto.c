@@ -99,10 +99,12 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
             return 2u;
     }
 
-    /* 检查并记录可选字段 T=0x22 (车辆识别信息，如denzo/M0yCQJN...) */
+    /* 检查并记录可选字段 T=0x0E (车辆识别信息，如denzo/M0yCQJN...)
+     * 协议规范值: T=0x0E (ble+通用加密部分协议++ v1.0)
+     */
     {
         uint16_t vehicle_id_len = 0u;
-        const uint8_t *p_vehicle = touch_find_tlv(payload, payload_len, 0x22u, &vehicle_id_len);
+        const uint8_t *p_vehicle = touch_find_tlv(payload, payload_len, 0x0Eu, &vehicle_id_len);
         if(p_vehicle && vehicle_id_len > 0u)
         {
             PRINT("GW_INIT: optional vehicle_id present, len=%u\n", (unsigned)vehicle_id_len);
@@ -113,6 +115,27 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
     memcpy(pub_gw_eph_out, p_pub, (size_t)pub_len);
     if(pub_len_out) *pub_len_out = (uint8_t)pub_len;
     return 1u;
+}
+
+uint16_t touch_build_auth_ack_frame(uint8_t *out, uint16_t out_max, uint8_t seq)
+{
+    /* AUTH_RESULT ACK响应帧
+     * Payload: 空或最小TLV（T=0x10, L=1, V=0x01表示确认收到）
+     * Opcode: TOUCH_OP_AUTH_RESULT (0x2006)
+     * Flags: 0x00 (无特殊标志)
+     */
+    uint8_t p[4];
+
+    if(!out || out_max < 14u)
+        return 0u;
+
+    /* 构建ACK payload: T=0x10(AUTH_RESULT), L=1, V=0x01(确认) */
+    p[0] = TOUCH_TLV_AUTH_RESULT;
+    p[1] = 0x00u;
+    p[2] = 0x01u;
+    p[3] = 0x01u;
+
+    return touch_build_frame(out, out_max, 0x00u, seq, TOUCH_OP_AUTH_RESULT, p, (uint16_t)sizeof(p));
 }
 
 #else  /* BYD_TOUCH_CRYPTO_ENABLE == 0 */
@@ -159,6 +182,12 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
     if(pub_len_out) *pub_len_out = 0u;
     if(suite_present) *suite_present = 0u;
     if(suite_out) *suite_out = 0u;
+    return 0u;
+}
+
+uint16_t touch_build_auth_ack_frame(uint8_t *out, uint16_t out_max, uint8_t seq)
+{
+    (void)out; (void)out_max; (void)seq;
     return 0u;
 }
 #endif /* BYD_TOUCH_CRYPTO_ENABLE */

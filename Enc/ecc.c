@@ -120,7 +120,6 @@ static wordcount_t vli_numDigits(const uECC_word_t *vli,
 
     return (i + 1);
 }
-__attribute__((section(".highcode")))
 bitcount_t uECC_vli_numBits(const uECC_word_t *vli,
                 const wordcount_t max_words)
 {
@@ -140,7 +139,6 @@ bitcount_t uECC_vli_numBits(const uECC_word_t *vli,
 
     return (((bitcount_t)(num_digits - 1) << uECC_WORD_BITS_SHIFT) + i);
 }
-__attribute__((section(".highcode")))
 void uECC_vli_set(uECC_word_t *dest, const uECC_word_t *src,
           wordcount_t num_words)
 {
@@ -150,7 +148,6 @@ void uECC_vli_set(uECC_word_t *dest, const uECC_word_t *src,
         dest[i] = src[i];
     }
 }
-__attribute__((section(".highcode")))
 cmpresult_t uECC_vli_cmp_unsafe(const uECC_word_t *left,
                 const uECC_word_t *right,
                 wordcount_t num_words)
@@ -166,7 +163,6 @@ cmpresult_t uECC_vli_cmp_unsafe(const uECC_word_t *left,
     }
     return 0;
 }
-__attribute__((section(".highcode")))
 uECC_word_t uECC_vli_equal(const uECC_word_t *left, const uECC_word_t *right,
                wordcount_t num_words)
 {
@@ -187,7 +183,6 @@ uECC_word_t cond_set(uECC_word_t p_true, uECC_word_t p_false, unsigned int cond)
 
 /* Computes result = left - right, returning borrow, in constant time.
  * Can modify in place. */
-__attribute__((section(".highcode")))
 uECC_word_t uECC_vli_sub(uECC_word_t *result, const uECC_word_t *left,
              const uECC_word_t *right, wordcount_t num_words)
 {
@@ -205,7 +200,6 @@ uECC_word_t uECC_vli_sub(uECC_word_t *result, const uECC_word_t *left,
 
 /* Computes result = left + right, returning carry, in constant time.
  * Can modify in place. */
-__attribute__((section(".highcode")))
 static uECC_word_t uECC_vli_add(uECC_word_t *result, const uECC_word_t *left,
                 const uECC_word_t *right, wordcount_t num_words)
 {
@@ -219,7 +213,6 @@ static uECC_word_t uECC_vli_add(uECC_word_t *result, const uECC_word_t *left,
     }
     return carry;
 }
-__attribute__((section(".highcode")))
 cmpresult_t uECC_vli_cmp(const uECC_word_t *left, const uECC_word_t *right,
              wordcount_t num_words)
 {
@@ -230,7 +223,6 @@ cmpresult_t uECC_vli_cmp(const uECC_word_t *left, const uECC_word_t *right,
 }
 
 /* Computes vli = vli >> 1. */
-__attribute__((section(".highcode")))
 static void uECC_vli_rshift1(uECC_word_t *vli, wordcount_t num_words)
 {
     uECC_word_t *end = vli;
@@ -243,7 +235,6 @@ static void uECC_vli_rshift1(uECC_word_t *vli, wordcount_t num_words)
         carry = temp << (uECC_WORD_BITS - 1);
     }
 }
-__attribute__((section(".highcode")))
 static void muladd(uECC_word_t a, uECC_word_t b, uECC_word_t *r0,
            uECC_word_t *r1, uECC_word_t *r2)
 {
@@ -258,7 +249,6 @@ static void muladd(uECC_word_t a, uECC_word_t b, uECC_word_t *r0,
 }
 
 /* Computes result = left * right. Result must be 2 * num_words long. */
-__attribute__((section(".highcode")))
 static void uECC_vli_mult(uECC_word_t *result, const uECC_word_t *left,
               const uECC_word_t *right, wordcount_t num_words)
 {
@@ -364,7 +354,6 @@ void uECC_vli_mmod(uECC_word_t *result, uECC_word_t *product,
     }
     uECC_vli_set(result, v[index], num_words);
 }
-__attribute__((section(".highcode")))
 void uECC_vli_modMult(uECC_word_t *result, const uECC_word_t *left,
               const uECC_word_t *right, const uECC_word_t *mod,
               wordcount_t num_words)
@@ -408,7 +397,6 @@ static void vli_modInv_update(uECC_word_t *uv,
         uv[num_words - 1] |= HIGH_BIT_SET;
     }
 }
-__attribute__((section(".highcode")))
 void uECC_vli_modInv(uECC_word_t *result, const uECC_word_t *input,
              const uECC_word_t *mod, wordcount_t num_words)
 {
@@ -730,6 +718,7 @@ static void XYcZ_addC(uECC_word_t * X1, uECC_word_t * Y1,
     uECC_vli_set(X1, t7, num_words);
 }
 
+__attribute__((section(".highcode")))
 void EccPoint_mult(uECC_word_t * result, const uECC_word_t * point,
            const uECC_word_t * scalar,
            const uECC_word_t * initial_Z,
@@ -792,6 +781,7 @@ uECC_word_t regularize_k(const uECC_word_t * const k, uECC_word_t *k0,
     return carry;
 }
 
+__attribute__((section(".highcode")))
 uECC_word_t EccPoint_compute_public_key(uECC_word_t *result,
                     uECC_word_t *private_key,
                     uECC_Curve curve)

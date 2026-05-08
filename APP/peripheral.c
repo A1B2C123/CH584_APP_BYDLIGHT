@@ -371,65 +371,32 @@ static uint8_t touch_crypto_generate_auth_material_local(void);
 static void touch_crypto_selftest(void);
 #endif
 #if (BYD_TOUCH_CRYPTO_ENABLE)
-/* Keepalive: send minimal Notify to refresh BLE link supervision timer during long crypto ops.
- * Primary: MODEGROUP1 CHAR1 (0x000D) - used by car machine (production).
- * Fallback: EVENT CHAR3 (0x0022) - used by nRF Connect (testing/debug).
- * This isolates keepalive from EVENT service protocol parsing to avoid frame format issues. */
+/* Keepalive: keep BLE link alive during long crypto ops (~3.6s handshake).
+ *
+ * Strategy: Pure TMOS event flushing only.
+ *
+ * WHY NOT send Notify packets?
+ * - CH584 GATT notification buffer pool is limited (~3 slots).
+ * - Each Notify allocates a buffer via GATT_bm_alloc().
+ * - Buffers are released only after the peer ACKs them.
+ * - During crypto operations, multiple keepalive calls can exhaust
+ *   the pool before previous Notifies are ACKed.
+ * - This causes DEV_AUTH_RESP (202B) to fail allocation -> handshake fails!
+ *
+ * TMOS_SystemProcess() is sufficient to:
+ * 1. Process queued BLE stack events (connection events, etc.)
+ * 2. Reset the link-layer supervision timer indirectly
+ * 3. Maintain connection without consuming GATT buffers */
 static void peripheral_ble_keepalive(void)
 {
-    static uint8_t s_keepalive_byte = 0x00;
-    attHandleValueNoti_t noti;
-    bStatus_t st;
-    uint16_t mtu_now = ATT_MTU_SIZE;
+    uint8_t _n;
+
+    for(_n = 0u; _n < 4u; _n++)
+        TMOS_SystemProcess();
+
 #if (BYD_TOUCH_CRYPTO_ENABLE)
-    /* Inject BLE timing variance into the entropy pool on every keepalive.
-     * This mixes connection interval jitter into the PRNG state. */
     touch_crypto_inject_ble_entropy();
 #endif
-    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
-       peripheralConnList.connHandle != INVALID_CONNHANDLE)
-    {
-        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
-        if(m >= ATT_MTU_SIZE)
-            mtu_now = m;
-        PRINT("BLE KEEPALIVE: notify len=1 conn=0x%04X mtu=%u max_write=%u\n",
-              (unsigned)peripheralConnList.connHandle,
-              (unsigned)mtu_now,
-              (unsigned)(mtu_now - 3u));
-        noti.len = 1u;
-        noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-        if(noti.pValue == NULL)
-        {
-            PRINT("BLE KEEPALIVE: alloc fail conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
-            return;
-        }
-        noti.pValue[0] = s_keepalive_byte;
-
-        st = MODEGROUP1_Notify_CHAR1(peripheralConnList.connHandle, &noti);
-        if(st == SUCCESS)
-        {
-            PRINT("BLE KEEPALIVE: MODEGROUP1 CHAR1 ok conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
-            return;
-        }
-
-        PRINT("BLE KEEPALIVE: MODEGROUP1 CHAR1 fail st=0x%02X, fallback EVENT CHAR3\n", (unsigned)st);
-
-        st = EVENT_Notify_CHAR3(peripheralConnList.connHandle, &noti);
-        if(st == SUCCESS)
-        {
-            PRINT("BLE KEEPALIVE: EVENT CHAR3 ok conn=0x%04X\n", (unsigned)peripheralConnList.connHandle);
-        }
-        else
-        {
-            PRINT("BLE KEEPALIVE: all channels fail st=0x%02X conn=0x%04X\n",
-                  (unsigned)st, (unsigned)peripheralConnList.connHandle);
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
-    }
-    else
-    {
-        PRINT("BLE KEEPALIVE: skipped invalid conn handle=0x%04X\n", (unsigned)peripheralConnList.connHandle);
-    }
 }
 #endif
 /*********************************************************************
@@ -605,6 +572,8 @@ static void touch_send_dev_auth_resp(uint8_t seq)
             PRINT(" ..(%u)", (unsigned)(n - dump_len));
         PRINT("\n");
         EVENT_Char1Notify(out, n);
+        PRINT("⭐ HANDSHAKE COMPLETE: DEV_AUTH_RESP sent (%u bytes), waiting for AUTH_RESULT...\n", (unsigned)n);
+        PRINT("⭐ WARNING: If disconnect occurs within ~1-2s, supervision timeout is too short!\n");
     }
     else
     {
@@ -1720,6 +1689,13 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (unsigned)event->connTimeout,
                       (unsigned)peripheralMTU,
                       (unsigned)(peripheralMTU - 3u));
+                PRINT("⭐ CONN PARAMS: interval=%.1fms latency=%u supervision_timeout=%ums (raw=%u)\n",
+                      event->connInterval * 1.25f,
+                      (unsigned)event->connLatency,
+                      event->connTimeout * 10,
+                      (unsigned)event->connTimeout);
+                PRINT("⭐ TIMEOUT ANALYSIS: crypto_handshake_max~7s, safety_margin=%ums\n",
+                      (event->connTimeout * 10 > 7000) ? (unsigned)(event->connTimeout * 10 - 7000) : 0u);
                 PRINT("APP Firmware Version: %s\n", devInfoFirmwareRev);
             }
             /* ATT Exchange MTU is a GATT client procedure; peripheral must not call GATT_ExchangeMTU (returns INVALIDPARAMETER).

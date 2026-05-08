@@ -11,7 +11,10 @@ C_SRCS += \
 ../Enc/cmac_mode.c \
 ../Enc/ecc.c \
 ../Enc/ecc_dh.c \
+../Enc/ecc_dsa.c \
 ../Enc/endian.c \
+../Enc/hmac.c \
+../Enc/sha256.c \
 ../Enc/utils.c 
 
 C_DEPS += \
@@ -21,7 +24,10 @@ C_DEPS += \
 ./Enc/cmac_mode.d \
 ./Enc/ecc.d \
 ./Enc/ecc_dh.d \
+./Enc/ecc_dsa.d \
 ./Enc/endian.d \
+./Enc/hmac.d \
+./Enc/sha256.d \
 ./Enc/utils.d 
 
 OBJS += \
@@ -31,7 +37,10 @@ OBJS += \
 ./Enc/cmac_mode.o \
 ./Enc/ecc.o \
 ./Enc/ecc_dh.o \
+./Enc/ecc_dsa.o \
 ./Enc/endian.o \
+./Enc/hmac.o \
+./Enc/sha256.o \
 ./Enc/utils.o 
 
 DIR_OBJS += \

@@ -54,6 +54,7 @@
 #define TOUCH_TLV_AUTH_RESULT              0x10u
 #define TOUCH_TLV_SUITES                   0x0Fu
 #define TOUCH_TLV_PUB_GW_EPH               0x0Du
+#define TOUCH_TLV_VEHICLE_ID               0x0Eu  /* 车辆识别信息 (GW_INIT_CHL可选字段) */
 #define TOUCH_TLV_IV                       0x23u
 #define TOUCH_TLV_TAG                      0x24u
 #define TOUCH_TLV_CIPHER                   0x25u
@@ -127,6 +128,13 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
                                         uint8_t *pub_len_out,
                                         uint8_t *suite_present,
                                         uint8_t *suite_out);
+
+/* Build AUTH_RESULT ACK response frame (for Flags=0x80 ACK request).
+ * Payload: T=0x10, L=1, V=0x01 (confirm received)
+ * Opcode: TOUCH_OP_AUTH_RESULT (0x2006)
+ * Returns frame length or 0 on error.
+ */
+uint16_t touch_build_auth_ack_frame(uint8_t *out, uint16_t out_max, uint8_t seq);
 
 #endif /* BYD_TOUCH_CRYPTO_ENABLE */
 

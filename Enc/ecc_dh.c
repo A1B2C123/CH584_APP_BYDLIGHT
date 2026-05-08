@@ -65,6 +65,7 @@ static uECC_RNG_Function g_rng_function = &default_CSPRNG;
 static uECC_RNG_Function g_rng_function = 0;
 #endif
 
+__attribute__((section(".highcode")))
 int uECC_make_key_with_d(uint8_t *public_key, uint8_t *private_key,
 			 unsigned int *d, uECC_Curve curve)
 {
@@ -99,6 +100,7 @@ int uECC_make_key_with_d(uint8_t *public_key, uint8_t *private_key,
 	return 0;
 }
 
+__attribute__((section(".highcode")))
 int uECC_make_key(uint8_t *public_key, uint8_t *private_key, uECC_Curve curve)
 {
 
@@ -138,6 +140,7 @@ int uECC_make_key(uint8_t *public_key, uint8_t *private_key, uECC_Curve curve)
 	return 0;
 }
 
+__attribute__((section(".highcode")))
 int uECC_shared_secret(const uint8_t *public_key, const uint8_t *private_key,
 		       uint8_t *secret, uECC_Curve curve)
 {
