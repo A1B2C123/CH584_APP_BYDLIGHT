@@ -1294,6 +1294,11 @@ void Peripheral_Init()
     }
     else
         PRINT("TOUCH CRYPTO: pre-generate failed at boot\n");
+
+    if(touch_crypto_cache_ltsk_pubkey(&g_touchCrypto, g_touchDevLtskD))
+        PRINT("TOUCH CRYPTO: LTSK pubkey pre-cached at boot\n");
+    else
+        PRINT("TOUCH CRYPTO: LTSK cache failed at boot\n");
 #endif
 #endif
 

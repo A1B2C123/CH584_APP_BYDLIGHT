@@ -232,6 +232,43 @@ uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
 
 #if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
 
+/* 预计算设备长期公钥 PUB_DEV。
+ * LTSK 是编译时常量，公钥只需计算一次。在开机时调用，
+ * 避免首次握手多花 ~1.7s 导致 >5s 监督超时断开。 */
+__attribute__((section(".highcode")))
+uint8_t touch_crypto_cache_ltsk_pubkey(touch_crypto_session_t *s,
+                                        const uint8_t dev_ltsk_d[32])
+{
+    uint8_t dev_ltsk_pub[64];
+
+    if(!touch_crypto_prepare_session(s))
+        return 0u;
+
+    if(s->ltsk_pub_cached) {
+        PRINT("CRYPTO CACHE LTSK: already cached, skip\n");
+        return 1u;
+    }
+
+    memcpy(s->dev_ltsk, dev_ltsk_d, 32);
+
+    if(!uECC_make_key(dev_ltsk_pub, s->dev_ltsk, uECC_secp256r1())) {
+        PRINT("CRYPTO CACHE LTSK: FAIL pubkey computation\n");
+        return 0u;
+    }
+    memcpy(s->ltsk_pub_q, dev_ltsk_pub, 64);
+    s->ltsk_pub_cached = 1u;
+    PRINT("CRYPTO CACHE LTSK: pubkey pre-cached at boot\n");
+    return 1u;
+}
+#else
+__attribute__((section(".highcode")))
+uint8_t touch_crypto_cache_ltsk_pubkey(touch_crypto_session_t *s,
+                                        const uint8_t dev_ltsk_d[32])
+{ (void)s; (void)dev_ltsk_d; return 0u; }
+#endif
+
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+
 /* 将未压缩公钥(64B)转换为压缩格式(33B) */
 __attribute__((section(".highcode")))
 static uint8_t touch_compress_pubkey(const uint8_t uncompressed[64], uint8_t compressed[33])

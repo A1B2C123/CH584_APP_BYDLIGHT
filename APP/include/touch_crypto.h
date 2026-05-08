@@ -103,6 +103,12 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
  * Returns 1 on success, 0 on failure. */
 uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s);
 
+/* Pre-compute device long-term public key PUB_DEV from LTSK.
+ * Call once at boot to avoid ~1.7s on first handshake (supervision timeout=5s).
+ * Idempotent: returns immediately if already cached. */
+uint8_t touch_crypto_cache_ltsk_pubkey(touch_crypto_session_t *s,
+                                        const uint8_t dev_ltsk_d[32]);
+
 #endif /* BYD_TOUCH_CRYPTO_ENABLE */
 
 #endif /* TOUCH_CRYPTO_H */
