@@ -1728,6 +1728,18 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
              * Strategy: Request update AFTER DEV_AUTH_RESP is successfully notified,
              * when the link is stable and crypto operations are complete.
              * See touch_crypto_post_handshake_param_update() in peripheral.c. */
+            {
+                bStatus_t connParam_rs;
+                PRINT("BLE PARAM: requesting connection param update on connect (timeout=%ums)\n",
+                      (unsigned)(DEFAULT_DESIRED_CONN_TIMEOUT * 10));
+                connParam_rs = GAPRole_PeripheralConnParamUpdateReq(peripheralConnList.connHandle,
+                                                                    DEFAULT_DESIRED_MIN_CONN_INTERVAL,
+                                                                    DEFAULT_DESIRED_MAX_CONN_INTERVAL,
+                                                                    DEFAULT_DESIRED_SLAVE_LATENCY,
+                                                                    DEFAULT_DESIRED_CONN_TIMEOUT,
+                                                                    Peripheral_TaskID);
+                PRINT("BLE PARAM: connection update rs=0x%02X\n", (unsigned)connParam_rs);
+            }
             break;
         }
         case GAPROLE_CONNECTED_ADV:

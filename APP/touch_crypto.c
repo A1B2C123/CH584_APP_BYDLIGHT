@@ -568,6 +568,7 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     /* 导出 PUB_DEV_EPH (压缩格式, 33B) */
     touch_compress_pubkey(s->dev_eph_pub, pub_dev_eph_out);
     PRINT("CRYPTO AUTH: pub_dev_eph exported ok (compressed)\n");
+    { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV_EPH="); for(_i=0;_i<33;_i++) PRINT("%02X",pub_dev_eph_out[_i]); PRINT("\n"); }
     touch_crypto_keepalive();
 
     /* ===== 步骤3: 加载设备长期私钥并计算公钥 ===== */
@@ -589,6 +590,8 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     /* 导出 PUB_DEV (压缩格式, 33B) */
     touch_compress_pubkey(s->ltsk_pub_q, pub_dev_out);
     PRINT("CRYPTO AUTH: pub_dev exported ok (compressed)\n");
+    { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV="); for(_i=0;_i<33;_i++) PRINT("%02X",pub_dev_out[_i]); PRINT("\n"); }
+    { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV_X="); for(_i=0;_i<32;_i++) PRINT("%02X",s->ltsk_pub_q[_i]); PRINT("\n"); }
     touch_crypto_keepalive();
 
     /* ===== 步骤4: ECDH 共享秘密计算 ===== */
@@ -653,9 +656,8 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     }
 
     /* ===== 步骤7: ECDSA 签名 =====
-     * 手册规范: SIG_DEV = ECDSA_Sign(SHA256(to_sign), PRIV_DEV_EPH)
-     * 手册要求: ASN.1 DER 编码 (与 Java SHA256withECDSA / C# 兼容)
-     * WCH uECC_sign 返回 1=成功/0=失败 (非签名长度, P-256 RAW=64B) */
+     * 手册规范: SIG_DEV = ECDSA_sign(PRIV_DEV_EPH, SHA256(to_sign))
+     * 车机用 PUB_DEV_EPH(T=0x06) 验签, PUB_DEV(T=0x05) 已废弃不发送 */
     PRINT("CRYPTO AUTH: preparing ECDSA sign...\n");
     touch_crypto_keepalive();
     {

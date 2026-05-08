@@ -60,8 +60,8 @@ uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
     p[pos++] = TOUCH_TLV_NONCE_DEV; touch_write_be16(&p[pos], 16u); pos = (uint16_t)(pos + 2u); memcpy(&p[pos], nonce_dev, 16u); pos = (uint16_t)(pos + 16u);
     p[pos++] = TOUCH_TLV_SN;        touch_write_be16(&p[pos], sn_len); pos = (uint16_t)(pos + 2u); memcpy(&p[pos], sn, sn_len); pos = (uint16_t)(pos + sn_len);
     p[pos++] = TOUCH_TLV_PID;       touch_write_be16(&p[pos], 3u);     pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pid, 3u); pos = (uint16_t)(pos + 3u);
-    p[pos++] = TOUCH_TLV_PUB_DEV;   touch_write_be16(&p[pos], 33u);    pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pub_dev, 33u); pos = (uint16_t)(pos + 33u);
-    p[pos++] = TOUCH_TLV_PUB_DEV_EPH; touch_write_be16(&p[pos], 33u);  pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pub_dev_eph, 33u); pos = (uint16_t)(pos + 33u);
+    /* T=0x05 PUB_DEV deprecated per updated protocol spec */
+p[pos++] = TOUCH_TLV_PUB_DEV_EPH; touch_write_be16(&p[pos], 33u);  pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pub_dev_eph, 33u); pos = (uint16_t)(pos + 33u);
     p[pos++] = TOUCH_TLV_SIG_DEV;   touch_write_be16(&p[pos], sig_len);pos = (uint16_t)(pos + 2u); memcpy(&p[pos], sig_dev, sig_len); pos = (uint16_t)(pos + sig_len);
 
     return touch_build_frame(out, out_max, 0x00u, seq, TOUCH_OP_DEV_AUTH_RESP, p, pos);
