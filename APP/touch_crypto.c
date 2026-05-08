@@ -12,6 +12,9 @@
 #include <string.h>
 #include "CH585SFR.h"
 
+/* SysTick free-running counter for performance profiling */
+static inline uint32_t SysTick_GetTick(void) { return SysTick->CNTL; }
+
 #if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_WCH_CRYPTO_ENABLE)
 /* WCH原厂加密库头文件（TinyCrypt实现） */
 #include "ecc_dh.h"
@@ -115,6 +118,7 @@ void touch_crypto_inject_ble_entropy(void)
 
 /* High-entropy fill: the PRNG state s_mix[] is kept secret and never
  * directly exposed.  Each call advances the state in a non-linear way. */
+__attribute__((section(".highcode")))
 static void touch_rng_bytes(uint8_t *buf, uint16_t len)
 {
     uint16_t i;
@@ -157,6 +161,7 @@ static void touch_rng_bytes(uint8_t *buf, uint16_t len)
 }
 
 /* TinyCrypt RNG回调函数 */
+__attribute__((section(".highcode")))
 static int touch_ucc_rng(uint8_t *dest, unsigned int size)
 {
     touch_rng_bytes(dest, (uint16_t)size);
@@ -165,6 +170,7 @@ static int touch_ucc_rng(uint8_t *dest, unsigned int size)
 
 #if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
 
+__attribute__((section(".highcode")))
 uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 {
     if(!s)
@@ -188,6 +194,7 @@ uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
     return 1u;
 }
 #else
+__attribute__((section(".highcode")))
 uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 {
     (void)s;
@@ -197,6 +204,7 @@ uint8_t touch_crypto_prepare_session(touch_crypto_session_t *s)
 
 #if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
 
+__attribute__((section(".highcode")))
 uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
 {
     if(!touch_crypto_prepare_session(s))
@@ -214,6 +222,7 @@ uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
     return 1u;
 }
 #else
+__attribute__((section(".highcode")))
 uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
 {
     (void)s;
@@ -224,6 +233,7 @@ uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s)
 #if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
 
 /* 将未压缩公钥(64B)转换为压缩格式(33B) */
+__attribute__((section(".highcode")))
 static uint8_t touch_compress_pubkey(const uint8_t uncompressed[64], uint8_t compressed[33])
 {
     compressed[0] = 0x02u | (uncompressed[63] & 0x01u);
@@ -247,6 +257,7 @@ static uint8_t touch_compress_pubkey(const uint8_t uncompressed[64], uint8_t com
  * 为节省代码量，直接用 NIST SP 800-186 的公式 Y = (X³ + aX + b)^((p+1)/4) mod p。
  * -----------------------------------------------------------------------------
  */
+__attribute__((section(".highcode")))
 static uint8_t touch_decompress_pubkey(const uint8_t *pub_in, uint8_t pub_len, uint8_t uncompressed[64])
 {
     if(pub_len == 65u && pub_in[0] == 0x04u)
@@ -349,6 +360,7 @@ static uint8_t touch_decompress_pubkey(const uint8_t *pub_in, uint8_t pub_len, u
 }
 
 /* HKDF-Extract: HMAC-Hash(salt, IKM) -> PRK */
+__attribute__((section(".highcode")))
 static void touch_hkdf_extract(const uint8_t *salt, uint16_t salt_len,
                                const uint8_t *ikm, uint16_t ikm_len,
                                uint8_t prk[32])
@@ -365,6 +377,7 @@ static void touch_hkdf_extract(const uint8_t *salt, uint16_t salt_len,
 }
 
 /* HKDF-Expand: PRK + info -> OKM */
+__attribute__((section(".highcode")))
 static void touch_hkdf_expand(const uint8_t prk[32], const uint8_t *info, uint16_t info_len,
                               uint8_t *okm, uint16_t okm_len)
 {
@@ -401,6 +414,44 @@ static void touch_hkdf_expand(const uint8_t prk[32], const uint8_t *info, uint16
     tmos_memset(T, 0, sizeof(T));
     tmos_memset(&hmac_ctx, 0, sizeof(hmac_ctx));
 }
+
+#if (BYD_TOUCH_ECDSA_DER_FORMAT)
+/* ECDSA RAW→DER 编码: R[32]||S[32] → SEQUENCE{INTEGER R, INTEGER S}
+ * 手册要求 ASN.1 DER，与车机 Java SHA256withECDSA 兼容 */
+__attribute__((section(".highcode")))
+static uint8_t touch_ecdsa_raw_to_der(const uint8_t raw_sig[64], uint8_t der_sig[72])
+{
+    uint8_t r[33], s[33];
+    uint8_t r_len, s_len, offset = 0u;
+
+    /* R */
+    if(raw_sig[0] & 0x80u) {
+        r[0] = 0x00u; memcpy(&r[1], &raw_sig[0], 32); r_len = 33u;
+    } else {
+        memcpy(r, &raw_sig[0], 32); r_len = 32u;
+        while(r_len > 1u && r[0] == 0x00u && !(r[1] & 0x80u)) {
+            uint8_t i; for(i = 0; i < r_len - 1u; i++) r[i] = r[i + 1]; r_len--;
+        }
+    }
+    /* S */
+    if(raw_sig[32] & 0x80u) {
+        s[0] = 0x00u; memcpy(&s[1], &raw_sig[32], 32); s_len = 33u;
+    } else {
+        memcpy(s, &raw_sig[32], 32); s_len = 32u;
+        while(s_len > 1u && s[0] == 0x00u && !(s[1] & 0x80u)) {
+            uint8_t i; for(i = 0; i < s_len - 1u; i++) s[i] = s[i + 1]; s_len--;
+        }
+    }
+    /* DER SEQUENCE */
+    der_sig[offset++] = 0x30u;
+    der_sig[offset++] = (uint8_t)(4u + r_len + s_len);
+    der_sig[offset++] = 0x02u; der_sig[offset++] = r_len;
+    memcpy(&der_sig[offset], r, r_len); offset = (uint8_t)(offset + r_len);
+    der_sig[offset++] = 0x02u; der_sig[offset++] = s_len;
+    memcpy(&der_sig[offset], s, s_len); offset = (uint8_t)(offset + s_len);
+    return offset;
+}
+#endif
 
 __attribute__((section(".highcode")))
 uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
@@ -466,12 +517,16 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     touch_crypto_keepalive();
 
     /* ===== 步骤2: 生成设备临时密钥对 (PUB_DEV_EPH) ===== */
-    if(!uECC_make_key(s->dev_eph_pub, s->dev_eph_priv, uECC_secp256r1()))
-    {
-        PRINT("CRYPTO AUTH: FAIL eph keygen\n");
-        return 0u;
-    }
-    PRINT("CRYPTO AUTH: ephemeral key generated ok\n");
+    if(!s->local_offer_ready) {
+        uint32_t _t0 = SysTick_GetTick();
+        if(!uECC_make_key(s->dev_eph_pub, s->dev_eph_priv, uECC_secp256r1())) {
+            PRINT("CRYPTO AUTH: FAIL eph keygen\n");
+            return 0u;
+        }
+        s->local_offer_ready = 1u;
+        PRINT("CRYPTO AUTH: [T+%lums] ephemeral key generated (on-demand)\n", (unsigned long)(SysTick_GetTick() - _t0));
+    } else
+        PRINT("CRYPTO AUTH: ephemeral keypair reused (precomputed)\n");
 
     /* 导出 PUB_DEV_EPH (压缩格式, 33B) */
     touch_compress_pubkey(s->dev_eph_pub, pub_dev_eph_out);
@@ -482,13 +537,17 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     memcpy(s->dev_ltsk, dev_ltsk_d, 32);
 
     /* 计算长期公钥 Q = d*G */
-    if(!uECC_make_key(dev_ltsk_pub, s->dev_ltsk, uECC_secp256r1()))
-    {
-        PRINT("CRYPTO AUTH: FAIL ltsk pubkey computation\n");
-        return 0u;
-    }
-    memcpy(s->ltsk_pub_q, dev_ltsk_pub, 64);
-    s->ltsk_pub_cached = 1u;
+    if(!s->ltsk_pub_cached) {
+        uint32_t _t0 = SysTick_GetTick();
+        if(!uECC_make_key(dev_ltsk_pub, s->dev_ltsk, uECC_secp256r1())) {
+            PRINT("CRYPTO AUTH: FAIL ltsk pubkey computation\n");
+            return 0u;
+        }
+        memcpy(s->ltsk_pub_q, dev_ltsk_pub, 64);
+        s->ltsk_pub_cached = 1u;
+        PRINT("CRYPTO AUTH: [T+%lums] ltsk pubkey cached ok\n", (unsigned long)(SysTick_GetTick() - _t0));
+    } else
+        PRINT("CRYPTO AUTH: ltsk pubkey reused (cached)\n");
 
     /* 导出 PUB_DEV (压缩格式, 33B) */
     touch_compress_pubkey(s->ltsk_pub_q, pub_dev_out);
@@ -555,24 +614,44 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         tc_sha256_final(sha, &sha_ctx);
     }
 
-    /* ===== 步骤7: ECDSA 签名 (使用设备临时私钥) ===== */
+    /* ===== 步骤7: ECDSA 签名 =====
+     * 手册规范: SIG_DEV = ECDSA_Sign(SHA256(to_sign), PRIV_DEV_EPH)
+     * 手册要求: ASN.1 DER 编码 (与 Java SHA256withECDSA / C# 兼容)
+     * WCH uECC_sign 返回 1=成功/0=失败 (非签名长度, P-256 RAW=64B) */
     PRINT("CRYPTO AUTH: preparing ECDSA sign...\n");
     touch_crypto_keepalive();
-
-    /* 使用TinyCrypt的uECC_sign进行签名
-     * ⚠️ 必须使用设备临时私钥(dev_eph_priv)，而非长期私钥(dev_ltsk)
-     * 手册规范：SIG_DEV = ECDSA_Sign(HashData, PRIV_DEV_EPH)
-     */
-    sig_len = (uint8_t)uECC_sign(s->dev_eph_priv, sha, 32, sig_dev_out, uECC_secp256r1());
-
-    /* 立即发送keepalive以刷新定时器 */
-    touch_crypto_keepalive();
-
-    if(sig_len == 0 || sig_len > sig_dev_out_max)
     {
-        PRINT("CRYPTO AUTH: FAIL ecdsa sign sig_len=%u max=%u\n",
-              (unsigned)sig_len, (unsigned)sig_dev_out_max);
-        return 0u;
+        uint8_t  raw_sig[64];
+        int      sign_ok;
+        uint32_t _t0 = SysTick_GetTick();
+        sign_ok = uECC_sign(s->dev_eph_priv, sha, 32, raw_sig, uECC_secp256r1());
+        if(!sign_ok) {
+            PRINT("CRYPTO AUTH: FAIL ecdsa sign\n");
+            return 0u;
+        }
+        PRINT("CRYPTO AUTH: [T+%lums] ECDSA uECC_sign done (RAW 64B)\n", (unsigned long)(SysTick_GetTick() - _t0));
+        touch_crypto_keepalive();
+#if (BYD_TOUCH_ECDSA_DER_FORMAT)
+        {
+            uint8_t der_sig[72];
+            uint32_t _t1 = SysTick_GetTick();
+            sig_len = touch_ecdsa_raw_to_der(raw_sig, der_sig);
+            if(sig_len == 0u || sig_len > sig_dev_out_max) {
+                PRINT("CRYPTO AUTH: FAIL der encode sig_len=%u max=%u\n", (unsigned)sig_len, (unsigned)sig_dev_out_max);
+                return 0u;
+            }
+            memcpy(sig_dev_out, der_sig, sig_len);
+            PRINT("CRYPTO AUTH: [T+%lums] ECDSA sign OK (DER format, %u bytes)\n", (unsigned long)(SysTick_GetTick() - _t1), (unsigned)sig_len);
+        }
+#else
+        sig_len = 64u;
+        if(sig_len > sig_dev_out_max) {
+            PRINT("CRYPTO AUTH: FAIL raw sig too large 64 > %u\n", (unsigned)sig_dev_out_max);
+            return 0u;
+        }
+        memcpy(sig_dev_out, raw_sig, 64);
+        PRINT("CRYPTO AUTH: ECDSA sign OK (RAW format, 64 bytes)\n");
+#endif
     }
 
     if(sig_len_out)
