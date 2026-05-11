@@ -27,6 +27,15 @@ static uint8_t     last_pos    = 0;
 
 static uint8_t     slide_T     = 0;
 static uint8_t     slide_V     = 0;
+static uint16_t    press_dur   = 0;
+static uint8_t     debounce_pos = 0;
+static uint8_t     debounce_cnt = 0;
+static uint8_t     release_cnt = 0;
+static uint8_t     long_locked = 0;
+static uint8_t     max_pos     = 0;
+static uint8_t     min_pos     = 0;
+static uint16_t    lock_timer  = 0;
+static uint8_t     cooldown    = 0;  /* long_locked解锁冷却期计数器 */  /* long_locked超时计数器 */
 
 uint16_t crc16_calc(const uint8_t *data, uint16_t len)
 {
@@ -90,30 +99,37 @@ void Protocol_Init(const uint8_t *key, const uint8_t *iv) {
 // 按键值转位置 1~6
 static uint8_t KeyToPos(uint8_t key)
 {
-    if(key == KEY_1) 							return 1;
-    else if(key == KEY_2) 				return 2;
-    else if(key == KEY_3) 				return 3;
-    else if(key == KEY_4) 				return 4;
-    else if(key == KEY_5) 				return 5;
-    else if(key == KEY_6) 				return 6;
-    else if(key == (KEY_1+KEY_2)) return (KEY_1+KEY_2);   	
-    else if(key == (KEY_2+KEY_3))	return (KEY_2+KEY_3);   	
-    else if(key == (KEY_3+KEY_4))	return (KEY_3+KEY_4);
-    else if(key == (KEY_4+KEY_5))	return (KEY_4+KEY_5);  	
-    else if(key == (KEY_5+KEY_6))	return (KEY_5+KEY_6);
-   	
+    /* PCB 物理顺序: K5(Pin1/顶部) → K4 → K3 → K0 → K1 → K2(Pin4/底部)
+     * 修正映射: pos 1=物理顶部, pos 6=物理底部 */
+    if(key == KEY_6)              return 1;   // K5(0x20) → pos 1 (物理顶部)
+    else if(key == KEY_5)         return 2;   // K4(0x10) → pos 2
+    else if(key == KEY_4)         return 3;   // K3(0x08) → pos 3
+    else if(key == KEY_3)         return 4;   // K0(0x01) → pos 4
+    else if(key == KEY_2)         return 5;   // K1(0x02) → pos 5
+    else if(key == KEY_1)         return 6;   // K2(0x04) → pos 6 (物理底部)
+
+    /* 相邻两键：返回中间位置（手指覆盖两个键时的主位置） */
+    else if(key == (KEY_5+KEY_6)) return 1;   // K5+K6 → pos 1
+    else if(key == (KEY_4+KEY_5)) return 2;   // K4+K5 → pos 2
+    else if(key == (KEY_3+KEY_4)) return 3;   // K3+K4 → pos 3
+    else if(key == (KEY_2+KEY_3)) return 4;   // K2+K3 → pos 4
+    else if(key == (KEY_1+KEY_2)) return 5;   // K1+K2 → pos 5
+
+    /* 三键及以上或不相邻组合：返回无效 */
     return 0;
 }
 
 static uint8_t KeyToPosSlide(uint8_t key)
 {
-    if(key == KEY_1) return 1;
-    else if(key == KEY_2) return 2;
-    else if(key == KEY_3) return 3;
-    else if(key == KEY_4) return 4;
-    else if(key == KEY_5) return 5;
-    else if(key == KEY_6) return 6;
-   	
+    /* PCB 物理顺序: K5(顶部) → K4 → K3 → K0 → K1 → K2(底部)
+     * 修正映射: pos 1=物理顶部, pos 6=物理底部 */
+    if(key == KEY_6)   return 1;   // K5(0x20) → pos 1 (物理顶部)
+    else if(key == KEY_5)  return 2;
+    else if(key == KEY_4)  return 3;
+    else if(key == KEY_3)  return 4;
+    else if(key == KEY_2)  return 5;
+    else if(key == KEY_1)  return 6;  // K2(0x04) → pos 6 (物理底部)
+
     return 0;
 }
 
@@ -138,89 +154,158 @@ uint8_t Touch_Process(uint8_t key_val)
 
     switch (state)
     {
-        // ==================== 空闲 ====================
         case ST_IDLE:
-            if (key_val != 0)
+        {
+            if(cooldown > 0)
+            {
+                cooldown--;
+            }
+
+            if (key_val == 0)
+            {
+                if(long_locked)
+                {
+                    long_locked = 0;
+                    lock_timer  = 0;
+                    cooldown    = UNLOCK_COOLDOWN;
+                }
+            }
+            else if (!long_locked && cooldown == 0)
             {
                 uint8_t pos = KeyToPos(key_val);
                 if(pos != 0)
                 {
                     state = ST_PRESS;
-                    if((pos==1)||(pos==2)||(pos==3)||(pos==4)||(pos==5)||(pos==6))
-                    {
-	                    start_pos = pos;
-	                    last_pos  = pos;                     	
-                    }                   	
+                    start_pos   = pos;
+                    last_pos    = pos;
+                    max_pos     = pos;
+                    min_pos     = pos;
+                    debounce_pos = pos;
+                    debounce_cnt = 0;
+                    release_cnt  = 0;
                     timer = 0;
                 }
             }
+            else if(long_locked)
+            {
+                lock_timer++;
+                if(lock_timer >= LONG_LOCK_TIMEOUT)
+                {
+                    long_locked = 0;
+                    lock_timer  = 0;
+                    cooldown    = UNLOCK_COOLDOWN;
+                }
+            }
             break;
+        }
 
-        // ==================== 按下中 ====================
         case ST_PRESS:
         {
-            // 真正松手
+            if(key_val != 0 && !IsAdjacentSum(key_val))
+            {
+                uint8_t curr_pos = KeyToPosSlide(key_val);
+                if(curr_pos != 0)
+                {
+                    if(curr_pos == debounce_pos)
+                    {
+                        debounce_cnt++;
+                        if(debounce_cnt >= 2u)
+                        {
+                            last_pos = curr_pos;
+                            if(curr_pos > max_pos) max_pos = curr_pos;
+                            if(curr_pos < min_pos) min_pos = curr_pos;
+                        }
+                    }
+                    else
+                    {
+                        debounce_pos = curr_pos;
+                        debounce_cnt = 1u;
+                    }
+                }
+            }
+
+            if((timer >= LONG_PRESS_MS) && key_val != 0)
+            {
+                int8_t diff_max = (int8_t)max_pos - (int8_t)start_pos;
+                int8_t diff_min = (int8_t)min_pos - (int8_t)start_pos;
+                uint8_t abs_max = (diff_max < 0) ? (uint8_t)(-diff_max) : (uint8_t)diff_max;
+                uint8_t abs_min = (diff_min < 0) ? (uint8_t)(-diff_min) : (uint8_t)diff_min;
+                uint8_t abs_disp = (abs_max > abs_min) ? abs_max : abs_min;
+
+                if(abs_disp <= 1u)
+                {
+                    op = OP_LONG;
+                    state = ST_IDLE;
+                    long_locked = 1;
+                    lock_timer  = 0;
+                    press_cnt++;
+                    printf("long press\n");
+                    break;
+                }
+            }
+
             if(key_val == 0)
             {
-                state = ST_WAIT_CLICK;
-                press_cnt++;
-                timer = 0;
+                release_cnt++;
+                if(release_cnt >= RELEASE_CONFIRM)
+                {
+                    state = ST_WAIT_CLICK;
+                    press_dur = timer;
+                    press_cnt++;
+                    timer = 0;
+                    release_cnt = 0;
+                    if(debounce_cnt > 0 && debounce_pos != last_pos)
+                    {
+                        last_pos = debounce_pos;
+                        if(debounce_pos > max_pos) max_pos = debounce_pos;
+                        if(debounce_pos < min_pos) min_pos = debounce_pos;
+                    }
+                }
             }
-            // 过滤2：相邻按键相加 → 直接忽略
-            if(IsAdjacentSum(key_val))
+            else
             {
-                break;
-            }
-
-            // 有效按键
-            uint8_t curr_pos = KeyToPosSlide(key_val);
-            if(curr_pos == 0)
-            {
-                break;
-            }
-
-            // 更新最后位置
-            last_pos = curr_pos;   
-            
-            // 长按
-            if(timer >= LONG_PRESS_MS)
-            {
-                op = OP_LONG;
-                state = ST_IDLE;
-                press_cnt++;
-                printf("long press\n");
-                break;
+                release_cnt = 0;
             }
 
             break;
         }
 
-        // ==================== 等待单击/双击 ====================
         case ST_WAIT_CLICK:
+        {
             if((key_val != 0 && KeyToPos(key_val) != 0))
             {
-                op = OP_DCLICK;
-                state = ST_IDLE;
-                press_cnt++;
-                printf("double click\n");
-            }
-            // 500ms内滑动判断
-            else if(timer <= SLIDE_WINDOW_MS)
-            {
-                int8_t delta = last_pos - start_pos;
-                int8_t abs_delta = (delta < 0) ? (int8_t)(-delta) : delta;
-                if(abs_delta >= 2)
+                uint8_t pos2 = KeyToPos(key_val);
+                int8_t  diff = (int8_t)pos2 - (int8_t)start_pos;
+                uint8_t adiff = (diff < 0) ? (uint8_t)(-diff) : (uint8_t)diff;
+
+                if(pos2 <= 6u && adiff <= 2u)
                 {
-                	  press_cnt++;
-                    if(delta < 0)
+                    op = OP_DCLICK;
+                    state = ST_IDLE;
+                    press_cnt++;
+                    printf("double click\n");
+                }
+            }
+            else
+            {
+                int8_t delta_max = (int8_t)max_pos - (int8_t)start_pos;
+                int8_t delta_min = (int8_t)min_pos - (int8_t)start_pos;
+                int8_t abs_delta = (delta_max < 0) ? (int8_t)(-delta_max) : delta_max;
+                int8_t abs_delta2 = (delta_min < 0) ? (int8_t)(-delta_min) : delta_min;
+                if(abs_delta2 > abs_delta) abs_delta = abs_delta2;
+
+                if(abs_delta >= 1 && press_dur < SLIDE_MAX_PRESS_MS)
+                {
+                    int8_t slide_delta = (int8_t)last_pos - (int8_t)start_pos;
+                    if(slide_delta < 0)
                     {
                         slide_T = 0x00;
-                        slide_V = -delta;
+                        slide_V = (uint8_t)(-slide_delta);
                     }
                     else
                     {
                         slide_T = 0x01;
-                        slide_V = delta;
+                        slide_V = (uint8_t)slide_delta;
                     }
 
                     if(slide_V > 6) slide_V = 6;
@@ -228,25 +313,28 @@ uint8_t Touch_Process(uint8_t key_val)
 
                     op = OP_SLIDE;
                     state = ST_IDLE;
-                    printf("start pos:%d last pos:%d delta=%d slide T=%02x V=%02d\n", start_pos, last_pos, delta, slide_T, slide_V);
-                    break;
+                    printf("slide start=%d last=%d max=%d min=%d delta=%d T=%02x V=%02d\n",
+                           start_pos, last_pos, max_pos, min_pos, slide_delta, slide_T, slide_V);
                 }
-            }            
-            else if(timer >= CLICK_WAIT_MS)
-            {
-                if(press_cnt <= 1)
+                else if(timer >= DCLICK_WAIT_MS)
                 {
-                    op = OP_CLICK;
-                    printf("single click\n");
+                    state = ST_IDLE;
+                    press_cnt = 0;
                 }
-                state = ST_IDLE;
-                press_cnt = 0;
             }
             break;
+        }
 
         default:
             start_pos = 0;
-            last_pos  = 0;        	
+            last_pos  = 0;
+            max_pos   = 0;
+            min_pos   = 0;
+            debounce_pos = 0;
+            debounce_cnt = 0;
+            long_locked  = 0;
+            lock_timer  = 0;
+            cooldown    = 0;
             state = ST_IDLE;
             press_cnt = 0;
             break;
@@ -272,48 +360,6 @@ uint8_t Touch_GetSlideV(void)
  */
 uint8_t Touch_GetCurrPos(void)
 {
-//	uint8_t Current_flag,curr_pos;
-//	static uint8_t xxxxxxx;
-	
-//	Current_flag=Touch_Word_Read(0xA7);
-//	if(xxxxxxx!=Current_flag)
-//	{
-//		printf("Current_flag: 0x%x\n",Current_flag); 
-//		xxxxxxx=Current_flag;
-//	}
-//	switch(Current_flag)
-//	{
-//		case 0x04:
-//			curr_pos=1;
-//			break;
-//			
-//		case 0x02:
-//			curr_pos=2;			
-//			break;	
-//			
-//		case 0x01:
-//			curr_pos=3;				
-//			break;	
-//			
-//		case 0x08:
-//			curr_pos=4;				
-//			break;		
-//			
-//		case 0x10:
-//			curr_pos=5;				
-//			break;	
-//			
-//		case 0x20:
-//			curr_pos=6;				
-//			break;	
-//			
-//		default:
-//			if(Current_flag==0)
-//			{
-//				curr_pos=0;					
-//			}			
-//			break;																		
-//	}	
     return Touch_Word_Read(0xA7);
 }
 

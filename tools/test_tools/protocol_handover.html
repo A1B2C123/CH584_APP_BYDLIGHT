@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BYD拾音氛围灯 加密协议联调手册</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f0f2f5;color:#333;line-height:1.8;padding:20px}
+.container{max-width:1000px;margin:0 auto}
+h1{text-align:center;padding:30px;background:linear-gradient(135deg,#1e3c72 0%,#2a5298 100%);color:#fff;border-radius:12px 12px 0 0;font-size:24px}
+h2{color:#1e3c72;border-bottom:3px solid #667eea;padding-bottom:8px;margin:32px 0 16px;font-size:20px}
+h3{color:#2a5298;margin:20px 0 10px;font-size:16px}
+.card{background:#fff;border-radius:0 0 12px 12px;padding:30px;box-shadow:0 2px 12px rgba(0,0,0,0.08)}
+table{width:100%;border-collapse:collapse;margin:12px 0}
+th,td{padding:10px 14px;text-align:left;border:1px solid #e1e4e8;font-size:14px}
+th{background:#f5f7fa;font-weight:600;white-space:nowrap}
+td code,th code{background:#f0f0f0;padding:2px 6px;border-radius:3px;font-family:'Consolas','Monaco',monospace;font-size:13px;color:#e83e8c}
+pre{background:#1e1e1e;color:#00ff00;padding:16px;border-radius:8px;font-family:'Consolas','Monaco',monospace;font-size:13px;overflow-x:auto;line-height:1.6;margin:12px 0}
+.verified{color:#28a745;font-weight:bold}
+.verified::before{content:"✅ "}
+.note{background:#fff3cd;border-left:4px solid #ffc107;padding:12px 16px;margin:12px 0;border-radius:0 8px 8px 0}
+.info{background:#e8f4fd;border-left:4px solid #2196F3;padding:12px 16px;margin:12px 0;border-radius:0 8px 8px 0}
+.diagram{background:#f8f9fa;border:2px dashed #ccc;padding:16px;border-radius:8px;font-family:'Consolas',monospace;font-size:13px;text-align:center;margin:12px 0}
+.footer{text-align:center;color:#999;font-size:12px;margin-top:30px;padding:20px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>BYD 拾音氛围灯 加密协议联调手册</h1>
+
+<div class="card">
+
+<h2>1. 概述</h2>
+<p>本文档描述 CH584 设备端与车机端 (GW) 之间的 BLE 加密通信协议。设备端代码位于 <code>APP/touch_crypto.c</code> 等文件，车机端参考实现为 <code>tools/test_tools/ble_crypto_test.py</code> (Python)。所有参数已在真实设备上完成端到端验证。</p>
+
+<div class="note"><strong>验证状态：</strong>PC (Python cryptography库) ↔ BLE ↔ CH584 设备，完整握手 + 签名验证 + 密钥派生 <span class="verified">已通过</span></div>
+
+<h2>2. BLE 通信参数</h2>
+<table>
+<tr><th>参数</th><th>值</th><th>说明</th></tr>
+<tr><td>广播名</td><td><code>Car ambient light</code></td><td>BLE 扫描过滤</td></tr>
+<tr><td>加密握手服务</td><td><code>0000300E-427D-EE7D-6974-7DC1FA381C06</code></td><td>Event Service</td></tr>
+<tr><td>CHAR1 写入 (GW→Dev)</td><td><code>00000021-427D-EE7D-6974-7DC1FA381C06</code></td><td>properties: write, write-without-response, notify</td></tr>
+<tr><td>CHAR3 通知 (Dev→GW)</td><td><code>00000022-427D-EE7D-6974-7DC1FA381C06</code></td><td>properties: notify</td></tr>
+<tr><td>MTU</td><td><code>508</code> bytes</td><td>BLE 4.2 数据长度扩展</td></tr>
+<tr><td>连接间隔</td><td><code>48</code> (×1.25ms = 60ms)</td><td>设备默认值</td></tr>
+</table>
+
+<h2>3. 帧结构 (A9 CE 31)</h2>
+<p>所有帧采用统一格式，多字节字段均为 <strong>大端序 (Big-Endian)</strong>。</p>
+
+<table>
+<tr><th>偏移</th><th>字段</th><th>长度</th><th>值/说明</th></tr>
+<tr><td>0-2</td><td>PREAMBLE</td><td>3B</td><td>固定 <code>A9 CE 31</code></td></tr>
+<tr><td>3</td><td>VERSION</td><td>1B</td><td><code>0x10</code> (v1.0)</td></tr>
+<tr><td>4</td><td>BIZ_ID</td><td>1B</td><td><code>0x02</code></td></tr>
+<tr><td>5</td><td>FLAGS</td><td>1B</td><td>bit7=ACK_Req, bit6=ENC, bit5=ERR</td></tr>
+<tr><td>6</td><td>SEQ</td><td>1B</td><td>序列号 0-255</td></tr>
+<tr><td>7-8</td><td>OPCODE</td><td>2B BE</td><td>操作码</td></tr>
+<tr><td>9-10</td><td>PAYLOAD_LEN</td><td>2B BE</td><td>= TLV 长度 + 2 (含 CRC)</td></tr>
+<tr><td>11+</td><td>TLV Payload</td><td>变长</td><td>T(1B) + L(2B BE) + V(L B)</td></tr>
+<tr><td>tail-2</td><td>CRC16</td><td>2B BE</td><td>CRC16-Modbus，仅对 offset 11 起的 TLV payload</td></tr>
+<tr><td>tail</td><td>TAIL</td><td>1B</td><td><code>0x4E</code></td></tr>
+</table>
+
+<h3>CRC16-Modbus</h3>
+<pre>多项式: 0xA001, 初始值: 0xFFFF, 反射输入/输出
+计算范围: offset 11 至 CRC 前 (不含帧头 0-10, 不含 CRC 和 tail)
+结果以大端序写入帧尾。</pre>
+
+<h3>TLV 格式</h3>
+<pre>T  (1 byte)    类型标识
+L  (2 bytes BE) Value 长度
+V  (L bytes)    Value 数据</pre>
+
+<h2>4. 操作码 (OPCODE)</h2>
+<table>
+<tr><th>Opcode</th><th>名称</th><th>方向</th><th>说明</th></tr>
+<tr><td><code>0x2001</code></td><td>GW_INIT_CHL</td><td>GW→Dev</td><td>网关初始化通道，含 Nonce_GW + PUB_GW_EPH</td></tr>
+<tr><td><code>0x2002</code></td><td>DEV_AUTH_RESP</td><td>Dev→GW</td><td>设备认证响应，含 Nonce_DEV + PUB_DEV_EPH + SIG_DEV</td></tr>
+<tr><td><code>0x2006</code></td><td>AUTH_RESULT</td><td>GW→Dev</td><td>认证结果 (0x01=成功)</td></tr>
+<tr><td><code>0x2010</code></td><td>DEV_OP_PUSH</td><td>Dev→GW</td><td>加密触摸事件推送</td></tr>
+<tr><td><code>0x20FF</code></td><td>ERROR</td><td>双向</td><td>错误响应</td></tr>
+</table>
+
+<h2>5. TLV 类型定义</h2>
+
+<h3>握手阶段 TLV</h3>
+<table>
+<tr><th>Type</th><th>名称</th><th>长度</th><th>所属帧</th><th>说明</th></tr>
+<tr><td><code>0x01</code></td><td>Nonce_GW</td><td>16B</td><td>GW_INIT_CHL</td><td>网关随机数</td></tr>
+<tr><td><code>0x0D</code></td><td>PUB_GW_EPH</td><td>65B</td><td>GW_INIT_CHL</td><td>网关临时公钥 (非压缩: 0x04+X+Y)</td></tr>
+<tr><td><code>0x0F</code></td><td>Suites</td><td>1B</td><td>GW_INIT_CHL</td><td>加密套件 (0x01=仅AES-256-GCM)</td></tr>
+<tr><td><code>0x0E</code></td><td>Vehicle_ID</td><td>变长</td><td>GW_INIT_CHL</td><td>车辆识别信息 (可选)</td></tr>
+<tr><td><code>0x02</code></td><td>Nonce_DEV</td><td>16B</td><td>DEV_AUTH_RESP</td><td>设备随机数</td></tr>
+<tr><td><code>0x03</code></td><td>SN</td><td>变长</td><td>DEV_AUTH_RESP</td><td>设备序列号 (ASCII)</td></tr>
+<tr><td><code>0x04</code></td><td>PID</td><td>3B</td><td>DEV_AUTH_RESP</td><td>产品ID</td></tr>
+<tr><td><code>0x06</code></td><td>PUB_DEV_EPH</td><td>65B</td><td>DEV_AUTH_RESP</td><td>设备临时公钥 (非压缩: 0x04+X+Y)</td></tr>
+<tr><td><code>0x07</code></td><td>SIG_DEV</td><td>≤80B</td><td>DEV_AUTH_RESP</td><td>ECDSA 签名 (ASN.1 DER)</td></tr>
+<tr><td><code>0x10</code></td><td>Result</td><td>1B</td><td>AUTH_RESULT</td><td>0x01=成功, 0x00=失败</td></tr>
+</table>
+
+<h3>错误 TLV</h3>
+<table>
+<tr><th>Type</th><th>名称</th><th>Value</th><th>说明</th></tr>
+<tr><td><code>0x02</code></td><td>CRYPTO_ERROR</td><td>1B</td><td>0x01=SIG_VERIFY_FAIL, 0x02=SUITE_NOT_SUPPORTED, 0x03=PUBKEY_FORMAT_ERROR, 0x04=DEV_NOT_REGISTERED, 0x05=HANDSHAKE_INCOMPLETE, 0xFF=UNKNOWN</td></tr>
+</table>
+
+<h3>数据阶段 TLV (DEV_OP_PUSH)</h3>
+<table>
+<tr><th>Type</th><th>名称</th><th>长度</th><th>说明</th></tr>
+<tr><td><code>0x23</code></td><td>IV</td><td>12B</td><td>AES-GCM 初始向量</td></tr>
+<tr><td><code>0x24</code></td><td>TAG</td><td>16B</td><td>GCM 认证标签</td></tr>
+<tr><td><code>0x25</code></td><td>CIPHERTEXT</td><td>变长</td><td>AES-256-GCM 密文</td></tr>
+</table>
+
+<h2>6. 握手流程</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:20px 0;font-size:13px;table-layout:fixed;">
+<colgroup><col style="width:180px"><col style="width:auto"><col style="width:180px"></colgroup>
+<thead>
+<tr><th style="background:#1565C0;color:#fff;padding:10px;border-radius:6px 0 0 0;">车机 GW</th><th style="background:#eee;padding:10px;"></th><th style="background:#2E7D32;color:#fff;padding:10px;border-radius:0 6px 0 0;">设备 CH584</th></tr>
+</thead>
+<tbody>
+
+<tr>
+<td style="background:#e3f2fd;padding:12px;border:1px solid #ddd;text-align:center;">
+<strong>① GW_INIT_CHL</strong><br>
+<code>Op 0x2001 / 105B</code>
+</td>
+<td style="background:#fafafa;padding:8px;border:1px solid #ddd;text-align:center;vertical-align:middle;">
+<code>Nonce_GW(0x01,16B) + PUB_GW_EPH(0x0D,65B) + Suites(0x0F,1B)</code><br>
+<span style="color:#1565C0;">━━━━━━━━━━━━━━━━→</span>
+</td>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+</tr>
+
+<tr>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+<td style="background:#fff8e1;padding:10px;border:1px solid #ddd;text-align:center;vertical-align:middle;">
+<strong>设备计算</strong><br>
+生成 P-256 临时密钥 → ECDH → shared_secret<br>
+HKDF → k_enc<br>
+ECDSA_sign(to_sign) → SIG_DEV (DER)
+</td>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+</tr>
+
+<tr>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+<td style="background:#fafafa;padding:8px;border:1px solid #ddd;text-align:center;vertical-align:middle;">
+<span style="color:#2E7D32;">←━━━━━━━━━━━━━━━━</span><br>
+<code>Nonce_DEV(0x02) + SN(0x03) + PID(0x04) + PUB_DEV_EPH(0x06,65B) + SIG_DEV(0x07,DER)</code>
+</td>
+<td style="background:#e8f5e9;padding:12px;border:1px solid #ddd;text-align:center;">
+<strong>② DEV_AUTH_RESP</strong><br>
+<code>Op 0x2002 / ~197B</code>
+</td>
+</tr>
+
+<tr>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+<td style="background:#fff8e1;padding:10px;border:1px solid #ddd;text-align:center;vertical-align:middle;">
+<strong>车机计算</strong><br>
+ECDSA_verify(SIG_DEV) → 验证设备身份<br>
+ECDH → shared_secret → HKDF → k_enc<br>
+<span style="color:#28a745;font-weight:700;">双方 k_enc 一致</span>
+</td>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+</tr>
+
+<tr>
+<td style="background:#e3f2fd;padding:12px;border:1px solid #ddd;text-align:center;">
+<strong>③ AUTH_RESULT</strong><br>
+<code>Op 0x2006 / 18B</code>
+</td>
+<td style="background:#fafafa;padding:8px;border:1px solid #ddd;text-align:center;vertical-align:middle;">
+<code>Result(0x10) = 0x01 (成功)</code><br>
+<span style="color:#1565C0;">━━━━━━━━━━━━━━━━→</span>
+</td>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+</tr>
+
+<tr>
+<td colspan="3" style="background:linear-gradient(to right,#1565C0,#2E7D32);color:#fff;padding:10px;text-align:center;font-weight:700;">
+加密通信开始 — AES-256-GCM(k_enc) 加密所有触摸事件
+</td>
+</tr>
+
+<tr>
+<td style="background:#f5f5f5;padding:12px;border:1px solid #ddd;"></td>
+<td style="background:#fafafa;padding:8px;border:1px solid #ddd;text-align:center;vertical-align:middle;">
+<span style="color:#2E7D32;">←━━━━━━━━━━━━━━━━</span><br>
+<code>IV(0x23,12B) + TAG(0x24,16B) + CIPHERTEXT(0x25,1~2B)</code><br>
+解密 → 触摸事件: <code>[T]</code> 或 <code>[T, V]</code>
+</td>
+<td style="background:#e8f5e9;padding:12px;border:1px solid #ddd;text-align:center;">
+<strong>④ DEV_OP_PUSH</strong><br>
+<code>Op 0x2010 / ~52B</code>
+</td>
+</tr>
+
+</tbody>
+</table>
+
+<h2>7. 加密算法参数</h2>
+
+<table>
+<tr><th>算法</th><th>参数</th><th>值</th></tr>
+<tr><td rowspan="2">ECDH</td><td>曲线</td><td>NIST P-256 (secp256r1)</td></tr>
+<tr><td>共享密钥</td><td>X 坐标 32B (非压缩点)</td></tr>
+<tr><td rowspan="2">ECDSA</td><td>曲线</td><td>NIST P-256 (secp256r1)</td></tr>
+<tr><td>编码</td><td>ASN.1 DER (70-72B)</td></tr>
+<tr><td rowspan="3">HKDF</td><td>Hash</td><td>SHA-256</td></tr>
+<tr><td>Salt</td><td>SHA256(Nonce_GW ∥ Nonce_DEV) → 32B</td></tr>
+<tr><td>Info</td><td><code>"veh-iot-handshake-v1"</code> (ASCII)</td></tr>
+<tr><td rowspan="4">AES-256-GCM</td><td>密钥</td><td>k_enc (HKDF 派生, 32B)</td></tr>
+<tr><td>IV</td><td>12B 随机</td></tr>
+<tr><td>TAG</td><td>16B</td></tr>
+<tr><td>AAD</td><td>空 (不使用)</td></tr>
+</table>
+
+<h3>ECDSA 签名消息 (to_sign)</h3>
+<pre>to_sign = Nonce_GW(16B) ∥ Nonce_DEV(16B) ∥ PUB_GW_EPH(65B raw) ∥ PUB_DEV_EPH(65B raw) ∥ SN(ASCII) ∥ PID(3B)
+SIG_DEV = ECDSA_sign(dev_eph_priv, SHA256(to_sign)) → DER 输出</pre>
+
+<h3>HKDF 密钥派生 (RFC 5869)</h3>
+<pre>salt  = SHA256(Nonce_GW ∥ Nonce_DEV)           // 32B
+PRK   = HMAC-SHA256(key=salt, data=shared_secret) // 32B
+k_enc = HMAC-SHA256(key=PRK, data="veh-iot-handshake-v1" ∥ 0x01) // 32B</pre>
+
+<div class="note"><strong>注意：</strong>k_enc 只需一次 HKDF-Expand (PRK 和 HMAC-SHA256 输出都是 32B，单轮即可)。Info 字符串不含尾部 null。</div>
+
+<h2>8. 触摸事件类型 (TV Payload)</h2>
+<table>
+<tr><th>事件</th><th>T</th><th>数据</th><th>说明</th></tr>
+<tr><td>单击</td><td><code>0x03</code></td><td>[T] 1B</td><td>当前固件已禁用</td></tr>
+<tr><td>双击</td><td><code>0x04</code></td><td>[T] 1B</td><td>切换灯效</td></tr>
+<tr><td>长按</td><td><code>0x05</code></td><td>[T] 1B</td><td>切换模式 (600ms)</td></tr>
+<tr><td>上滑</td><td><code>0x06</code></td><td>[T, V] 2B</td><td>V=滑动格数 (1-5)</td></tr>
+<tr><td>下滑</td><td><code>0x07</code></td><td>[T, V] 2B</td><td>V=滑动格数 (1-5)</td></tr>
+</table>
+
+<div class="info"><strong>加密后：</strong>TV payload → AES-256-GCM 加密 → 放入 DEV_OP_PUSH 帧的 CIPHERTEXT TLV (0x25)。解密后即得到上述明文。</div>
+
+<h2>9. GW_INIT_CHL 帧示例</h2>
+<pre>完整 105 字节 hex:
+A9CE31 10 02 00 00 2001 005D
+01 00 10 &lt;Nonce_GW 16B&gt;
+0D 00 41 &lt;PUB_GW_EPH 65B = 0x04 + X32B + Y32B&gt;
+0F 00 01 01
+&lt;CRC16 2B BE&gt; 4E</pre>
+
+<h2>10. DEV_AUTH_RESP 帧示例</h2>
+<pre>完整 ~197 字节 hex:
+A9CE31 10 02 00 01 2002 00B9
+02 00 10 &lt;Nonce_DEV 16B&gt;
+03 00 0E "CH584-DEV-0001"
+04 00 03 &lt;PID 3B&gt;
+06 00 41 &lt;PUB_DEV_EPH 65B = 0x04 + X32B + Y32B&gt;
+07 00 46 &lt;SIG_DEV 70B DER&gt;
+&lt;CRC16 2B BE&gt; 4E</pre>
+
+<h2>11. 车机端参考配置</h2>
+<table>
+<tr><th>语言/库</th><th>配置</th></tr>
+<tr><td>Python</td><td><code>cryptography</code> 库 + <code>bleak</code> BLE 库</td></tr>
+<tr><td>Kotlin/Java</td><td><code>java.security.KeyPairGenerator</code> (EC, P-256) + <code>javax.crypto</code> (AES-GCM) + Android BLE API</td></tr>
+<tr><td>Swift</td><td><code>CryptoKit</code> (P-256, AES-GCM) + CoreBluetooth</td></tr>
+</table>
+
+<h3>Python 参考实现</h3>
+<pre># 生成 GW P-256 密钥对
+from cryptography.hazmat.primitives.asymmetric import ec
+gw_priv = ec.generate_private_key(ec.SECP256R1())
+gw_pub = gw_priv.public_key().public_bytes(
+    encoding=serialization.Encoding.X962,
+    format=serialization.PublicFormat.UncompressedPoint)  # 65B: 0x04+X+Y
+
+# ECDH
+dev_pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), dev_pub_raw)
+shared = gw_priv.exchange(ec.ECDH(), dev_pub)  # 32B X-coordinate
+
+# HKDF
+salt = hashlib.sha256(gw_nonce + dev_nonce).digest()
+prk = hmac.new(salt, shared, hashlib.sha256).digest()
+k_enc = hmac.new(prk, b"veh-iot-handshake-v1\x01", hashlib.sha256).digest()
+
+# ECDSA 验证
+dev_pub.verify(sig_der, to_sign, ec.ECDSA(hashes.SHA256()))
+
+# AES-256-GCM 解密
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+dec = Cipher(algorithms.AES(k_enc), modes.GCM(iv, tag)).decryptor()
+plaintext = dec.update(ciphertext) + dec.finalize()</pre>
+
+<h2>12. 测试验证记录</h2>
+<table>
+<tr><th>测试项</th><th>状态</th></tr>
+<tr><td>BLE 连接 (MTU 508)</td><td class="verified">通过</td></tr>
+<tr><td>GW_INIT_CHL 帧 CRC 校验</td><td class="verified">通过</td></tr>
+<tr><td>DEV_AUTH_RESP 接收</td><td class="verified">通过</td></tr>
+<tr><td>ECDH 共享密钥一致性</td><td class="verified">通过</td></tr>
+<tr><td>ECDSA 签名验证</td><td class="verified">通过</td></tr>
+<tr><td>HKDF k_enc 派生</td><td class="verified">通过</td></tr>
+<tr><td>AUTH_RESULT 发送</td><td class="verified">通过</td></tr>
+<tr><td>加密事件收发</td><td>待有触摸按键的板子验证</td></tr>
+</table>
+
+</div>
+
+<div class="footer">
+<p>BYD 拾音氛围灯 加密协议联调手册 v1.0 | 基于固件 1.4.3.20260505 | CH584 RISC-V MCU</p>
+<p>协议验证环境: Python cryptography + bleak BLE ↔ CH584 设备 | 2026-05-10</p>
+</div>
+</div>
+</body>
+</html>

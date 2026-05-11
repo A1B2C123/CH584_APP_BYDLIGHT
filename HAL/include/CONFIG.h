@@ -280,6 +280,14 @@ typedef  enum{
 #define BYD_TEST_ENABLE                      0
 #endif
 
+/* 触摸事件本地直接控制灯光（测试用）：
+ * 1 = 单击切换模式 / 双击切换灯效 / 滑动改亮度 / 长按切换拾音方向
+ * 0 = 关闭，触摸事件仅上报车机，不本地控制灯光
+ */
+#ifndef BYD_TEST_TOUCH_LOCAL_CONTROL
+#define BYD_TEST_TOUCH_LOCAL_CONTROL            0
+#endif
+
 /* 连接/同步链路（0x0018）详细日志 */
 #ifndef BYD_TEST_LOG_STATE2
 #define BYD_TEST_LOG_STATE2                  0
@@ -318,7 +326,7 @@ typedef  enum{
  * 1 = 启用完整 ECDH/ECDSA/HKDF 握手 + AES-GCM 加密通信
  */
 #ifndef BYD_TOUCH_CRYPTO_ENABLE
-#define BYD_TOUCH_CRYPTO_ENABLE             1  /* 启用完整加密握手 */
+#define BYD_TOUCH_CRYPTO_ENABLE             1 /* 启用完整加密握手 */
 #endif
 
 /* 原厂加密库（WCH TinyCrypt + P256_ECDH_RISCV）：
@@ -361,6 +369,11 @@ typedef  enum{
 /* 触摸事件上报加密（Event Response1 / 0x00000022） */
 #ifndef BYD_TOUCH_EVENT_ENCRYPT_ENABLE
 #define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      1
+#endif
+
+/* 明文上报模式：1=裸TV字节直发（无帧头/CRC/尾），0=标准A9CE31帧封装 */
+#ifndef BYD_TOUCH_PLAINTEXT_RAW
+#define BYD_TOUCH_PLAINTEXT_RAW             0
 #endif
 
 /* 握手完成前是否强制明文上报：

@@ -280,13 +280,7 @@ tmosEvents HAL_ProcessEvent(tmosTaskID task_id, tmosEvents events)
         uint8_t act = Touch_Process(Touch_GetCurrPos());
 
         switch (act) {
-            case OP_CLICK:
-                // 单击，位置 press_pos
-                printf("单击\n");
-                ModeControl_OnUserAction(TOUCH_EVENT_CLICK, 0);
-                break;
             case OP_DCLICK:
-                // 双击
                 printf("双击\n");
                 ModeControl_OnUserAction(TOUCH_EVENT_DOUBLE_CLICK, 0);
                 break;

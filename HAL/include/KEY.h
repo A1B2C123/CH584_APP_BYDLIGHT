@@ -29,7 +29,7 @@ extern "C" {
 #define HAL_KEY_SW_3             0x04  // key3
 #define HAL_KEY_SW_4             0x08  // key4
 
-/* °´¼ü¶¨Òå */
+/* ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ */
 
 /* 1 - KEY */
 #define KEY1_BV                  BV(22)
@@ -52,7 +52,7 @@ extern "C" {
 #define KEY3_IN                  ()
 #define KEY4_IN                  ()
 
-#define HAL_PUSH_BUTTON1()       (KEY1_IN) //Ìí¼Ó×Ô¶¨Òå°´¼ü
+#define HAL_PUSH_BUTTON1()       (KEY1_IN) //ï¿½ï¿½ï¿½ï¿½ï¿½Ô¶ï¿½ï¿½å°´ï¿½ï¿½
 #define HAL_PUSH_BUTTON2()       (KEY2_IN)
 #define HAL_PUSH_BUTTON3()       (0)
 #define HAL_PUSH_BUTTON4()       (0)
@@ -103,6 +103,7 @@ void HalKeyCallback(uint8_t keys);
 uint8_t HalKeyRead(void);
 uint8_t Touch_Word_Read(uint8_t device_address);
 void Touch_Word_Write(uint8_t device_address, uint8_t Data1, uint8_t Data2);
+uint8_t Touch_INT_IsReady(void);
 /**************************************************************************************************
 **************************************************************************************************/
 

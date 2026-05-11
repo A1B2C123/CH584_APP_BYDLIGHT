@@ -58,6 +58,7 @@ extern void aes256_encrypt_block(AES256_CTX *ctx, const uint8_t in[16], uint8_t 
 /* Only used by touch_crypto_selftest() here. Core handshake lives in touch_crypto.c. */
 #include "mbedtls/ecdsa.h"
 #include "mbedtls/sha256.h"
+#include "mbedtls/gcm.h"
 #endif
 
 /*********************************************************************
@@ -117,7 +118,7 @@ void WDOG_BAT_IRQHandler(void)
 //   - ECDSA signature:   ~6s
 //   - Total blocking:    ~32s (with .highcode optimization)
 // Note: The central (car machine) may reject or negotiate a smaller value.
-#define DEFAULT_DESIRED_CONN_TIMEOUT         3000
+#define DEFAULT_DESIRED_CONN_TIMEOUT         5000
 
 // Whether to enable automatic parameter update request when a connection is formed
 #define DEFAULT_ENABLE_UPDATE_REQUEST        TRUE
@@ -184,7 +185,7 @@ static uint8_t g_touchNonceGw[16];
 static uint8_t g_touchNonceDev[16];
 static uint8_t g_touchPubGwEph[65];
 static uint8_t g_touchPubGwEphLen = 0;
-static uint8_t g_touchPubDevEph[33];
+static uint8_t g_touchPubDevEph[65];
 static uint8_t g_touchPubDevId[33];
 static uint8_t g_touchSigDev[80];
 static uint8_t g_touchSigDevLen = 0;
@@ -468,7 +469,8 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
     uint8_t sig_len = 0u;
     uint8_t k_enc[32];
     touch_fill_pid(pid);
-    PRINT("TOUCH AUTH LOCAL: start sn_len=%u\n", (unsigned)sn_len);
+    PRINT("TOUCH AUTH LOCAL: start sn_len=%u pubGw[0]=0x%02X len=%u\n",
+          (unsigned)sn_len, (unsigned)g_touchPubGwEph[0], (unsigned)g_touchPubGwEphLen);
     if(touch_crypto_generate_auth_material(&g_touchCrypto,
                                           g_touchDevLtskD,
                                           g_touchNonceGw,
@@ -536,7 +538,7 @@ static void touch_send_dev_auth_resp(uint8_t seq)
     uint8_t pid[3];
     uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
     uint8_t sig_len;
-    uint8_t out[240];
+    uint8_t out[260];
     uint16_t n;
 
     PRINT("TOUCH AUTH RESP: register keepalive callback\n");
@@ -764,12 +766,12 @@ static void touch_event_encrypt_gcm(const uint8_t *plain, uint16_t plain_len,
     }
 
     tmos_memset(block, 0, 16);
-    /* AAD length = 0, ciphertext length = plain_len*8 (big-endian 64-bit) */
-    block[8]  = (uint8_t)(((uint32_t)plain_len >> 29) & 0xFFu);
-    block[9]  = (uint8_t)(((uint32_t)plain_len >> 21) & 0xFFu);
-    block[10] = (uint8_t)(((uint32_t)plain_len >> 13) & 0xFFu);
-    block[11] = (uint8_t)(((uint32_t)plain_len >> 5) & 0xFFu);
-    block[12] = (uint8_t)(((uint32_t)plain_len & 0x1Fu) << 3);
+    /* AAD length = 0 (bytes 0-7), ciphertext length = plain_len*8 (64-bit BE, bytes 8-15) */
+    {
+        uint16_t ct_bits = (uint16_t)(plain_len * 8u);
+        block[14] = (uint8_t)((ct_bits >> 8) & 0xFFu);
+        block[15] = (uint8_t)(ct_bits & 0xFFu);
+    }
     xor_block_16(tmp, s, block);
     gcm_gf_mult(tmp, h, s);
 
@@ -824,11 +826,11 @@ static uint8_t touch_event_decrypt_gcm(const uint8_t *cipher, uint16_t cipher_le
 
     /* lengths block (AAD=0, C=cipher_len*8) */
     tmos_memset(block, 0, 16);
-    block[8]  = (uint8_t)(((uint32_t)cipher_len >> 29) & 0xFFu);
-    block[9]  = (uint8_t)(((uint32_t)cipher_len >> 21) & 0xFFu);
-    block[10] = (uint8_t)(((uint32_t)cipher_len >> 13) & 0xFFu);
-    block[11] = (uint8_t)(((uint32_t)cipher_len >> 5) & 0xFFu);
-    block[12] = (uint8_t)(((uint32_t)cipher_len & 0x1Fu) << 3);
+    {
+        uint16_t ct_bits = (uint16_t)(cipher_len * 8u);
+        block[14] = (uint8_t)((ct_bits >> 8) & 0xFFu);
+        block[15] = (uint8_t)(ct_bits & 0xFFu);
+    }
     xor_block_16(tmp, s, block);
     gcm_gf_mult(tmp, h, s);
 
@@ -1096,6 +1098,13 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
         PRINT("EVENT TV notify: T=0x%02X\n", (unsigned)tv[0]);
     }
 
+#if (BYD_TOUCH_PLAINTEXT_RAW)
+    /* Plaintext raw mode: send TV bytes only, no frame header/CRC/tail */
+    PRINT("EVENT raw notify: len=%u\n", (unsigned)outLen);
+    EVENT_Char3Notify(tv, outLen);
+    return;
+#endif
+
 #if (BYD_TOUCH_EVENT_ENCRYPT_ENABLE)
   #if (BYD_TOUCH_CRYPTO_ENABLE)
     #if (BYD_TOUCH_EVENT_REQUIRE_AUTH)
@@ -1115,7 +1124,7 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
     frameBuf[2] = 0x31u;
     frameBuf[3] = 0x10u;                 /* Ver v1.0 */
     frameBuf[4] = 0x02u;                 /* BizID */
-    frameBuf[5] = use_encrypt ? 0x40u : 0x00u; /* ENC=1/0 */
+    frameBuf[5] = use_encrypt ? 0xC0u : 0x80u; /* ACK_Req + ENC */
     frameBuf[6] = seq;
     frameBuf[7] = 0x20u;                 /* Opcode 0x2010 (BE) */
     frameBuf[8] = 0x10u;
@@ -1191,6 +1200,7 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
 
     PRINT("EVENT frame notify: seq=%u len=%u tv_len=%u enc=%u crc=0x%04X\n",
           (unsigned)seq, (unsigned)frameLen, (unsigned)outLen, (unsigned)use_encrypt, (unsigned)crc);
+    { uint16_t _i; PRINT("EVENT frame hex: "); for(_i=0;_i<frameLen;_i++) PRINT("%02X",frameBuf[_i]); PRINT("\n"); }
     EVENT_Char3Notify(frameBuf, frameLen);
 }
 
@@ -1703,6 +1713,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (event->connTimeout * 10 > 7000) ? (unsigned)(event->connTimeout * 10 - 7000) : 0u);
                 PRINT("APP Firmware Version: %s\n", devInfoFirmwareRev);
             }
+            g_touchSecureReady = 0u; /* 每次新连接清零，防止异常断连残留加密状态 */
             /* ATT Exchange MTU is a GATT client procedure; peripheral must not call GATT_ExchangeMTU (returns INVALIDPARAMETER).
              * Larger MTU depends on the central (车机) initiating exchange; use ATT_GetMTU() after negotiation. */
             /* Keep link even when MTU=23 for phone/app compatibility. */
@@ -1767,6 +1778,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (unsigned)pEvent->linkTerminate.connectionHandle);
             }
             BYD_OTA_OnLinkDisconnected();
+            g_touchSecureReady = 0u; /* 断连后重置加密状态，允许下次连接重新握手 */
 
              peripheralConnList.connHandle = GAP_CONNHANDLE_INIT;
              peripheralConnList.connInterval = 0;
@@ -2323,18 +2335,18 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
                       (unsigned)len, (unsigned)peripheralConnList.connHandle);
                 /* Post-handshake: request connection parameter update now that crypto is done.
                  * This avoids blePending during long ECDH/ECDSA operations. */
-                {
-                    bStatus_t upd_rs;
-                    PRINT("BLE PARAM: post-handshake requesting update (target timeout=%u)\n",
-                          (unsigned)DEFAULT_DESIRED_CONN_TIMEOUT);
-                    upd_rs = GAPRole_PeripheralConnParamUpdateReq(peripheralConnList.connHandle,
-                                                                  DEFAULT_DESIRED_MIN_CONN_INTERVAL,
-                                                                  DEFAULT_DESIRED_MAX_CONN_INTERVAL,
-                                                                  DEFAULT_DESIRED_SLAVE_LATENCY,
-                                                                  DEFAULT_DESIRED_CONN_TIMEOUT,
-                                                                  Peripheral_TaskID);
-                    PRINT("BLE PARAM: post-handshake update rs=0x%02X\n", (unsigned)upd_rs);
-                }
+                // {
+                //     bStatus_t upd_rs;
+                //     PRINT("BLE PARAM: post-handshake requesting update (target timeout=%u)\n",
+                //           (unsigned)DEFAULT_DESIRED_CONN_TIMEOUT);
+                //     upd_rs = GAPRole_PeripheralConnParamUpdateReq(peripheralConnList.connHandle,
+                //                                                   DEFAULT_DESIRED_MIN_CONN_INTERVAL,
+                //                                                   DEFAULT_DESIRED_MAX_CONN_INTERVAL,
+                //                                                   DEFAULT_DESIRED_SLAVE_LATENCY,
+                //                                                   DEFAULT_DESIRED_CONN_TIMEOUT,
+                //                                                   Peripheral_TaskID);
+                //     PRINT("BLE PARAM: post-handshake update rs=0x%02X\n", (unsigned)upd_rs);
+                // }
             }
         }
     }

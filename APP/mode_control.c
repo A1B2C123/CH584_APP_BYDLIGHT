@@ -6,7 +6,7 @@
  * Description        :
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
- * Attention: This software (modified or not) and binary are used for 
+ * Attention: This software (modified or not) and binary are used for
  * microcontroller manufactured by Nanjing Qinheng Microelectronics.
  *******************************************************************************/
 #include "HAL.h"
@@ -21,8 +21,8 @@ extern uint8_t MODEGROUP1Char7[MODEGROUP1_CHAR7_LEN];
  extern uint8_t MODEGROUP1Char11[MODEGROUP1_CHAR11_LEN];
  extern uint8_t MODEGROUP1Char13[MODEGROUP1_CHAR13_LEN];
  extern uint8_t MODEGROUP1Char15[MODEGROUP1_CHAR15_LEN];
- extern uint8_t MODEGROUP1Char17[MODEGROUP1_CHAR17_LEN];   
-  extern uint8_t MODEGROUP1Char19[MODEGROUP1_CHAR19_LEN];  
+ extern uint8_t MODEGROUP1Char17[MODEGROUP1_CHAR17_LEN];
+  extern uint8_t MODEGROUP1Char19[MODEGROUP1_CHAR19_LEN];
 
 LightFrame_t frame;
 TouchFrame_t Tframe;
@@ -165,10 +165,10 @@ void RGB_Effects_Update(void)
 
     if (!frame.payload.sleep_switch)
     {
-		  for(uint8_t ii=0; ii<25; ii++) 
-	    {			    	
+		  for(uint8_t ii=0; ii<25; ii++)
+	    {
 	   	 RGBdataArray[ii] = 0;
-	    }	 
+	    }
       Setting_25Group_RGB(); // 立即关闭所有灯珠
       return;
     }
@@ -248,11 +248,11 @@ void RGB_Effects_Update(void)
 	         * - gradient: fixed 25-LED gradient from start/end values
 	         */
 	        break;
-	        
+
 	    case MODE_BREATH:
 	        Effect_Breath();
 	        break;
-	        
+
 	    case MODE_SOUND_PICKUP:
 	    {
 	        uint8_t pickup_dir = frame.payload.light_dir;
@@ -268,18 +268,18 @@ void RGB_Effects_Update(void)
 	        else if(pickup_dir==MODE_SOUND_PICKUP_2)
 	        {
 	        	Audio_light_up_To_down();
-	        } 
+	        }
 	        else if(pickup_dir==MODE_SOUND_PICKUP_3)
 	        {
 	        	Audio_light_middle_To_side();
-	        }  
+	        }
 	        else if(pickup_dir==MODE_SOUND_PICKUP_4)
 	        {
 	        	Audio_light_side_To_middle();
 	        }
 	    }
 	        break;
-	
+
 	    default:
 	        break;
     }
@@ -287,20 +287,20 @@ void RGB_Effects_Update(void)
 }
 
 // 公共接口实现
-void ModeControl_Init(void) 
-{ 
+void ModeControl_Init(void)
+{
     memset(&frame, 0, sizeof(frame));
-    
+
     // ================== 填充参数 ==================
     frame.payload.sleep_switch        = 0x01; // 不休眠
     frame.payload.color_mode          = 0x06; // 自定义颜色
     frame.payload.run_mode            = 0x01; // 拾音模式
     frame.payload.light_dir           = 0x01; // 从下至上
-    
+
     frame.payload.auto_bright_switch  = BRIGHTNESS_MODE_MANUAL; // 默认手动亮度
     frame.payload.auto_bright_val     = 65; // 自动亮度初始值（百分比）
     frame.payload.manual_bright_val   = 65; // 手动亮度初始值（百分比）
-    
+
     // 自定义红色
     frame.payload.custom_rgb[0] = 0xFF;
     frame.payload.custom_rgb[1] = 0xFF;
@@ -312,12 +312,12 @@ void ModeControl_Init(void)
     frame.payload.grad_end_rgb[0] = 0xFF;
     frame.payload.grad_end_rgb[1] = 0xFF;
     frame.payload.grad_end_rgb[2] = 0xFF;
-    
+
     // 渐变：蓝→绿
     memset(frame.payload.grad_start_rgb, 0x00, 3);
     frame.payload.grad_start_rgb[2] = 0xFF;
     frame.payload.grad_end_rgb[1] = 0xFF;
-    
+
     Tframe.touchAction = TOUCH_ACTION_No_PRESS;
 
     /* 上电恢复断电前状态（若无有效记录，则保持默认值）。 */
@@ -431,9 +431,9 @@ void ModeControl_SaveState(void)
 #endif
 }
 
-void ModeControl_SetTouchAction(ALLTouchAction action) 
-{ 
-	Tframe.touchAction = action; 
+void ModeControl_SetTouchAction(ALLTouchAction action)
+{
+	Tframe.touchAction = action;
 }
 
 // 设置触摸滑动条滑动控制（Mode10）
@@ -442,10 +442,10 @@ void ModeControl_SetTouchSlide(uint8_t direction, uint8_t steps)
 	int newBright ;
     // direction: 0=下滑, 1=上滑
     // steps: 1~6
-    
+
     // 根据滑动方向和格数调整亮度
     int delta = (direction == 0) ? -steps : steps;
-     	
+
     if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_MANUAL)
     {
       newBright = frame.payload.manual_bright_val + delta * 10; // 每格调整10%
@@ -453,12 +453,12 @@ void ModeControl_SetTouchSlide(uint8_t direction, uint8_t steps)
     else if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_AUTO)
     {
     	newBright = frame.payload.auto_bright_val + delta * 10; // 每格调整10%
-    }     	
-    
-    
+    }
+
+
     if (newBright < 0) newBright = 0;
     if (newBright > 100) newBright = 100;
-    
+
     if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_MANUAL)
     {
      	frame.payload.manual_bright_val=newBright;
@@ -476,73 +476,100 @@ void ModeControl_SetTouchSlide(uint8_t direction, uint8_t steps)
 void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue)
 {
     uint8_t changed = 0;
-    if (eventType == 0x03)
+
+#if (BYD_TEST_TOUCH_LOCAL_CONTROL)
+    /* ---- 测试模式：本地触摸直接控制灯光 ---- */
+    if (eventType == TOUCH_EVENT_DOUBLE_CLICK)
     {
-        // 单击事件：仅按协议上报
-        Peripheral_ReportTouchEvent(TOUCH_EVENT_CLICK, 0);
-    }
-    else if (eventType == 0x04) {  // 双击
-        if (Tframe.touchAction == TOUCH_ACTION_DOUBLE_CLICK) 
-        {
-					if(frame.payload.run_mode==MODE_CONSTANT_ON)
-					{
-						frame.payload.run_mode =MODE_BREATH;
-                        changed = 1;
-					}
-					else if(frame.payload.run_mode==MODE_BREATH)
-					{
-						frame.payload.run_mode =MODE_SOUND_PICKUP;
-                        changed = 1;
-					}	
-					else 
-					{
-						frame.payload.run_mode =MODE_CONSTANT_ON;
-                        changed = 1;
-					}											
-        }
-        // 上报双击事件
+        /* 双击：切换灯效主题 运动→浪漫→冥想→森系→奇幻→单色→渐变色→运动 */
+        if (frame.payload.color_mode >= LIGHT_EFFECT_GRADIENT)
+            frame.payload.color_mode = LIGHT_EFFECT_SPORTS;
+        else
+            frame.payload.color_mode = (LightEffect)(frame.payload.color_mode + 1);
+        changed = 1;
         Peripheral_ReportTouchEvent(TOUCH_EVENT_DOUBLE_CLICK, 0);
-    } 
-    else if (eventType == 0x05) { // 长按
-        if (Tframe.touchAction == TOUCH_ACTION_LONG_PRESS) 
+    }
+    else if (eventType == TOUCH_EVENT_LONG_PRESS)
+    {
+        /* 长按：切换运行模式 常亮→呼吸→拾音→常亮 */
+        if (frame.payload.run_mode == MODE_CONSTANT_ON)
+            frame.payload.run_mode = MODE_BREATH;
+        else if (frame.payload.run_mode == MODE_BREATH)
+            frame.payload.run_mode = MODE_SOUND_PICKUP;
+        else
+            frame.payload.run_mode = MODE_CONSTANT_ON;
+        changed = 1;
+        Peripheral_ReportTouchEvent(TOUCH_EVENT_LONG_PRESS, 0);
+    }
+    else if (eventType == TOUCH_EVENT_SLIDE_UP || eventType == TOUCH_EVENT_SLIDE_DOWN)
+    {
+        /* 滑动：改亮度 */
+        uint8_t direction = (eventType == TOUCH_EVENT_SLIDE_UP) ? 1 : 0;
+        Peripheral_ReportTouchEvent(eventType, slideValue);
+        Peripheral_SetTouchSlideData(direction, slideValue);
+        ModeControl_SetTouchSlide(direction, slideValue);
+    }
+
+#else
+    /* ---- 正常模式：原逻辑 ---- */
+    if (eventType == 0x04) {  // 双击
+        if (Tframe.touchAction == TOUCH_ACTION_DOUBLE_CLICK)
         {
-					if(frame.payload.run_mode==MODE_SOUND_PICKUP)
-					{
-		        if(frame.payload.light_dir==MODE_SOUND_PICKUP_1)
-		        {
-		        	frame.payload.light_dir=MODE_SOUND_PICKUP_2;
+            if(frame.payload.run_mode==MODE_CONSTANT_ON)
+            {
+                frame.payload.run_mode =MODE_BREATH;
+                changed = 1;
+            }
+            else if(frame.payload.run_mode==MODE_BREATH)
+            {
+                frame.payload.run_mode =MODE_SOUND_PICKUP;
+                changed = 1;
+            }
+            else
+            {
+                frame.payload.run_mode =MODE_CONSTANT_ON;
+                changed = 1;
+            }
+        }
+        Peripheral_ReportTouchEvent(TOUCH_EVENT_DOUBLE_CLICK, 0);
+    }
+    else if (eventType == 0x05) { // 长按
+        if (Tframe.touchAction == TOUCH_ACTION_LONG_PRESS)
+        {
+            if(frame.payload.run_mode==MODE_SOUND_PICKUP)
+            {
+                if(frame.payload.light_dir==MODE_SOUND_PICKUP_1)
+                {
+                    frame.payload.light_dir=MODE_SOUND_PICKUP_2;
                     changed = 1;
-		        }
-		        else if(frame.payload.light_dir==MODE_SOUND_PICKUP_2)
-		        {
-		        	frame.payload.light_dir=MODE_SOUND_PICKUP_3;
+                }
+                else if(frame.payload.light_dir==MODE_SOUND_PICKUP_2)
+                {
+                    frame.payload.light_dir=MODE_SOUND_PICKUP_3;
                     changed = 1;
-		        } 
-		        else if(frame.payload.light_dir==MODE_SOUND_PICKUP_3)
-		        {
-		        	frame.payload.light_dir=MODE_SOUND_PICKUP_4;
+                }
+                else if(frame.payload.light_dir==MODE_SOUND_PICKUP_3)
+                {
+                    frame.payload.light_dir=MODE_SOUND_PICKUP_4;
                     changed = 1;
-		        }  
-		        else 
-		        {
-		        	frame.payload.light_dir=MODE_SOUND_PICKUP_1;
+                }
+                else
+                {
+                    frame.payload.light_dir=MODE_SOUND_PICKUP_1;
                     changed = 1;
-		        } 
-					}
+                }
+            }
             BYD_TLOG_TOUCH("Long press: open app card\n");
         }
-        // 上报长按事件
         Peripheral_ReportTouchEvent(TOUCH_EVENT_LONG_PRESS, 0);
-    } 
+    }
     else if (eventType == 0x06 || eventType == 0x07)
     {
-        /* 文档 5.3：0x06=上滑，0x07=下滑；TV 格式为 [T,V]（大端，按字节顺序发送） */
-        uint8_t direction = (eventType == TOUCH_EVENT_SLIDE_UP) ? 1 : 0; // 0=下滑, 1=上滑
+        uint8_t direction = (eventType == TOUCH_EVENT_SLIDE_UP) ? 1 : 0;
         Peripheral_ReportTouchEvent((eventType == 0x06) ? TOUCH_EVENT_SLIDE_UP : TOUCH_EVENT_SLIDE_DOWN, slideValue);
-
-        // 设置触摸滑动条数据用于（可选）定时上报
         Peripheral_SetTouchSlideData(direction, slideValue);
     }
+#endif
 
     if(changed)
         ModeControl_SaveState();
@@ -559,10 +586,10 @@ void ModeControl_SyncSettings(LightFrame_t *frame, uint8_t seq)
     frame->seq_id   = seq;          // 自增序号
     frame->opcode   = OPCODE_LIGHT_ALL;
     frame->payload_len = 0x0012;    // 16+2=18 (大端)
-    
+
     // 2. 自动计算CRC
     frame->crc16 = crc16_calc((uint8_t*)&frame->payload, sizeof(LightPayload_t));
-    
+
     // 3. 帧尾
     frame->tail = FRAME_TAIL;
 //    printf("ModeControl_SyncSettings: len=%d\n", len);

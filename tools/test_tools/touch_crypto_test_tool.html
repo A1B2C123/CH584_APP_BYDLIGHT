@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BYD拾音氛围灯 Touch Event Encryption Test Tool v2.2</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+        .container {
+            max-width: 1200px; margin: 0 auto;
+            background: white; border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white; padding: 24px; text-align: center;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 8px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .version-badge {
+            display: inline-block; background: rgba(255,255,255,0.2);
+            padding: 4px 12px; border-radius: 12px; font-size: 12px;
+            margin-top: 8px;
+        }
+        .tabs { display: flex; background: #f5f7fa; border-bottom: 2px solid #e1e4e8; overflow-x: auto; }
+        .tab-btn {
+            flex: 1; min-width: 150px; padding: 16px 20px;
+            background: none; border: none; font-size: 15px; font-weight: 600;
+            color: #586069; cursor: pointer; transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+        }
+        .tab-btn:hover { background: rgba(102, 126, 234, 0.1); color: #667eea; }
+        .tab-btn.active { color: #667eea; border-bottom-color: #667eea; background: white; }
+        .tab-content { display: none; padding: 30px; animation: fadeIn 0.3s ease-in-out; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .form-group { margin-bottom: 24px; }
+        label { display: block; font-weight: 600; color: #333; margin-bottom: 8px; font-size: 14px; }
+        input[type="text"], textarea, select {
+            width: 100%; padding: 12px 16px; border: 2px solid #e1e4e8;
+            border-radius: 8px; font-size: 14px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            transition: all 0.3s; background: #fafbfc;
+        }
+        input[type="text"]:focus, textarea:focus, select:focus {
+            outline: none; border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        textarea { min-height: 120px; resize: vertical; }
+        button {
+            padding: 12px 28px; border: none; border-radius: 8px;
+            font-size: 15px; font-weight: 600; cursor: pointer;
+            transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px;
+        }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4); }
+        .btn-secondary { background: #f5f7fa; color: #333; border: 2px solid #e1e4e8; }
+        .btn-secondary:hover { background: #e1e4e8; }
+        .btn-success { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: white; }
+        .btn-success:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(17, 153, 142, 0.4); }
+        .output-box {
+            background: #1e1e1e; color: #00ff00; padding: 20px;
+            border-radius: 8px; font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px; line-height: 1.6; max-height: 400px;
+            overflow-y: auto; white-space: pre-wrap; word-wrap: break-word; margin-top: 16px;
+        }
+        .status-bar {
+            padding: 12px 20px; background: #f5f7fa;
+            border-top: 1px solid #e1e4e8;
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 13px; color: #586069;
+        }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+        .status-success { background: #38ef7d; }
+        .status-error { background: #ff6b6b; }
+        .status-warning { background: #ffd93d; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } .tabs { flex-direction: column; }
+            .tab-btn { border-bottom: 1px solid #e1e4e8; border-left: 3px solid transparent; }
+            .tab-btn.active { border-bottom: 1px solid #e1e4e8; border-left-color: #667eea; }
+        }
+        .event-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
+        .event-card {
+            padding: 16px; border: 2px solid #e1e4e8; border-radius: 8px;
+            cursor: pointer; transition: all 0.3s; text-align: center;
+        }
+        .event-card:hover { border-color: #667eea; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2); }
+        .event-card.selected {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+            border-color: #667eea;
+        }
+        .event-icon { font-size: 32px; margin-bottom: 8px; }
+        .info-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+        .info-table th, .info-table td { padding: 12px; text-align: left; border-bottom: 1px solid #e1e4e8; }
+        .info-table th { background: #f5f7fa; font-weight: 600; color: #333; }
+        .code-inline { background: #f5f7fa; padding: 2px 6px; border-radius: 4px; font-family: 'Consolas', monospace; font-size: 13px; color: #e83e8c; }
+        .checkbox-group { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+        .checkbox-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+        .warning-box { background: #fff3cd; padding: 16px; border-radius: 8px; border-left: 4px solid #ffc107; margin: 16px 0; line-height: 1.6; }
+        .success-box { background: #d4edda; padding: 16px; border-radius: 8px; border-left: 4px solid #28a745; margin: 16px 0; line-height: 1.6; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 BYD拾音氛围灯 触摸事件加密测试工具</h1>
+            <p>Touch Event Encryption/Decryption Test Tool (Browser Edition)</p>
+            <span class="version-badge">v2.2 - 握手模拟版 (nRF Connect测试)</span>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('decrypt')">📥 解密 (Device→GW)</button>
+            <button class="tab-btn" onclick="switchTab('encrypt')">📤 加密 (GW→Device)</button>
+            <button class="tab-btn" onclick="switchTab('handshake')">🤝 握手模拟 (车机)</button>
+            <button class="tab-btn" onclick="switchTab('protocol')">📖 协议说明</button>
+        </div>
+
+        <!-- Tab 1: Decrypt -->
+        <div id="tab-decrypt" class="tab-content active">
+            <h2 style="margin-bottom: 24px; color: #333;">📥 解密设备发送的触摸事件</h2>
+
+            <div class="success-box">
+                <strong>✅ v2.2 更新：</strong>新增握手模拟Tab！用 nRF Connect + 本工具即可完成完整加密握手测试！
+                <br>帧结构: <code>A9 CE 31 | 10 | 02 | FLAGS | SEQ | OP(2BE) | LEN(2BE) | TLV | CRC | 4E</code>
+            </div>
+
+            <div class="form-group">
+                <label>输入数据 (从 nRF Connect 复制的 Hex 字符串):</label>
+                <textarea id="decrypt-input" placeholder="粘贴从设备收到的 hex 数据，例如:
+A9CE311002800001000200100025001200..."></textarea>
+            </div>
+
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                <button class="btn-primary" onclick="parseFrame()">🔍 解析帧结构</button>
+                <button class="btn-secondary" onclick="clearDecrypt()">🗑️ 清空</button>
+            </div>
+
+            <div class="output-box" id="decrypt-output">等待输入数据...</div>
+
+            <div class="grid-2" style="margin-top: 24px;">
+                <div class="form-group">
+                    <label>AES Key (32 bytes / 64 hex 字符):</label>
+                    <input type="text" id="aes-key" placeholder="00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF">
+                </div>
+                <div class="form-group">
+                    <label>AES IV (12 bytes / 24 hex 字符):</label>
+                    <input type="text" id="aes-iv" placeholder="0011223344556677889900AABB">
+                </div>
+            </div>
+
+            <button class="btn-success" onclick="decryptData()" style="margin-top: 16px;">🔓 解密明文</button>
+        </div>
+
+        <!-- Tab 2: Encrypt -->
+        <div id="tab-encrypt" class="tab-content">
+            <h2 style="margin-bottom: 24px; color: #333;">📤 构造并发送给设备的加密帧</h2>
+
+            <div class="form-group">
+                <label>选择触摸事件类型:</label>
+                <div class="event-cards" id="event-types">
+                    <div class="event-card" data-event="0x03" data-name="单击">
+                        <div class="event-icon">👆</div>
+                        <strong>单击</strong><br>
+                        <small>Single Click (0x03)</small>
+                    </div>
+                    <div class="event-card selected" data-event="0x04" data-name="双击">
+                        <div class="event-icon">👆👆</div>
+                        <strong>双击</strong><br>
+                        <small>Double Click (0x04)</small>
+                    </div>
+                    <div class="event-card" data-event="0x05" data-name="长按">
+                        <div class="event-icon">✋</div>
+                        <strong>长按</strong><br>
+                        <small>Long Press (0x05)</small>
+                    </div>
+                    <div class="event-card" data-event="0x06" data-name="上滑">
+                        <div class="event-icon">⬆️</div>
+                        <strong>上滑</strong><br>
+                        <small>Slide Up (0x06)</small>
+                    </div>
+                    <div class="event-card" data-event="0x07" data-name="下滑">
+                        <div class="event-icon">⬇️</div>
+                        <strong>下滑</strong><br>
+                        <small>Slide Down (0x07)</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group" id="slide-value-group" style="display: none;">
+                <label>滑动格数 (1-6):</label>
+                <select id="slide-value">
+                    <option value="1">1 格</option>
+                    <option value="2">2 格</option>
+                    <option value="3" selected>3 格</option>
+                    <option value="4">4 格</option>
+                    <option value="5">5 格</option>
+                    <option value="6">6 格</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="enable-encryption" checked>
+                    <label for="enable-encryption" style="margin: 0;">启用 AES-256-GCM 加密</label>
+                </div>
+            </div>
+
+            <div class="grid-2" id="encryption-params">
+                <div class="form-group">
+                    <label>AES Key:</label>
+                    <input type="text" id="enc-aes-key" placeholder="00112233...FF" value="00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF">
+                </div>
+                <div class="form-group">
+                    <label>AES IV:</label>
+                    <input type="text" id="enc-aes-iv" placeholder="00112233...BB" value="0011223344556677889900AABB">
+                </div>
+                <div class="form-group">
+                    <label>序列号 SEQ (0-255):</label>
+                    <input type="text" id="seq-num" placeholder="0-255" value="0">
+                </div>
+                <div class="form-group">
+                    <label>操作码 OPCODE (Hex, e.g., 2010):</label>
+                    <input type="text" id="opcode-value" placeholder="如: 2010 (DEV_OP_PUSH)" value="2010">
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 24px;">
+                <button class="btn-primary" onclick="buildAndEncrypt()">🔒 构造并加密帧</button>
+                <button class="btn-secondary" onclick="copyToClipboard()">📋 复制到剪贴板</button>
+            </div>
+
+            <div class="output-box" id="encrypt-output">等待生成...</div>
+        </div>
+
+        <!-- Tab 3: Handshake Simulator -->
+        <div id="tab-handshake" class="tab-content">
+            <h2 style="margin-bottom: 24px; color: #333;">🤝 模拟车机握手流程 (nRF Connect 配合)</h2>
+
+            <div class="warning-box">
+                <strong>📱 测试环境：</strong>手机 nRF Connect + 本 HTML 工具，无需车机！
+                <br>设备: CH584 拾音氛围灯 &nbsp;|&nbsp; Service UUID: <code>0x3004</code>
+                <br>写入: CHAR1 (0x0021) &nbsp;|&nbsp; 接收: CHAR3 (0x0022)
+            </div>
+
+            <div style="background:#f0f4ff; padding:16px; border-radius:8px; margin-bottom:20px; line-height:2.0;">
+                <strong>完整测试流程：</strong><br>
+                <span style="color:#667eea;">Step 1</span> → nRF Connect 连接设备，启用 CHAR3 Notify<br>
+                <span style="color:#667eea;">Step 2</span> → 点击下方"生成 GW_INIT_CHL 帧"，复制 Hex<br>
+                <span style="color:#667eea;">Step 3</span> → nRF Connect 写入 CHAR1，发送 GW_INIT_CHL 帧<br>
+                <span style="color:#667eea;">Step 4</span> → CHAR3 收到 DEV_AUTH_RESP 通知，复制 Hex 粘贴到下方<br>
+                <span style="color:#667eea;">Step 5</span> → 点击"解析并派生密钥"，自动计算 k_enc<br>
+                <span style="color:#667eea;">Step 6</span> → 点击"生成 AUTH_RESULT 帧"，复制 Hex 写入 CHAR1<br>
+                <span style="color:#667eea;">Step 7</span> → 触摸设备，CHAR3 收到加密帧，用解密Tab解密
+            </div>
+
+            <div style="border:2px solid #667eea; border-radius:12px; padding:20px; margin-bottom:20px;">
+                <h3 style="color:#667eea; margin-bottom:16px;">Step 2: 生成 GW_INIT_CHL 帧</h3>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>SEQ 序列号:</label>
+                        <input type="number" id="gw-seq" value="0" min="0" max="255">
+                    </div>
+                    <div class="form-group">
+                        <label>加密套件 (可选):</label>
+                        <select id="gw-suite">
+                            <option value="none">不发送</option>
+                            <option value="0x01" selected>AES-256-GCM (0x01)</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn-primary" onclick="generateGwInitChl()" style="margin-top:12px;">🔑 生成 GW_INIT_CHL 帧</button>
+                <div class="output-box" id="gw-init-output" style="margin-top:12px;">点击按钮生成...</div>
+            </div>
+
+            <div style="border:2px solid #28a745; border-radius:12px; padding:20px; margin-bottom:20px;">
+                <h3 style="color:#28a745; margin-bottom:16px;">Step 4-5: 解析 DEV_AUTH_RESP 并派生密钥</h3>
+                <div class="form-group">
+                    <label>粘贴从 CHAR3 收到的 DEV_AUTH_RESP Hex 数据:</label>
+                    <textarea id="dev-auth-input" placeholder="A9CE311002800001000200..." style="height:80px;"></textarea>
+                </div>
+                <button class="btn-success" onclick="parseDevAuthAndDeriveKey()" style="margin-top:12px;">🔓 解析并派生密钥 (ECDH + HKDF)</button>
+                <div class="output-box" id="dev-auth-output" style="margin-top:12px;">等待输入...</div>
+                <div class="grid-2" style="margin-top:12px;">
+                    <div class="form-group">
+                        <label>派生的 k_enc (自动填入):</label>
+                        <input type="text" id="derived-kenc" readonly style="background:#f5f7fa;">
+                    </div>
+                    <div class="form-group">
+                        <label>当前 IV (从加密帧提取):</label>
+                        <input type="text" id="derived-iv" placeholder="从解密Tab获取" style="background:#f5f7fa;">
+                    </div>
+                </div>
+            </div>
+
+            <div style="border:2px solid #ffc107; border-radius:12px; padding:20px; margin-bottom:20px;">
+                <h3 style="color:#ffc107; margin-bottom:16px;">Step 6: 生成 AUTH_RESULT 帧</h3>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label>SEQ 序列号:</label>
+                        <input type="number" id="auth-result-seq" value="1" min="0" max="255">
+                    </div>
+                    <div class="form-group">
+                        <label>认证结果:</label>
+                        <select id="auth-result-value">
+                            <option value="0x01" selected>✅ 成功 (0x01)</option>
+                            <option value="0x00">❌ 失败 (0x00)</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn-primary" onclick="generateAuthResult()" style="margin-top:12px;">✅ 生成 AUTH_RESULT 帧</button>
+                <div class="output-box" id="auth-result-output" style="margin-top:12px;">点击按钮生成...</div>
+            </div>
+        </div>
+
+        <!-- Tab 4: Protocol Info -->
+        <div id="tab-protocol" class="tab-content">
+            <h2 style="margin-bottom: 24px; color: #333;">📖 BYD拾音氛围灯 触摸事件协议规范 v1.0</h2>
+
+            <div class="success-box">
+                <strong>✅ 已验证来源：</strong>
+                <ul style="margin-left: 20px; margin-top: 8px;">
+                    <li><code>touch_proto.c</code> - 帧构建/解析实现</li>
+                    <li><code>touch_proto.h</code> - 帧头常量定义</li>
+                    <li><code>touch_security_proto.h</code> - TLV 类型定义</li>
+                    <li><code>mode_control.h</code> - 业务层帧结构定义</li>
+                </ul>
+            </div>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">1. 完整帧结构 (v2.0 修正版)</h3>
+            <table class="info-table">
+                <thead>
+                    <tr><th>偏移</th><th>字段</th><th>长度</th><th>说明</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>[0-2]</td><td><span class="code-inline">PREAMBLE</span></td><td>3 bytes</td><td>固定值 <span class="code-inline">A9 CE 31</span></td></tr>
+                    <tr><td>[3]</td><td><span class="code-inline">VERSION</span></td><td>1 byte</td><td>版本号 v1.0 = <span class="code-inline">0x10</span></td></tr>
+                    <tr><td>[4]</td><td><span class="code-inline">BIZ_ID</span></td><td>1 byte</td><td>业务ID = <span class="code-inline">0x02</span> (TOUCH_BIZ_AUTH)</td></tr>
+                    <tr><td>[5]</td><td><span class="code-inline">FLAGS</span></td><td>1 byte</td><td>bit7=ACK_Req, bit6=ENC, bit5=ERR</td></tr>
+                    <tr><td>[6]</td><td><span class="code-inline">SEQ_ID</span></td><td>1 byte</td><td>序列号 (0-255)</td></tr>
+                    <tr><td>[7-8]</td><td><span class="code-inline">OPCODE</span></td><td>2 bytes</td><td>操作码 (Big-Endian)，如 0x2010</td></tr>
+                    <tr><td>[9-10]</td><td><span class="code-inline">PAYLOAD_LEN</span></td><td>2 bytes</td><td>= TLV payload 长度 + 2 (CRC) (Big-Endian)</td></tr>
+                    <tr><td>[11+]</td><td><span class="code-inline">TLV PAYLOAD</span></td><td>变长</td><td>TLV 格式加密数据</td></tr>
+                    <tr><td>[end-2,-1]</td><td><span class="code-inline">CRC16</span></td><td>2 bytes</td><td>CRC16-MODBUS (仅对 offset 11 起的 payload) (Big-Endian)</td></tr>
+                    <tr><td>[last]</td><td><span class="code-inline">TAIL</span></td><td>1 byte</td><td>尾部标记 <span class="code-inline">0x4E</span></td></tr>
+                </tbody>
+            </table>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">2. 完整 TLV 类型定义 (握手 + 数据)</h3>
+            <table class="info-table">
+                <thead>
+                    <tr><th>Type</th><th>名称</th><th>Length 字段</th><th>典型值长度</th><th>所属帧</th><th>说明</th></tr>
+                </thead>
+                <tbody>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x01</span></td><td>NONCE_GW</td><td>2 bytes BE</td><td>16 bytes</td><td>GW_INIT_CHL</td><td>网关随机数</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x02</span></td><td>NONCE_DEV</td><td>2 bytes BE</td><td>16 bytes</td><td>DEV_AUTH_RESP</td><td>设备随机数</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x03</span></td><td>SN</td><td>2 bytes BE</td><td>变长</td><td>DEV_AUTH_RESP</td><td>设备序列号 (ASCII)</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x04</span></td><td>PID</td><td>2 bytes BE</td><td>3 bytes</td><td>DEV_AUTH_RESP</td><td>产品ID</td></tr>
+                    <tr style="background:#fff3cd;text-decoration:line-through;"><td><span class="code-inline">0x05</span></td><td>PUB_DEV ⚠️已废弃</td><td>2 bytes BE</td><td>33 bytes</td><td>DEV_AUTH_RESP</td><td>设备长期公钥 (压缩) — 不再发送</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x06</span></td><td>PUB_DEV_EPH</td><td>2 bytes BE</td><td>65 bytes</td><td>DEV_AUTH_RESP</td><td>设备临时公钥 (非压缩: 0x04+X+Y)</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x07</span></td><td>SIG_DEV</td><td>2 bytes BE</td><td>≤80 bytes</td><td>DEV_AUTH_RESP</td><td>ECDSA签名 (ASN.1 DER)</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x0D</span></td><td>PUB_GW_EPH</td><td>2 bytes BE</td><td>33/65 bytes</td><td>GW_INIT_CHL</td><td>网关临时公钥 (压缩/非压缩)</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x0E</span></td><td>VEHICLE_ID</td><td>2 bytes BE</td><td>变长</td><td>GW_INIT_CHL</td><td>车辆识别信息 (可选)</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x0F</span></td><td>SUITES</td><td>2 bytes BE</td><td>1 byte</td><td>GW_INIT_CHL</td><td>加密套件 (可选)</td></tr>
+                    <tr style="background:#e8f4fd;"><td><span class="code-inline">0x10</span></td><td>AUTH_RESULT</td><td>2 bytes BE</td><td>1 byte</td><td>AUTH_RESULT</td><td>认证结果 (0x01=成功)</td></tr>
+                    <tr style="background:#d4edda;"><td><span class="code-inline">0x23</span></td><td>IV</td><td>2 bytes BE</td><td>12 bytes</td><td>DEV_OP_PUSH</td><td>AES-GCM 初始向量</td></tr>
+                    <tr style="background:#d4edda;"><td><span class="code-inline">0x24</span></td><td>TAG</td><td>2 bytes BE</td><td>16 bytes</td><td>DEV_OP_PUSH</td><td>GCM 认证标签</td></tr>
+                    <tr style="background:#d4edda;"><td><span class="code-inline">0x25</span></td><td>CIPHERTEXT</td><td>2 bytes BE</td><td>变长</td><td>DEV_OP_PUSH</td><td>加密后的密文</td></tr>
+                </tbody>
+            </table>
+            <p style="font-size:12px; color:#666; margin-top:8px;">🔵 蓝色行 = 握手阶段 TLV &nbsp; 🟢 绿色行 = 数据传输阶段 TLV</p>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">3. 触摸事件类型 (TV Payload)</h3>
+            <table class="info-table">
+                <thead>
+                    <tr><th>Event Type</th><th>名称</th><th>数据格式</th><th>说明</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><span class="code-inline">0x03</span></td><td>单击</td><td>[T]</td><td>Single Click</td></tr>
+                    <tr><td><span class="code-inline">0x04</span></td><td>双击</td><td>[T]</td><td>Double Click → 切换灯效</td></tr>
+                    <tr><td><span class="code-inline">0x05</span></td><td>长按</td><td>[T]</td><td>Long Press → 切换模式</td></tr>
+                    <tr><td><span class="code-inline">0x06</span></td><td>上滑</td><td>[T, V]</td><td>Slide Up + 格数(1-6)</td></tr>
+                    <tr><td><span class="code-inline">0x07</span></td><td>下滑</td><td>[T, V]</td><td>Slide Down + 格数(1-6)</td></tr>
+                </tbody>
+            </table>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">4. 操作码 OPCODE 定义</h3>
+            <table class="info-table">
+                <thead>
+                    <tr><th>Opcode (HEX)</th><th>名称</th><th>方向</th><th>说明</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><span class="code-inline">0x2000</span></td><td>QUERY_CAP</td><td>GW→Dev</td><td>查询设备能力</td></tr>
+                    <tr><td><span class="code-inline">0x2001</span></td><td>GW_INIT_CHL</td><td>GW→Dev</td><td>网关初始化通道</td></tr>
+                    <tr><td><span class="code-inline">0x2002</span></td><td>DEV_AUTH_RESP</td><td>Dev→GW</td><td>设备认证响应</td></tr>
+                    <tr><td><span class="code-inline">0x2006</span></td><td>AUTH_RESULT</td><td>双向</td><td>认证结果</td></tr>
+                    <tr><td><span class="code-inline">0x2010</span></td><td>DEV_OP_PUSH</td><td>Dev→GW</td><td>设备推送触摸事件 ⭐</td></tr>
+                    <tr><td><span class="code-inline">0x20FF</span></td><td>ERROR</td><td>双向</td><td>错误响应</td></tr>
+                </tbody>
+            </table>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">5. 加密握手流程 (ECDH + ECDSA + HKDF)</h3>
+            <div style="background: #f0f4ff; padding: 20px; border-radius: 8px; line-height: 2.0; font-family: 'Consolas', monospace; font-size: 13px;">
+                <p><strong>Step 1: GW → Dev</strong> &nbsp; QUERY_CAP (0x2000)</p>
+                <p style="margin-left:20px;">网关查询设备支持的加密套件</p>
+                <p><strong>Step 2: Dev → GW</strong> &nbsp; QUERY_CAP_RESP (0x2000)</p>
+                <p style="margin-left:20px;">设备回复支持的套件号 (TLV: Suites=0x01)</p>
+                <p><strong>Step 3: GW → Dev</strong> &nbsp; GW_INIT_CHL (0x2001) ⭐</p>
+                <p style="margin-left:20px;">TLV: Nonce_GW(0x01, 16B) + PUB_GW_EPH(0x0D, 33/65B) [+ Suites(0x0F)] [+ Vehicle_ID(0x0E)]</p>
+                <p><strong>Step 4: Dev → GW</strong> &nbsp; DEV_AUTH_RESP (0x2002) ⭐</p>
+                <p style="margin-left:20px;">TLV: Nonce_DEV(0x02, 16B) + SN(0x03) + PID(0x04, 3B)</p>
+                <p style="margin-left:20px;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ PUB_DEV_EPH(0x06, 65B 非压缩) + SIG_DEV(0x07, ≤80B DER)</p>
+                <p style="margin-left:20px;">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;⚠️ PUB_DEV(0x05) 已废弃，不再发送</p>
+                <p style="margin-left:20px;">设备执行: ECDH共享密钥 → HKDF(SHA256) → k_enc(32B)</p>
+                <p style="margin-left:20px;">签名消息 = Nonce_GW || PUB_GW_EPH || Nonce_DEV || PUB_DEV_EPH || SN || PID</p>
+                <p><strong>Step 5: GW → Dev</strong> &nbsp; AUTH_RESULT (0x2006) ⭐</p>
+                <p style="margin-left:20px;">TLV: AUTH_RESULT(0x10, 1B) — 0x01=认证成功, 其他=失败</p>
+                <p style="margin-left:20px;">网关验证: ECDSA签名 → ECDH → HKDF → 得到相同 k_enc</p>
+                <p><strong>Step 6: Dev → GW</strong> &nbsp; DEV_OP_PUSH (0x2010) — 加密触摸事件</p>
+                <p style="margin-left:20px;">TLV: IV(0x23, 12B) + TAG(0x24, 16B) + CIPHERTEXT(0x25, 变长)</p>
+                <p style="margin-left:20px;">明文: [T] 或 [T, V] (触摸事件类型 + 可选滑动值)</p>
+                <p style="margin-left:20px;">加密: AES-256-GCM(k_enc, IV, plaintext) → ciphertext + tag</p>
+            </div>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">6. CRC 计算规则 (重要!)</h3>
+            <div class="warning-box">
+                <strong>⚠️ CRC16-MODBUS 计算范围：</strong>
+                <ul style="margin-left: 20px; margin-top: 8px;">
+                    <li>✅ 仅对 <strong>offset 11 起</strong>的 TLV payload 数据计算 CRC</li>
+                    <li>❌ 不包括帧头 (offset 0-10)</li>
+                    <li>❌ 不包括 CRC 本身和尾部标记</li>
+                    <li>算法: CRC16-MODBUS (poly=0x8005, init=0xFFFF)</li>
+                </ul>
+                <br>
+                <strong>示例：</strong>如果 payload_len = 30 (含 2B CRC)，则实际对 offset [11..38] 共 28 字节计算 CRC
+            </div>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">7. 测试流程</h3>
+            <div style="background: #f5f7fa; padding: 20px; border-radius: 8px; line-height: 1.8;">
+                <p><strong>步骤 1:</strong> 用 nRF Connect 连接 CH584 设备</p>
+                <p><strong>步骤 2:</strong> 启用 Event Characteristic 的 Notify</p>
+                <p><strong>步骤 3:</strong> 在设备上执行触摸操作（双击/长按/滑动）</p>
+                <p><strong>步骤 4:</strong> 从 nRF Connect 复制收到的 Hex 数据</p>
+                <p><strong>步骤 5:</strong> 粘贴到本工具的"解密"标签页</p>
+                <p><strong>步骤 6:</strong> 点击"解析帧结构"查看 TLV 详情</p>
+                <p><strong>步骤 7:</strong> 输入 AES Key 和 IV 后点击"解密明文"</p>
+            </div>
+
+            <h3 style="color: #667eea; margin: 24px 0 16px 0;">8. v2.1 修正记录</h3>
+            <table class="info-table">
+                <thead>
+                    <tr><th>字段</th><th>v1.0 (错误)</th><th>v2.0 (正确)</th><th>来源</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>VERSION</td><td>0x02</td><td><strong>0x10</strong></td><td>touch_proto.h#L18</td></tr>
+                    <tr><td>BIZ_ID</td><td>0x0040 (2B)</td><td><strong>0x02 (1B)</strong></td><td>touch_proto.h#L17</td></tr>
+                    <tr><td>SEQ_ID</td><td>缺失</td><td><strong>1 byte (offset 6)</strong></td><td>touch_proto.c#L68</td></tr>
+                    <tr><td>OPCODE</td><td>1 byte</td><td><strong>2 bytes Big-Endian</strong></td><td>touch_proto.c#L69</td></tr>
+                    <tr><td>TLV IV</td><td>0x11</td><td><strong>0x23</strong></td><td>touch_security_proto.h#L58</td></tr>
+                    <tr><td>TLV TAG</td><td>0x22</td><td><strong>0x24</strong></td><td>touch_security_proto.h#L59</td></tr>
+                    <tr><td>TLV CIPHER</td><td>0x33</td><td><strong>0x25</strong></td><td>touch_security_proto.h#L60</td></tr>
+                    <tr><td>TLV Length</td><td>1 byte</td><td><strong>2 bytes Big-Endian</strong></td><td>标准 TLV</td></tr>
+                    <tr><td>CRC 范围</td><td>整个帧</td><td><strong>仅 TLV payload (off 11)</strong></td><td>touch_proto.c#L77</td></tr>
+                    <tr><td>FLAGS</td><td>bit0=ACK</td><td><strong>bit7=ACK_Req, bit6=ENC</strong></td><td>touch_security_proto.h#L24-26</td></tr>
+                    <tr><td>单击事件</td><td>0x01</td><td><strong>0x03</strong></td><td>(用户反馈)</td></tr>
+                    <tr style="background:#fff3cd;"><td colspan="4"><strong>v2.1 新增修正：</strong></td></tr>
+                    <tr style="background:#fff3cd;"><td>PUB_DEV TLV</td><td>缺失→添加</td><td><strong>确认废弃，不再发送 (0x05)</strong></td><td>touch_security_proto.h / 协议规范</td></tr>
+                    <tr style="background:#fff3cd;"><td>PUB_DEV_EPH 长度</td><td>注释写33B</td><td><strong>实际65B (非压缩格式)</strong></td><td>touch_security_proto.c</td></tr>
+                    <tr style="background:#fff3cd;"><td>握手TLV定义</td><td>仅3个数据TLV</td><td><strong>完整14个TLV (0x01-0x10, 0x23-0x25)</strong></td><td>touch_security_proto.h</td></tr>
+                    <tr style="background:#fff3cd;"><td>握手流程文档</td><td>缺失</td><td><strong>完整6步握手流程</strong></td><td>协议规范</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="status-bar">
+            <div><span class="status-dot status-success"></span><span id="status-text">就绪 (v2.1 已修正协议)</span></div>
+            <div>v2.1 | Browser Edition | Verified against firmware source</div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 协议常量定义 (v2.1 - 从固件源码提取，含完整握手TLV)
+        // ============================================================
+        const PROTO = {
+            PREAMBLE:     [0xA9, 0xCE, 0x31],
+            VERSION:      0x10,
+            BIZ_ID:       0x02,
+            TAIL:         0x4E,
+            
+            // FLAGS bits
+            FLAG_ACK_REQ: 0x80,
+            FLAG_ENC:     0x40,
+            FLAG_ERR:     0x20,
+            
+            // Handshake TLV types (GW_INIT_CHL / DEV_AUTH_RESP / AUTH_RESULT)
+            TLV_NONCE_GW:     0x01,
+            TLV_NONCE_DEV:    0x02,
+            TLV_SN:           0x03,
+            TLV_PID:          0x04,
+            TLV_PUB_DEV:      0x05,
+            TLV_PUB_DEV_EPH:  0x06,
+            TLV_SIG_DEV:      0x07,
+            TLV_SUITES:       0x0F,
+            TLV_PUB_GW_EPH:   0x0D,
+            TLV_VEHICLE_ID:   0x0E,
+            TLV_AUTH_RESULT:  0x10,
+            
+            // Data TLV types (encrypted touch events)
+            TLV_IV:       0x23,
+            TLV_TAG:      0x24,
+            TLV_CIPHER:   0x25,
+            
+            // Event types
+            EVT_SINGLE:   0x03,
+            EVT_DOUBLE:   0x04,
+            EVT_LONG:     0x05,
+            EVT_SLIDE_UP: 0x06,
+            EVT_SLIDE_DN: 0x07,
+            
+            // Opcodes
+            OP_QUERY_CAP:   0x2000,
+            OP_GW_INIT:     0x2001,
+            OP_DEV_AUTH:    0x2002,
+            OP_AUTH_RESULT: 0x2006,
+            OP_DEV_PUSH:    0x2010,
+            OP_ERROR:       0x20FF
+        };
+
+        const TLV_NAMES = {
+            [PROTO.TLV_NONCE_GW]:    'NONCE_GW (网关随机数)',
+            [PROTO.TLV_NONCE_DEV]:   'NONCE_DEV (设备随机数)',
+            [PROTO.TLV_SN]:          'SN (设备序列号)',
+            [PROTO.TLV_PID]:         'PID (产品ID)',
+            [PROTO.TLV_PUB_DEV]:     'PUB_DEV ⚠️已废弃 (长期公钥, 33B压缩)',
+            [PROTO.TLV_PUB_DEV_EPH]: 'PUB_DEV_EPH (设备临时公钥, 65B非压缩)',
+            [PROTO.TLV_SIG_DEV]:     'SIG_DEV (ECDSA签名, DER)',
+            [PROTO.TLV_SUITES]:      'SUITES (加密套件)',
+            [PROTO.TLV_PUB_GW_EPH]:  'PUB_GW_EPH (网关临时公钥)',
+            [PROTO.TLV_VEHICLE_ID]:  'VEHICLE_ID (车辆识别信息)',
+            [PROTO.TLV_AUTH_RESULT]: 'AUTH_RESULT (认证结果)',
+            [PROTO.TLV_IV]:          'IV (AES-GCM初始向量)',
+            [PROTO.TLV_TAG]:         'TAG (GCM认证标签)',
+            [PROTO.TLV_CIPHER]:      'CIPHERTEXT (密文)'
+        };
+
+        let selectedEvent = { type: '0x04', name: '双击' };
+        let parsedFrame = null;
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        document.querySelectorAll('.event-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.event-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                selectedEvent = { type: card.dataset.event, name: card.dataset.name };
+                const slideGroup = document.getElementById('slide-value-group');
+                slideGroup.style.display = (selectedEvent.type === '0x06' || selectedEvent.type === '0x07') ? 'block' : 'none';
+            });
+        });
+
+        document.getElementById('enable-encryption').addEventListener('change', (e) => {
+            document.getElementById('encryption-params').style.display = e.target.checked ? 'grid' : 'none';
+        });
+
+        function hexToBytes(hex) {
+            const bytes = new Uint8Array(hex.length / 2);
+            for (let i = 0; i < hex.length; i += 2) bytes[i / 2] = parseInt(hex.substr(i, 2), 16);
+            return bytes;
+        }
+
+        function bytesToHex(bytes) {
+            return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        }
+
+        function readBe16(arr, off) { return ((arr[off] << 8) | arr[off + 1]) & 0xFFFF; }
+        function writeBe16(arr, off, val) { arr[off] = (val >> 8) & 0xFF; arr[off + 1] = val & 0xFF; }
+
+        function log(msg) {
+            const output = document.getElementById('decrypt-output');
+            output.innerHTML += msg + '\n';
+            output.scrollTop = output.scrollHeight;
+        }
+
+        function clearDecrypt() {
+            document.getElementById('decrypt-input').value = '';
+            document.getElementById('decrypt-output').innerHTML = '等待输入数据...';
+            parsedFrame = null;
+        }
+
+        // CRC16-MODBUS
+        function crc16Modbus(data) {
+            let crc = 0xFFFF;
+            for (let i = 0; i < data.length; i++) {
+                crc ^= data[i];
+                for (let j = 0; j < 8; j++) crc = (crc & 1) ? ((crc >>> 1) ^ 0xA001) : (crc >>> 1);
+            }
+            return [(crc & 0xFF), ((crc >> 8) & 0xFF)];
+        }
+
+        // ========== 解析帧结构 (v2.0 修正版) ==========
+        async function parseFrame() {
+            const input = document.getElementById('decrypt-input').value.trim().replace(/\s/g, '');
+            const output = document.getElementById('decrypt-output');
+            output.innerHTML = '';
+
+            if (!input || input.length < 28) {
+                log('❌ 错误: 数据太短或格式无效！\n最小帧长度 = 11 (header) + 2 (min payload+crc) + 1 (tail) = 14 bytes');
+                updateStatus('错误: 无效数据', true);
+                return;
+            }
+
+            try {
+                const frm = hexToBytes(input);
+                log(`📊 解析 ${frm.length} 字节数据 (${input.length} hex chars)\n`);
+
+                // 1. Check preamble
+                if (frm[0] !== 0xA9 || frm[1] !== 0xCE || frm[2] !== 0x31) {
+                    log(`⚠️ 帧头异常: ${bytesToHex(frm.slice(0,3))} (预期 A9 CE 31)\n`);
+                } else {
+                    log(`✅ 帧头: ${bytesToHex(frm.slice(0,3))} (正确)\n`);
+                }
+
+                // 2. Parse header fields (v2.0 correct offsets)
+                const version = frm[3];
+                log(`   [3] VERSION:     0x${version.toString(16).toUpperCase().padStart(2,'0')} ${version === 0x10 ? '✅' : '⚠️ (预期 0x10)'}`);
+
+                const bizId = frm[4];
+                log(`   [4] BIZ_ID:      0x${bizId.toString(16).toUpperCase().padStart(2,'0')} ${bizId === 0x02 ? '(TOUCH_BIZ_AUTH ✅)' : ''}`);
+
+                const flags = frm[5];
+                const flagStr = [];
+                if (flags & PROTO.FLAG_ACK_REQ) flagStr.push('ACK_Req');
+                if (flags & PROTO.FLAG_ENC) flagStr.push('ENC');
+                if (flags & PROTO.FLAG_ERR) flagStr.push('ERR');
+                log(`   [5] FLAGS:       0x${flags.toString(16).toUpperCase().padStart(2,'0')} (${flagStr.join('|') || 'none'})`);
+
+                const seq = frm[6];
+                log(`   [6] SEQ_ID:      ${seq}`);
+
+                const opcode = readBe16(frm, 7);
+                const opNames = {
+                    0x2000: 'QUERY_CAP', 0x2001: 'GW_INIT_CHL', 0x2002: 'DEV_AUTH_RESP',
+                    0x2006: 'AUTH_RESULT', 0x2010: 'DEV_OP_PUSH ⭐', 0x20FF: 'ERROR'
+                };
+                log(`   [7-8] OPCODE:     0x${opcode.toString(16).toUpperCase().padStart(4,'0')} (${opNames[opcode] || '未知'})`);
+
+                const payLen = readBe16(frm, 9);
+                log(`   [9-10] PAY_LEN:   ${payLen} (= TLV payload + 2 bytes CRC)\n`);
+
+                // 3. Validate total length
+                const expectedTotal = 11 + payLen + 1; // header(11) + payload+crc(payLen) + tail(1)
+                if (frm.length !== expectedTotal) {
+                    log(`⚠️ 长度不匹配: 实际=${frm.length}, 预期=${expectedTotal} (差 ${frm.length - expectedTotal})\n`);
+                } else {
+                    log(`✅ 总长度校验通过: ${frm.length} bytes\n`);
+                }
+
+                // 4. Check tail
+                const tail = frm[frm.length - 1];
+                log(`   尾部: 0x${tail.toString(16).toUpperCase().padStart(2,'0')} ${tail === 0x4E ? '✅' : '❌ (预期 0x4E)'}\n`);
+
+                // 5. Parse TLV payload (starting at offset 11)
+                const tlvPayload = frm.slice(11, 11 + payLen - 2); // exclude last 2 bytes (CRC)
+                const rx_crc = readBe16(frm, 11 + payLen - 2);
+
+                log(`═══════════════════════════════════════`);
+                log(`TLV Payload (offset 11, ${tlvPayload.length} bytes):\n`);
+
+                // Parse TLVs with 2-byte length (Big-Endian)
+                let pos = 0;
+                const tlvData = [];
+                while (pos < tlvPayload.length) {
+                    if (pos + 3 > tlvPayload.length) break;
+
+                    const t = tlvPayload[pos++];
+                    const l = readBe16(tlvPayload, pos);
+                    pos += 2;
+
+                    if (pos + l > tlvPayload.length) {
+                        log(`⚠️ TLV truncated: T=0x${t.toString(16)}, L=${l}, remaining=${tlvPayload.length - pos}\n`);
+                        break;
+                    }
+
+                    const v = tlvPayload.slice(pos, pos + l);
+                    pos += l;
+
+                    tlvData.push({ type: t, length: l, value: v });
+                    log(`📦 TLV [${TLV_NAMES[t] || `Type 0x${t.toString(16).padStart(2,'0')}`}]`);
+                    log(`   Type: 0x${t.toString(16).padStart(2,'0')} | Length: ${l} (2-byte BE)`);
+                    if (l <= 64) {
+                        log(`   Value (${l} B): ${bytesToHex(v)}\n`);
+                    } else {
+                        log(`   Value (${l} B): ${bytesToHex(v.slice(0, 32))}... (截断显示)\n`);
+                    }
+                }
+
+                // 6. Verify CRC (only on TLV payload, offset 11)
+                const calcCrc = crc16Modbus(tlvPayload);
+                const calcCrcVal = (calcCrc[1] << 8) | calcCrc[0]; // crc[1]=high, crc[0]=low
+
+                log(`═══════════════════════════════════════`);
+                log(`🔐 CRC16-MODBUS 校验:`);
+                log(`   计算范围: offset [11 .. ${10 + payLen - 2}] (${tlvPayload.length} bytes)`);
+                log(`   计算值:   0x${calcCrcVal.toString(16).toUpperCase().padStart(4,'0')}`);
+                log(`   接收值:   0x${rx_crc.toString(16).toUpperCase().padStart(4,'0')} ${calcCrcVal === rx_crc ? '✅ 匹配!' : '❌ 不匹配!'}`);
+                log('');
+
+                // Store for decryption
+                parsedFrame = { tlvData, frm, version, bizId, flags, seq, opcode, payLen };
+
+                if (opcode === PROTO.OP_DEV_PUSH && tlvData.some(t => t.type === PROTO.TLV_CIPHER)) {
+                    log('💡 提示: 这是加密的触摸事件帧，请输入 AES Key 和 IV 后点击"解密明文"\n');
+                } else if (opcode === PROTO.OP_GW_INIT) {
+                    log('💡 提示: 这是 GW_INIT_CHL (网关初始化通道) 帧\n');
+                    log('   包含: Nonce_GW(0x01) + PUB_GW_EPH(0x0D) [+ Suites(0x0F)] [+ Vehicle_ID(0x0E)]\n');
+                } else if (opcode === PROTO.OP_DEV_AUTH) {
+                    log('💡 提示: 这是 DEV_AUTH_RESP (设备认证响应) 帧\n');
+                    log('   包含: Nonce_DEV(0x02) + SN(0x03) + PID(0x04) + PUB_DEV_EPH(0x06) + SIG_DEV(0x07)\n');
+                    log('   ⚠️ PUB_DEV(0x05) 已废弃，不应出现在帧中\n');
+                } else if (opcode === PROTO.OP_AUTH_RESULT) {
+                    log('💡 提示: 这是 AUTH_RESULT (认证结果) 帧\n');
+                    const authTlv = tlvData.find(t => t.type === PROTO.TLV_AUTH_RESULT);
+                    if (authTlv && authTlv.length === 1) {
+                        log(`   认证结果: ${authTlv.value[0] === 0x01 ? '✅ 成功' : '❌ 失败'} (0x${authTlv.value[0].toString(16).padStart(2,'0')})\n`);
+                    }
+                } else if (opcode === PROTO.OP_QUERY_CAP) {
+                    log('💡 提示: 这是 QUERY_CAP (查询设备能力) 帧\n');
+                } else if (opcode === PROTO.OP_ERROR) {
+                    log('💡 提示: 这是 ERROR (错误响应) 帧\n');
+                    if (tlvData.length > 0) log(`   错误码: 0x${bytesToHex(tlvData[0].value)}\n`);
+                } else if (opcode === PROTO.OP_DEV_PUSH && !(tlvData.some(t => t.type === PROTO.TLV_CIPHER))) {
+                    log('💡 提示: 这是明文触摸事件帧\n');
+                    if (tlvData.length === 0 && tlvPayload.length > 0) {
+                        parsePlaintouchEvent(tlvPayload);
+                    }
+                }
+
+                updateStatus('解析完成', false);
+
+            } catch (error) {
+                log(`❌ 解析错误: ${error.message}\n${error.stack}`);
+                updateStatus('解析失败', true);
+            }
+        }
+
+        // ========== 解密明文 ==========
+        async function decryptData() {
+            if (!parsedFrame || !parsedFrame.tlvData.length) {
+                alert('请先点击"解析帧结构"！'); return;
+            }
+
+            const aesKeyHex = document.getElementById('aes-key').value.replace(/\s/g, '');
+            const aesIvHex = document.getElementById('aes-iv').value.replace(/\s/g, '');
+
+            if (aesKeyHex.length !== 64) { alert('AES Key 必须是 32 字节 (64 个 hex 字符)！'); return; }
+            if (aesIvHex.length !== 24) { alert('AES IV 必须是 12 字节 (24 个 hex 字符)！'); return; }
+
+            const output = document.getElementById('decrypt-output');
+            log('\n🔓 开始解密...\n');
+
+            try {
+                const cipherTlv = parsedFrame.tlvData.find(t => t.type === PROTO.TLV_CIPHER);
+                const tagTlv = parsedFrame.tlvData.find(t => t.type === PROTO.TLV_TAG);
+                const ivTlv = parsedFrame.tlvData.find(t => t.type === PROTO.TLV_IV);
+
+                if (!cipherTlv || !tagTlv) {
+                    log('❌ 未找到 CIPHERTEXT (0x25) 或 TAG (0x24) TLV！\n可能是明文模式或其他格式。');
+                    return;
+                }
+
+                const ivBytes = ivTlv ? ivTlv.value : hexToBytes(aesIvHex);
+                const ciphertext = cipherTlv.value;
+                const tag = tagTlv.value;
+                const key = hexToBytes(aesKeyHex);
+
+                log(`   使用 IV:  ${bytesToHex(ivBytes)} (${ivBytes.length} B)`);
+                log(`   密文:    ${bytesToHex(ciphertext)} (${ciphertext.length} B)`);
+                log(`   TAG:     ${bytesToHex(tag)} (${tag.length} B)\n`);
+
+                const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+
+                const combined = new Uint8Array(ciphertext.length + tag.length);
+                combined.set(ciphertext);
+                combined.set(tag, ciphertext.length);
+
+                const decrypted = await crypto.subtle.decrypt(
+                    { name: 'AES-GCM', iv: ivBytes, tagLength: 128 }, cryptoKey, combined
+                );
+
+                const plaintext = new Uint8Array(decrypted);
+                log(`✅ 解密成功！明文长度: ${plaintext.length} 字节\n`);
+                log(`   明文 (Hex): ${bytesToHex(plaintext)}\n`);
+
+                parsePlaintouchEvent(plaintext);
+                updateStatus('解密成功！', false);
+
+            } catch (error) {
+                log(`\n❌ 解密失败: ${error.message}\n可能原因:\n• AES Key 或 IV 不正确\n• 数据在传输过程中损坏\n• 设备使用了不同的加密参数\n`);
+                updateStatus('解密失败', true);
+            }
+        }
+
+        function parsePlaintouchEvent(data) {
+            const eventType = data[0];
+            const eventNames = {
+                [PROTO.EVT_SINGLE]: '单击',
+                [PROTO.EVT_DOUBLE]: '双击',
+                [PROTO.EVT_LONG]: '长按',
+                [PROTO.EVT_SLIDE_UP]: '上滑',
+                [PROTO.EVT_SLIDE_DN]: '下滑'
+            };
+
+            log('🎯 解析触摸事件:');
+            log(`   ┌─────────────────────────────────┐`);
+            log(`   │ 事件类型: 0x${eventType.toString(16).padStart(2,'0').toUpperCase()} (${eventNames[eventType] || '未知'})`);
+            if (data.length > 1) log(`   │ 滑动值:   ${data[1]} 格`);
+            log(`   └─────────────────────────────────┘\n`);
+
+            switch (eventType) {
+                case PROTO.EVT_SINGLE: log('   📝 含义: 用户执行了单击操作'); break;
+                case PROTO.EVT_DOUBLE: log('   📝 含义: 双击 → 切换灯光效果 (灯效1→灯效2→...)'); break;
+                case PROTO.EVT_LONG: log('   📝 含义: 长按 → 切换运行模式 (常亮→呼吸→拾音→...)'); break;
+                case PROTO.EVT_SLIDE_UP: log(`   📝 含义: 上滑 ${data[1]} 格 → 增加亮度/色温`); break;
+                case PROTO.EVT_SLIDE_DN: log(`   📝 含义: 下滑 ${data[1]} 格 → 降低亮度/色温`); break;
+                default: log(`   📝 未知事件类型: 0x${eventType.toString(16)}`);
+            }
+        }
+
+        // ========== 构造并加密帧 (v2.0 修正版) ==========
+        async function buildAndEncrypt() {
+            const output = document.getElementById('encrypt-output');
+            output.innerHTML = '';
+
+            const enableEnc = document.getElementById('enable-encryption').checked;
+            const seqNum = parseInt(document.getElementById('seq-num').value) || 0;
+            const opcodeVal = parseInt(document.getElementById('opcode-value').value, 16) || PROTO.OP_DEV_PUSH;
+
+            log('🔨 构造触摸事件帧 (v2.0 协议)...\n');
+
+            // Build touch event TV payload
+            let tvPayload;
+            if (selectedEvent.type === '0x06' || selectedEvent.type === '0x07') {
+                const slideValue = parseInt(document.getElementById('slide-value').value);
+                tvPayload = new Uint8Array([parseInt(selectedEvent.type, 16), slideValue]);
+                log(`   事件: ${selectedEvent.name} (0x${selectedEvent.type}), 滑动值: ${slideValue}`);
+            } else {
+                tvPayload = new Uint8Array([parseInt(selectedEvent.type, 16)]);
+                log(`   事件: ${selectedEvent.name} (0x${selectedEvent.type})`);
+            }
+            log(`   TV Payload: ${bytesToHex(tvPayload)}\n`);
+
+            if (enableEnc) {
+                const aesKeyHex = document.getElementById('enc-aes-key').value.replace(/\s/g, '');
+                const aesIvHex = document.getElementById('enc-aes-iv').value.replace(/\s/g, '');
+
+                if (aesKeyHex.length !== 64 || aesIvHex.length !== 24) {
+                    log('❌ 错误: AES Key 或 IV 长度不正确！'); return;
+                }
+
+                try {
+                    const key = hexToBytes(aesKeyHex);
+                    const iv = hexToBytes(aesIvHex);
+
+                    log(`🔐 使用 AES-256-GCM 加密...\n`);
+                    log(`   Opcode:  0x${opcodeVal.toString(16).toUpperCase().padStart(4,'0')}`);
+                    log(`   SEQ:     ${seqNum}`);
+                    log(`   Flags:   0x${PROTO.FLAG_ENC.toString(16)} (ENC bit set)`);
+                    log(`   Key:     ${aesKeyHex.substring(0, 16)}...`);
+                    log(`   IV:      ${aesIvHex}\n`);
+
+                    const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+                    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, tagLength: 128 }, cryptoKey, tvPayload);
+
+                    const encryptedData = new Uint8Array(encrypted);
+                    const ciphertext = encryptedData.slice(0, encryptedData.length - 16);
+                    const tag = encryptedData.slice(encryptedData.length - 16);
+
+                    log(`   ✅ 加密成功！`);
+                    log(`   密文: ${bytesToHex(ciphertext)} (${ciphertext.length} B)`);
+                    log(`   TAG:  ${bytesToHex(tag)} (${tag.length} B)\n`);
+
+                    // Build TLV payload with 2-byte lengths (Big-Endian)
+                    const tlvPayload = buildTLVPayload(iv, tag, ciphertext);
+                    const frame = buildFrame(seqNum, opcodeVal, PROTO.FLAG_ENC, tlvPayload);
+
+                    log(`📦 完整帧 (${frame.length} bytes):\n`);
+                    log(`${bytesToHex(frame)}\n`);
+                    log(`💡 复制此数据到 nRF Connect 发送给设备即可！`);
+
+                } catch (error) { log(`❌ 加密失败: ${error.message}`); }
+            } else {
+                log(`📄 明文模式 (无加密)\n`);
+                log(`   Opcode:  0x${opcodeVal.toString(16).toUpperCase().padStart(4,'0')}`);
+                log(`   SEQ:     ${seqNum}`);
+                log(`   Flags:   0x00 (无 ENC bit)\n`);
+
+                // For plaintext mode, we still need to wrap in frame structure
+                // But actual plaintext TV would go inside a custom TLV or directly as payload
+                const tlvPayload = tvPayload; // Simplified: direct payload
+                const frame = buildFrame(seqNum, opcodeVal, 0x00, tlvPayload);
+
+                log(`📦 完整帧 (${frame.length} bytes):\n`);
+                log(`${bytesToHex(frame)}\n`);
+            }
+        }
+
+        // Build TLV payload (v2.0: 2-byte Big-Endian lengths)
+        function buildTLVPayload(iv, tag, ciphertext) {
+            const parts = [];
+
+            // TLV: IV (type=0x23)
+            parts.push(PROTO.TLV_IV, (iv.length >> 8) & 0xFF, iv.length & 0xFF, ...iv);
+
+            // TLV: TAG (type=0x24)
+            parts.push(PROTO.TLV_TAG, (tag.length >> 8) & 0xFF, tag.length & 0xFF, ...tag);
+
+            // TLV: CIPHERTEXT (type=0x25)
+            parts.push(PROTO.TLV_CIPHER, (ciphertext.length >> 8) & 0xFF, ciphertext.length & 0xFF, ...ciphertext);
+
+            return new Uint8Array(parts);
+        }
+
+        // Build complete frame (v2.0: correct structure)
+        function buildFrame(seq, opcode, flags, payload) {
+            const payWithCrc = payload.length + 2; // payload + 2-byte CRC
+            const frameLen = 11 + payWithCrc + 1; // header(11) + payload+crc + tail(1)
+
+            const frame = new Uint8Array(frameLen);
+
+            // Header
+            frame[0] = PROTO.PREAMBLE[0];  // A9
+            frame[1] = PROTO.PREAMBLE[1];  // CE
+            frame[2] = PROTO.PREAMBLE[2];  // 31
+            frame[3] = PROTO.VERSION;      // 0x10
+            frame[4] = PROTO.BIZ_ID;       // 0x02
+            frame[5] = flags;              // FLAGS
+            frame[6] = seq;                // SEQ_ID
+            writeBe16(frame, 7, opcode);    // OPCODE (2B BE)
+            writeBe16(frame, 9, payWithCrc); // PAYLOAD_LEN (2B BE) = payload + CRC
+
+            // Copy payload at offset 11
+            if (payload.length > 0) frame.set(payload, 11);
+
+            // Calculate CRC on payload only (offset 11 to 11+payload_len-1)
+            const crc = crc16Modbus(payload);
+            writeBe16(frame, 11 + payload.length, (crc[1] << 8) | crc[0]); // CRC (2B BE, crc[1]=high, crc[0]=low)
+
+            // Tail
+            frame[frameLen - 1] = PROTO.TAIL; // 0x4E
+
+            return frame;
+        }
+
+        async function copyToClipboard() {
+            const output = document.getElementById('encrypt-output');
+            const hexText = output.textContent.match(/[0-9A-Fa-f]+/g)?.join('') || '';
+            if (!hexText) { alert('没有可复制的数据！先生成一个帧。'); return; }
+            try {
+                await navigator.clipboard.writeText(hexText);
+                alert('✅ 已复制到剪贴板！\n\n现在可以在 nRF Connect 中粘贴发送。');
+            } catch (err) { console.error(err); alert('复制失败，请手动选择文本复制。'); }
+        }
+
+        async function copyHandshakeHex(elementId) {
+            const el = document.getElementById(elementId);
+            const hexText = el.textContent.match(/[0-9A-Fa-f]{2,}/g)?.join('') || '';
+            if (!hexText) { alert('没有可复制的数据！'); return; }
+            try {
+                await navigator.clipboard.writeText(hexText);
+                alert('✅ 已复制到剪贴板！\n\n在 nRF Connect 中:\n1. 找到 Service 0x3004\n2. 找到 CHAR1 (0x0021) Write\n3. 粘贴并发送');
+            } catch (err) { alert('复制失败，请手动选择文本复制。'); }
+        }
+
+        let gwEphKeyPair = null;
+        let gwNonce = null;
+
+        async function generateGwInitChl() {
+            const output = document.getElementById('gw-init-output');
+            output.innerHTML = '';
+            const log = (msg) => { output.innerHTML += msg + '\n'; };
+
+            const seq = parseInt(document.getElementById('gw-seq').value) || 0;
+            const suiteVal = document.getElementById('gw-suite').value;
+
+            log('🔑 生成 GW_INIT_CHL 帧...\n');
+
+            try {
+                gwNonce = new Uint8Array(16);
+                crypto.getRandomValues(gwNonce);
+                log(`✅ Nonce_GW (16B): ${bytesToHex(gwNonce)}`);
+
+                gwEphKeyPair = await crypto.subtle.generateKey(
+                    { name: 'ECDH', namedCurve: 'P-256' },
+                    true, ['deriveBits']
+                );
+
+                const gwPubRaw = await crypto.subtle.exportKey('raw', gwEphKeyPair.publicKey);
+                const gwPubBytes = new Uint8Array(gwPubRaw);
+                log(`✅ PUB_GW_EPH (${gwPubBytes.length}B uncompressed): ${bytesToHex(gwPubBytes)}`);
+
+                const tlvParts = [];
+                tlvParts.push(PROTO.TLV_NONCE_GW, 0x00, 0x10, ...gwNonce);
+                tlvParts.push(PROTO.TLV_PUB_GW_EPH, (gwPubBytes.length >> 8) & 0xFF, gwPubBytes.length & 0xFF, ...gwPubBytes);
+
+                if (suiteVal !== 'none') {
+                    const sv = parseInt(suiteVal, 16);
+                    tlvParts.push(PROTO.TLV_SUITES, 0x00, 0x01, sv);
+                    log(`   Suites: 0x${sv.toString(16).padStart(2, '0')}`);
+                }
+
+                const tlvPayload = new Uint8Array(tlvParts);
+                const frame = buildFrame(seq, PROTO.OP_GW_INIT, 0x00, tlvPayload);
+
+                log(`\n📦 GW_INIT_CHL 完整帧 (${frame.length} bytes):\n`);
+                log(`${bytesToHex(frame)}\n`);
+                log(`💡 点击上方数据可复制，在 nRF Connect 写入 CHAR1 (0x0021)`);
+
+            } catch (error) {
+                log(`❌ 生成失败: ${error.message}`);
+            }
+        }
+
+        async function parseDevAuthAndDeriveKey() {
+            const output = document.getElementById('dev-auth-output');
+            output.innerHTML = '';
+            const log = (msg) => { output.innerHTML += msg + '\n'; };
+
+            const hexInput = document.getElementById('dev-auth-input').value.replace(/[\s\n\r]/g, '');
+            if (hexInput.length < 28) {
+                log('❌ 数据太短，请粘贴完整的 DEV_AUTH_RESP 帧');
+                return;
+            }
+
+            if (!gwEphKeyPair || !gwNonce) {
+                log('❌ 请先生成 GW_INIT_CHL 帧 (Step 2)！');
+                return;
+            }
+
+            try {
+                const frm = hexToBytes(hexInput);
+                log(`📥 解析 DEV_AUTH_RESP 帧 (${frm.length} bytes)...\n`);
+
+                if (frm[0] !== PROTO.PREAMBLE[0] || frm[1] !== PROTO.PREAMBLE[1] || frm[2] !== PROTO.PREAMBLE[2]) {
+                    log('❌ 帧头不匹配 A9 CE 31'); return;
+                }
+
+                const version = frm[3];
+                const bizId = frm[4];
+                const flags = frm[5];
+                const seq = frm[6];
+                const opcode = (frm[7] << 8) | frm[8];
+                const payLen = (frm[9] << 8) | frm[10];
+
+                log(`   Version: 0x${version.toString(16)} | BizID: 0x${bizId.toString(16)}`);
+                log(`   Flags: 0x${flags.toString(16).padStart(2, '0')} | SEQ: ${seq}`);
+                log(`   Opcode: 0x${opcode.toString(16).padStart(4, '0')} | PayLen: ${payLen}`);
+
+                if (opcode !== PROTO.OP_DEV_AUTH) {
+                    log(`❌ 不是 DEV_AUTH_RESP (0x2002)，opcode=0x${opcode.toString(16)}`); return;
+                }
+
+                const tlvPayload = frm.slice(11, 11 + payLen - 2);
+                let pos = 0;
+                let nonceDev = null, sn = null, pid = null, pubDevEph = null, sigDev = null;
+
+                while (pos + 3 <= tlvPayload.length) {
+                    const t = tlvPayload[pos]; pos++;
+                    const l = (tlvPayload[pos] << 8) | tlvPayload[pos + 1]; pos += 2;
+                    if (pos + l > tlvPayload.length) break;
+                    const v = tlvPayload.slice(pos, pos + l); pos += l;
+
+                    const name = TLV_NAMES[t] || `Type 0x${t.toString(16).padStart(2, '0')}`;
+                    log(`   📦 TLV [${name}]: ${l}B = ${l <= 64 ? bytesToHex(v) : bytesToHex(v.slice(0, 32)) + '...'}`);
+
+                    if (t === PROTO.TLV_NONCE_DEV) nonceDev = v;
+                    else if (t === PROTO.TLV_SN) sn = v;
+                    else if (t === PROTO.TLV_PID) pid = v;
+                    else if (t === PROTO.TLV_PUB_DEV_EPH) pubDevEph = v;
+                    else if (t === PROTO.TLV_SIG_DEV) sigDev = v;
+                }
+
+                if (!nonceDev || !pubDevEph) {
+                    log('\n❌ 缺少必要字段: Nonce_DEV 或 PUB_DEV_EPH'); return;
+                }
+
+                log(`\n🔐 开始 ECDH 密钥派生...\n`);
+
+                const devPubKey = await crypto.subtle.importKey(
+                    'raw', pubDevEph,
+                    { name: 'ECDH', namedCurve: 'P-256' },
+                    false, []
+                );
+
+                const sharedBits = await crypto.subtle.deriveBits(
+                    { name: 'ECDH', public: devPubKey },
+                    gwEphKeyPair.privateKey,
+                    256
+                );
+                const sharedSecret = new Uint8Array(sharedBits);
+                log(`   ✅ ECDH 共享秘密: ${bytesToHex(sharedSecret)}`);
+
+                const saltData = new Uint8Array(32);
+                const saltHash = await crypto.subtle.digest('SHA-256', new Uint8Array([...gwNonce, ...nonceDev]));
+                const salt = new Uint8Array(saltHash);
+                log(`   Salt = SHA256(Nonce_GW || Nonce_DEV): ${bytesToHex(salt)}`);
+
+                const hmacKey = await crypto.subtle.importKey('raw', salt, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+                const prkData = await crypto.subtle.sign('HMAC', hmacKey, sharedSecret);
+                const prk = new Uint8Array(prkData);
+                log(`   PRK = HMAC-SHA256(salt, shared_secret): ${bytesToHex(prk)}`);
+
+                const info = new TextEncoder().encode('veh-iot-handshake-v1');
+                const hmacKey2 = await crypto.subtle.importKey('raw', prk, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+                const t1Data = await crypto.subtle.sign('HMAC', hmacKey2, new Uint8Array([...info, 0x01]));
+                const kEnc = new Uint8Array(t1Data);
+                log(`\n   ✅ k_enc = HKDF-Expand(PRK, "veh-iot-handshake-v1", 32):`);
+                log(`   ${bytesToHex(kEnc)}\n`);
+
+                document.getElementById('derived-kenc').value = bytesToHex(kEnc);
+                document.getElementById('aes-key').value = bytesToHex(kEnc);
+
+                log(`💡 k_enc 已自动填入解密Tab的 AES Key 字段！`);
+                log(`💡 触摸设备后，从 CHAR3 收到加密帧，粘贴到解密Tab解密即可。`);
+
+            } catch (error) {
+                log(`❌ 解析/派生失败: ${error.message}\n${error.stack}`);
+            }
+        }
+
+        function generateAuthResult() {
+            const output = document.getElementById('auth-result-output');
+            output.innerHTML = '';
+            const log = (msg) => { output.innerHTML += msg + '\n'; };
+
+            const seq = parseInt(document.getElementById('auth-result-seq').value) || 1;
+            const resultVal = parseInt(document.getElementById('auth-result-value').value, 16);
+
+            log('✅ 生成 AUTH_RESULT 帧...\n');
+
+            const tlvParts = [];
+            tlvParts.push(PROTO.TLV_AUTH_RESULT, 0x00, 0x01, resultVal);
+            const tlvPayload = new Uint8Array(tlvParts);
+
+            const frame = buildFrame(seq, PROTO.OP_AUTH_RESULT, 0x00, tlvPayload);
+
+            log(`   认证结果: ${resultVal === 0x01 ? '✅ 成功' : '❌ 失败'} (0x${resultVal.toString(16).padStart(2, '0')})`);
+            log(`\n📦 AUTH_RESULT 完整帧 (${frame.length} bytes):\n`);
+            log(`${bytesToHex(frame)}\n`);
+            log(`💡 复制此数据，在 nRF Connect 写入 CHAR1 (0x0021)`);
+        }
+
+        function updateStatus(message, isError) {
+            document.getElementById('status-text').textContent = message;
+            const dot = document.querySelector('.status-dot');
+            dot.className = 'status-dot ' + (isError ? 'status-error' : 'status-success');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateStatus('就绪 (v2.2 - 握手模拟)', false);
+        });
+    </script>
+</body>
+</html>

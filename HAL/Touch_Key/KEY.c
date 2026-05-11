@@ -6,7 +6,7 @@
  * Description        :
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
- * Attention: This software (modified or not) and binary are used for 
+ * Attention: This software (modified or not) and binary are used for
  * microcontroller manufactured by Nanjing Qinheng Microelectronics.
  *******************************************************************************/
 
@@ -36,192 +36,193 @@ const uint8_t AES_IV[16] = {
 /* Touch bar pins by schematic:
  * SDA -> PB4, SCL -> PB5, INT -> PB6
  */
-#define CH59X_SDA_PIN								GPIO_Pin_4
-#define CH59X_CLK_PIN								GPIO_Pin_5
-#define CH59X_INT_PIN                               GPIO_Pin_6
+#define CH59X_SDA_PIN       GPIO_Pin_4
+#define CH59X_CLK_PIN       GPIO_Pin_5
+#define CH59X_INT_PIN       GPIO_Pin_6
 
 // i2c driver
-#define SET_SDA1                 		GPIOB_SetBits(CH59X_SDA_PIN)
-#define CLR_SDA1                 		GPIOB_ResetBits(CH59X_SDA_PIN)
-#define CHECKI2CSDA1()              GPIOB_ReadPortPin(CH59X_SDA_PIN)
+#define SET_SDA1            GPIOB_SetBits(CH59X_SDA_PIN)
+#define CLR_SDA1            GPIOB_ResetBits(CH59X_SDA_PIN)
+#define CHECKI2CSDA1()      GPIOB_ReadPortPin(CH59X_SDA_PIN)
+#define CHECK_INT1()        GPIOB_ReadPortPin(CH59X_INT_PIN)
 
-#define SET_SCL1                 		GPIOB_SetBits(CH59X_CLK_PIN)
-#define CLR_SCL1                 		GPIOB_ResetBits(CH59X_CLK_PIN)
+#define SET_SCL1            GPIOB_SetBits(CH59X_CLK_PIN)
+#define CLR_SCL1            GPIOB_ResetBits(CH59X_CLK_PIN)
 /*****************************************************************************/
-/*函 数 名：I2C_Delay														 */
-/*功能描述：I2C延时															 */
-/*函数说明：																 */
-/*调用函数：																 */
-/*全局变量：无																 */
-/*输    入：无																 */
-/*返    回：无																 */
-/*设 计 者：						时间：									 */
-/*修 改 者：						时间：									 */
-/*版    本：																 */
+/*函 数 名：I2C_Delay                                                       */
+/*功能描述：I2C延时                                                          */
 /*****************************************************************************/
 void KTDelay5us(void)
 {
-	mDelayuS(20);
+    mDelayuS(20);
 }
 
 void Send_NoAck1 (void)
 {
-	  SET_SDA1;   // SET SDA OUTPUT H
-		KTDelay5us();
-		SET_SCL1;
-		KTDelay5us();
-		CLR_SCL1;
-		KTDelay5us();
-		CLR_SDA1;
+    SET_SDA1;
+    KTDelay5us();
+    SET_SCL1;
+    KTDelay5us();
+    CLR_SCL1;
+    KTDelay5us();
+    CLR_SDA1;
 }
 
 void Send_Ack1(void)
 {
-	  CLR_SDA1;
-		KTDelay5us();
-		SET_SCL1;
-		KTDelay5us();
-		CLR_SCL1;
-		KTDelay5us();		
-}	
+    CLR_SDA1;
+    KTDelay5us();
+    SET_SCL1;
+    KTDelay5us();
+    CLR_SCL1;
+    KTDelay5us();
+}
 
 void Send_Stop1(void)
-{  
-	  CLR_SDA1;
-		KTDelay5us();	
-	  SET_SCL1;
-	  KTDelay5us();
-	  CLR_SDA1;
-		KTDelay5us();
-		SET_SDA1;   // SET SDA OUTPUT H
-		KTDelay5us();
-		CLR_SCL1;
-		GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeIN_PU);
-		GPIOB_ModeCfg(CH59X_CLK_PIN, GPIO_ModeIN_PU);		
+{
+    CLR_SDA1;
+    KTDelay5us();
+    SET_SCL1;
+    KTDelay5us();
+    CLR_SDA1;
+    KTDelay5us();
+    SET_SDA1;
+    KTDelay5us();
+    CLR_SCL1;
+    GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeIN_PU);
+    GPIOB_ModeCfg(CH59X_CLK_PIN, GPIO_ModeIN_PU);
 }
 
 void Send_Start1 (void)
-{	
-	  GPIOB_SetBits(CH59X_SDA_PIN|CH59X_CLK_PIN);
-	  GPIOB_ModeCfg(CH59X_SDA_PIN|CH59X_CLK_PIN, GPIO_ModeOut_PP_5mA);			
-	  SET_SDA1;   // SET SDA OUTPUT H
-		KTDelay5us();
-		SET_SCL1;
-		KTDelay5us();
-		CLR_SDA1;
-		KTDelay5us();
-		CLR_SCL1;
+{
+    GPIOB_SetBits(CH59X_SDA_PIN|CH59X_CLK_PIN);
+    GPIOB_ModeCfg(CH59X_SDA_PIN|CH59X_CLK_PIN, GPIO_ModeOut_PP_5mA);
+    SET_SDA1;
+    KTDelay5us();
+    SET_SCL1;
+    KTDelay5us();
+    CLR_SDA1;
+    KTDelay5us();
+    CLR_SCL1;
 }
 
 unsigned char Read_Data1(void)
 {
-		uint8_t read_data=0x0;
-		uint8_t read_bit_pointer=0x80;
-		uint8_t i;
+    uint8_t read_data=0x0;
+    uint8_t read_bit_pointer=0x80;
+    uint8_t i;
 
-	  GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeIN_PU);
-		KTDelay5us();	  
-		for (i=0;i<8;i++)
-		{
-			SET_SCL1; 
-			KTDelay5us();
-			if(!CHECKI2CSDA1())
-			{
-				read_data &=~(read_bit_pointer>>i);	
-			}			
-			else
-			{
-				read_data |=(read_bit_pointer>>i);
-			}
-			CLR_SCL1;
-			KTDelay5us();			
-		}	
-	  GPIOB_ResetBits(CH59X_SDA_PIN);
-	  GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeOut_PP_5mA);	
-	  KTDelay5us();	
-		return read_data;
+    GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeIN_PU);
+    KTDelay5us();
+    for (i=0;i<8;i++)
+    {
+        SET_SCL1;
+        KTDelay5us();
+        if(!CHECKI2CSDA1())
+        {
+            read_data &=~(read_bit_pointer>>i);
+        }
+        else
+        {
+            read_data |=(read_bit_pointer>>i);
+        }
+        CLR_SCL1;
+        KTDelay5us();
+    }
+    GPIOB_ResetBits(CH59X_SDA_PIN);
+    GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeOut_PP_5mA);
+    KTDelay5us();
+    return read_data;
 }
 
 uint8_t Send_Data1(uint8_t DATA1)
 {
-		uint8_t varibale=0x80;
-		uint8_t i;
-		uint8_t status1;
-		
-		for (i=0;i<8;i++)
-		{
-			 if((DATA1&(varibale>>i))==0)
-			 {
-					CLR_SDA1;
-			 }	 
-			 else
-			 {
-					SET_SDA1;
-		   }
-			 KTDelay5us();
-			 SET_SCL1;
-			 KTDelay5us();
-			 CLR_SCL1;
-			 KTDelay5us();
-		}
-	  GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeIN_PU); 
-		KTDelay5us();
-		SET_SCL1;
-		if(!CHECKI2CSDA1())
-		{
-				status1=1;
-		}			
+    uint8_t varibale=0x80;
+    uint8_t i;
+    uint8_t status1;
+
+    for (i=0;i<8;i++)
+    {
+        if((DATA1&(varibale>>i))==0)
+        {
+            CLR_SDA1;
+        }
+        else
+        {
+            SET_SDA1;
+        }
+        KTDelay5us();
+        SET_SCL1;
+        KTDelay5us();
+        CLR_SCL1;
+        KTDelay5us();
+    }
+    GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeIN_PU);
+    KTDelay5us();
+    SET_SCL1;
+    if(!CHECKI2CSDA1())
+    {
+        status1=1;
+    }
     else
-		{
-				status1=0;
-	  }
-		KTDelay5us();
-		CLR_SCL1;
-	  GPIOB_ResetBits(CH59X_SDA_PIN);
-	  GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeOut_PP_5mA);	
-	  KTDelay5us();
-		return status1;
+    {
+        status1=0;
+    }
+    KTDelay5us();
+    CLR_SCL1;
+    GPIOB_ResetBits(CH59X_SDA_PIN);
+    GPIOB_ModeCfg(CH59X_SDA_PIN, GPIO_ModeOut_PP_5mA);
+    KTDelay5us();
+    return status1;
 }
 
 void Touch_Word_Write(uint8_t device_address, uint8_t Data1, uint8_t Data2)
-{	
-		Send_Start1();
-		if(Send_Data1(device_address & 0xFE) != _I2C_OK)
-		{    	
-			PRINT("FAIL 11\n");
-			return;
-		}		
-		if(Send_Data1(Data1) != _I2C_OK)
-		{    	
-			PRINT("FAIL 22\n");
-			return;
-		}
-		if(Send_Data1(Data2) != _I2C_OK)
-		{    	
-			PRINT("FAIL 33\n");
-			return;
-		}		
-		Send_Stop1();
+{
+    Send_Start1();
+    if(Send_Data1(device_address & 0xFE) != _I2C_OK)
+    {
+        PRINT("FAIL 11\n");
+        return;
+    }
+    if(Send_Data1(Data1) != _I2C_OK)
+    {
+        PRINT("FAIL 22\n");
+        return;
+    }
+    if(Send_Data1(Data2) != _I2C_OK)
+    {
+        PRINT("FAIL 33\n");
+        return;
+    }
+    Send_Stop1();
 }
 
 uint8_t Touch_Word_Read(uint8_t device_address)
 {
-	  uint8_t  readdata_low,readdata_high;
+    uint8_t readdata_low, readdata_high;
+    uint8_t retry;
 
-		Send_Start1();
-		if(Send_Data1(device_address | 0x01) != _I2C_OK)
-		{    	
-			PRINT("FAIL 44\n");
-			return _FAIL;
-		}
-		
-		readdata_high = Read_Data1();
-		Send_Ack1();
-		readdata_low = Read_Data1();
-		Send_NoAck1();
-		Send_Stop1();					
-		
-		return(readdata_high&0x3f);
+    for(retry = 0; retry < 3u; retry++)
+    {
+        Send_Start1();
+        if(Send_Data1(device_address | 0x01) == _I2C_OK)
+        {
+            readdata_high = Read_Data1();
+            Send_Ack1();
+            readdata_low = Read_Data1();
+            Send_NoAck1();
+            Send_Stop1();
+            return (readdata_high & 0x3f);
+        }
+        Send_Stop1();  /* 总线复位后重试 */
+    }
+    return _FAIL;  /* 3次重试均失败 */
+}
+
+/* 读取 INT 引脚状态：0=数据就绪，1=空闲 */
+uint8_t Touch_INT_IsReady(void)
+{
+    return (CHECK_INT1() == 0);
 }
 /**************************************************************************************************
  * @fn      HAL_KeyInit
@@ -234,13 +235,13 @@ uint8_t Touch_Word_Read(uint8_t device_address)
  **************************************************************************************************/
 void HAL_KeyInit(void)
 {
-	GPIOB_ModeCfg(CH59X_SDA_PIN | CH59X_CLK_PIN, GPIO_ModeIN_PU);
-	GPIOB_ModeCfg(CH59X_INT_PIN, GPIO_ModeIN_PU);
-//	GPIOA_ModeCfg(GPIO_Pin_10, GPIO_ModeIN_Floating);   //power key
-//	GPIOB_ModeCfg(GPIO_Pin_12, GPIO_ModeIN_PU);   //SH3001 INT  
-//	GPIOB_ModeCfg(GPIO_Pin_10|GPIO_Pin_11, GPIO_ModeIN_Floating);   //usb in   GPIOB_ReadPortPin(GPIO_Pin_10)
-	tmos_start_task(halTaskID, HAL_KEY_EVENT, HAL_KEY_POLLING_VALUE); /* Kick off polling 100ms*/  
-//	Protocol_Init(AES_KEY, AES_IV);
+    GPIOB_ModeCfg(CH59X_SDA_PIN | CH59X_CLK_PIN, GPIO_ModeIN_PU);
+    GPIOB_ModeCfg(CH59X_INT_PIN, GPIO_ModeIN_PU);
+//  GPIOA_ModeCfg(GPIO_Pin_10, GPIO_ModeIN_Floating);   //power key
+//  GPIOB_ModeCfg(GPIO_Pin_12, GPIO_ModeIN_PU);   //SH3001 INT
+//  GPIOB_ModeCfg(GPIO_Pin_10|GPIO_Pin_11, GPIO_ModeIN_Floating);   //usb in
+    tmos_start_task(halTaskID, HAL_KEY_EVENT, HAL_KEY_POLLING_VALUE);
+//  Protocol_Init(AES_KEY, AES_IV);
 }
 /**************************************************************************************************
  * @fn      HAL_KeyPoll
@@ -253,11 +254,11 @@ void HAL_KeyInit(void)
  **************************************************************************************************/
 void HAL_KeyPoll(void)
 {
-	/*
-	 * NOTE: PA4/AIN0 已被温度检测模块 (byd_temp_protect_poll) 占用。
-	 * 原来的 ADC 调试代码已移除，避免与温度保护功能冲突。
-	 * 如需触摸按键检测，请使用独立的 ADC 通道或 I2C 触摸芯片。
-	 */
+    /*
+     * NOTE: PA4/AIN0 已被温度检测模块 (byd_temp_protect_poll) 占用。
+     * 原来的 ADC 调试代码已移除，避免与温度保护功能冲突。
+     * 如需触摸按键检测，请使用独立的 ADC 通道或 I2C 触摸芯片。
+     */
 }
 
 /******************************** endfile @ key ******************************/

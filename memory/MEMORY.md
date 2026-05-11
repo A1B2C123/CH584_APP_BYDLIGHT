@@ -1,0 +1,3 @@
+- [Session Handover](session_handover.md) — Complete crypto protocol debugging state: spec, code changes, bugs, test methodology (2026-05-09)
+- [Session Bloat Reminder](feedback_session.md) — Proactively remind when session context is bloated
+- [Coding Style](feedback_coding_style.md) — Atomic, minimal, sequential changes; print-first debugging

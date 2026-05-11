@@ -14,20 +14,23 @@
 #define FLAG_ACK_REQ    0x80
 #define FLAG_ENC        0x40
 
-// ²Ù×÷ÀàĞÍ
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 #define OP_NONE         0
 #define OP_CLICK        1
 #define OP_DCLICK       2
 #define OP_LONG         3
 #define OP_SLIDE        4
 
-// Ê±¼äÅäÖÃ 10msµ÷ÓÃÒ»´Î
+// Ê±ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 10msï¿½ï¿½ï¿½ï¿½Ò»ï¿½ï¿½
 #define TICK_MS         10
-#define CLICK_WAIT_MS   500
-#define LONG_PRESS_MS   1000
-#define SLIDE_WINDOW_MS 500
+#define LONG_PRESS_MS       600
+#define SLIDE_MAX_PRESS_MS  480   /* æ»‘åŠ¨æœ€å¤§æŒ‰å‹æ—¶é•¿ */
+#define DCLICK_WAIT_MS      220   /* åŒå‡»çª—å£ï¼šå¹³è¡¡å“åº”é€Ÿåº¦ä¸åŒå‡»è¯†åˆ«ç‡ */
+#define RELEASE_CONFIRM     3u    /* æ¾æ‰‹ç¡®è®¤ï¼šè¿ç»­è¯»åˆ°0çš„æ¬¡æ•° */
+#define LONG_LOCK_TIMEOUT   100u  /* long_lockedè¶…æ—¶ä¿æŠ¤(tickæ•°,å³1ç§’)é˜²æ­¢I2Cå¼‚å¸¸æ­»é” */
+#define UNLOCK_COOLDOWN     10u   /* long_lockedè§£é”å†·å´æœŸ(tickæ•°,å³100ms)é˜²æ­¢åŒä¸€tickè¯¯è§¦å‘ */
 
-// 6¸ö°´¼ü¶¨Òå£¨´ÓÉÏµ½ÏÂ 1~6£©
+// 6ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½å£¨ï¿½ï¿½ï¿½Ïµï¿½ï¿½ï¿½ 1~6ï¿½ï¿½
 #define KEY_1    0x04
 #define KEY_2    0x02
 #define KEY_3    0x01
@@ -35,7 +38,7 @@
 #define KEY_5    0x10
 #define KEY_6    0x20
 
-// ×´Ì¬»ú
+// ×´Ì¬ï¿½ï¿½
 typedef enum {
     ST_IDLE,
     ST_PRESS,

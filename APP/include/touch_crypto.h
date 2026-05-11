@@ -70,15 +70,15 @@ void touch_crypto_inject_ble_entropy(void);
 
 /* Generate:
  * - Nonce_DEV (16B)
- * - PUB_DEV_EPH (33B compressed)
- * - PUB_DEV (33B compressed)
+ * - PUB_DEV_EPH (65B uncompressed: 0x04+X+Y)
+ * - PUB_DEV (33B compressed, deprecated, not sent)
  * - SIG_DEV (DER, <=80B)
  * - k_enc (32B) derived via ECDH+HKDF(SHA256) per protocol spec
  *
  * Inputs:
  * - device LTSK (32B big-endian)
  * - gateway Nonce_GW (16B)
- * - gateway ephemeral pubkey (33B compressed or 65B uncompressed, auto-detected)
+ * - gateway ephemeral pubkey (65B uncompressed: 0x04+X+Y)
  * - SN string + len
  * - PID (3B)
  *
@@ -92,7 +92,7 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
                                            const uint8_t pid[3],
                                            uint8_t nonce_dev_out[16],
                                            uint8_t pub_dev_out[33],
-                                           uint8_t pub_dev_eph_out[33],
+                                           uint8_t pub_dev_eph_out[65],
                                            uint8_t *sig_dev_out, uint8_t sig_dev_out_max,
                                            uint8_t *sig_len_out,
                                            uint8_t k_enc_out[32]);

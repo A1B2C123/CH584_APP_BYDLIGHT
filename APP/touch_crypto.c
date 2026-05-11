@@ -396,21 +396,38 @@ static uint8_t touch_decompress_pubkey(const uint8_t *pub_in, uint8_t pub_len, u
     return 0u;
 }
 
+/* 简单 HMAC-SHA256（绕过 TinyCrypt HMAC 状态机，确保与车机一致） */
+__attribute__((section(".highcode")))
+static void hmac_sha256_simple(const uint8_t *key, uint16_t key_len,
+                               const uint8_t *msg, uint16_t msg_len,
+                               uint8_t mac[32])
+{
+    uint8_t ikey[64], okey[64], k[32];
+    struct tc_sha256_state_struct sha;
+    uint16_t i;
+    const uint8_t *kptr = key;
+    uint16_t klen = key_len;
+
+    if(klen > 64u) {
+        tc_sha256_init(&sha);
+        tc_sha256_update(&sha, kptr, klen);
+        tc_sha256_final(k, &sha);
+        kptr = k;
+        klen = 32u;
+    }
+    for(i = 0; i < klen; i++) { ikey[i] = kptr[i] ^ 0x36u; okey[i] = kptr[i] ^ 0x5Cu; }
+    for(; i < 64u; i++) { ikey[i] = 0x36u; okey[i] = 0x5Cu; }
+    tc_sha256_init(&sha); tc_sha256_update(&sha, ikey, 64); tc_sha256_update(&sha, msg, msg_len); tc_sha256_final(mac, &sha);
+    tc_sha256_init(&sha); tc_sha256_update(&sha, okey, 64); tc_sha256_update(&sha, mac, 32); tc_sha256_final(mac, &sha);
+}
+
 /* HKDF-Extract: HMAC-Hash(salt, IKM) -> PRK */
 __attribute__((section(".highcode")))
 static void touch_hkdf_extract(const uint8_t *salt, uint16_t salt_len,
                                const uint8_t *ikm, uint16_t ikm_len,
                                uint8_t prk[32])
 {
-    struct tc_hmac_state_struct hmac_ctx;
-
-    tc_hmac_set_key(&hmac_ctx, salt, salt_len);
-    tc_hmac_init(&hmac_ctx);
-    tc_hmac_update(&hmac_ctx, ikm, ikm_len);
-    tc_hmac_final(prk, 32, &hmac_ctx);
-
-    /* 清除敏感数据 */
-    tmos_memset(&hmac_ctx, 0, sizeof(hmac_ctx));
+    hmac_sha256_simple(salt, salt_len, ikm, ikm_len, prk);
 }
 
 /* HKDF-Expand: PRK + info -> OKM */
@@ -425,20 +442,18 @@ static void touch_hkdf_expand(const uint8_t prk[32], const uint8_t *info, uint16
 
     while(offset < okm_len)
     {
-        uint8_t block[TC_SHA256_DIGEST_SIZE];
         uint16_t remaining = (uint16_t)(okm_len - offset);
-        uint16_t copy_len = (remaining < TC_SHA256_DIGEST_SIZE) ? remaining : TC_SHA256_DIGEST_SIZE;
+        uint16_t copy_len = (remaining < 32u) ? remaining : 32u;
+        uint8_t block[32], msg[128];
+        uint16_t msg_len = 0u;
 
-        tc_hmac_set_key(&hmac_ctx, prk, 32);
-        tc_hmac_init(&hmac_ctx);
+        if(counter > 1u) { memcpy(msg, T, 32u); msg_len = 32u; }
+        memcpy(msg + msg_len, info, info_len);
+        msg_len = (uint16_t)(msg_len + info_len);
+        msg[msg_len] = counter;
+        msg_len++;
 
-        if(counter == 1u)
-            tc_hmac_update(&hmac_ctx, info, info_len);
-        else
-            tc_hmac_update(&hmac_ctx, T, TC_SHA256_DIGEST_SIZE);
-
-        tc_hmac_update(&hmac_ctx, &counter, 1);
-        tc_hmac_final(block, TC_SHA256_DIGEST_SIZE, &hmac_ctx);
+        hmac_sha256_simple(prk, 32, msg, msg_len, block);
 
         memcpy(&okm[offset], block, copy_len);
         memcpy(T, block, TC_SHA256_DIGEST_SIZE);
@@ -550,6 +565,8 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
 
     /* ===== 步骤1: 生成 Nonce_DEV (16B) ===== */
     touch_rng_bytes(nonce_dev_out, 16);
+    { uint8_t _i; PRINT("CRYPTO AUTH: Nonce_GW="); for(_i=0;_i<16;_i++) PRINT("%02X",nonce_gw[_i]); PRINT("\n"); }
+    { uint8_t _i; PRINT("CRYPTO AUTH: PUB_GW_EPH="); for(_i=0;_i<65;_i++) PRINT("%02X",pub_gw_eph[_i]); PRINT("\n"); }
     PRINT("CRYPTO AUTH: nonce_dev generated ok\n");
     touch_crypto_keepalive();
 
@@ -565,10 +582,11 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     } else
         PRINT("CRYPTO AUTH: ephemeral keypair reused (precomputed)\n");
 
-    /* 导出 PUB_DEV_EPH (压缩格式, 33B) */
-    touch_compress_pubkey(s->dev_eph_pub, pub_dev_eph_out);
-    PRINT("CRYPTO AUTH: pub_dev_eph exported ok (compressed)\n");
-    { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV_EPH="); for(_i=0;_i<33;_i++) PRINT("%02X",pub_dev_eph_out[_i]); PRINT("\n"); }
+    /* 导出 PUB_DEV_EPH (非压缩格式, 65B: 0x04+X+Y) */
+    pub_dev_eph_out[0] = 0x04u;
+    memcpy(&pub_dev_eph_out[1], s->dev_eph_pub, 64u);
+    PRINT("CRYPTO AUTH: pub_dev_eph exported ok (uncompressed)\n");
+    { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV_EPH="); for(_i=0;_i<65;_i++) PRINT("%02X",pub_dev_eph_out[_i]); PRINT("\n"); }
     touch_crypto_keepalive();
 
     /* ===== 步骤3: 加载设备长期私钥并计算公钥 ===== */
@@ -628,11 +646,14 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     }
 
     /* 5b. PRK = HMAC-SHA256(salt, IKM=shared_secret) */
+    { uint8_t _i; PRINT("CRYPTO AUTH: salt="); for(_i=0;_i<32;_i++) PRINT("%02X",salt[_i]); PRINT("\n"); }
     touch_hkdf_extract(salt, 32, shared_secret, 32, prk);
+    { uint8_t _i; PRINT("CRYPTO AUTH: prk="); for(_i=0;_i<32;_i++) PRINT("%02X",prk[_i]); PRINT("\n"); }
 
     /* 5c. k_enc = HKDF-Expand(PRK, info="veh-iot-handshake-v1", L=32) */
-    touch_hkdf_expand(prk, (const uint8_t *)"veh-iot-handshake-v1", 21, k_enc_out, 32);
-    PRINT("CRYPTO AUTH: HKDF k_enc generated ok (32 bytes)\n");
+    { const char *_info="veh-iot-handshake-v1"; uint8_t _i; PRINT("CRYPTO AUTH: hkdf_info_len=20 hkdf_info="); for(_i=0;_i<20;_i++) PRINT("%02X",(uint8_t)_info[_i]); PRINT("\n"); }
+    touch_hkdf_expand(prk, (const uint8_t *)"veh-iot-handshake-v1", 20, k_enc_out, 32);
+    { uint8_t _i; PRINT("CRYPTO AUTH: k_enc="); for(_i=0;_i<32;_i++) PRINT("%02X",k_enc_out[_i]); PRINT("\n"); }
 
     /* 清除共享秘密等敏感数据 */
     tmos_memset(shared_secret, 0, sizeof(shared_secret));
@@ -643,7 +664,7 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     memcpy(&to_sign[pos], nonce_gw, 16); pos = (uint16_t)(pos + 16u);
     memcpy(&to_sign[pos], nonce_dev_out, 16); pos = (uint16_t)(pos + 16u);
     memcpy(&to_sign[pos], pub_gw_eph, pub_gw_eph_len); pos = (uint16_t)(pos + pub_gw_eph_len);
-    memcpy(&to_sign[pos], pub_dev_eph_out, 33); pos = (uint16_t)(pos + 33u);
+    memcpy(&to_sign[pos], pub_dev_eph_out, 65); pos = (uint16_t)(pos + 65u);
     memcpy(&to_sign[pos], sn, sn_len); pos = (uint16_t)(pos + sn_len);
     memcpy(&to_sign[pos], pid_buf, 3); pos = (uint16_t)(pos + 3u);
 

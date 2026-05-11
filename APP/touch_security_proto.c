@@ -43,25 +43,26 @@ uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
                                              const char *sn, uint16_t sn_len,
                                              const uint8_t pid[3],
                                              const uint8_t pub_dev[33],
-                                             const uint8_t pub_dev_eph[33],
+                                             const uint8_t pub_dev_eph[65],
                                              const uint8_t *sig_dev, uint8_t sig_len)
 {
-    uint8_t p[210];
+    uint8_t p[240];
     uint16_t pos = 0u;
 
-    if(!out || !nonce_dev || !sn || !pid || !pub_dev || !pub_dev_eph || !sig_dev)
+    (void)pub_dev; /* PUB_DEV(T=0x05) deprecated, kept for API compatibility */
+
+    if(!out || !nonce_dev || !sn || !pid || !pub_dev_eph || !sig_dev)
         return 0u;
     if(sn_len == 0u || sn_len > 64u)
         return 0u;
     if(sig_len == 0u || sig_len > 80u)
         return 0u;
 
-    /* TLV encode */
+    /* TLV encode — PUB_DEV(T=0x05) deprecated, no longer sent per protocol v1.0 */
     p[pos++] = TOUCH_TLV_NONCE_DEV; touch_write_be16(&p[pos], 16u); pos = (uint16_t)(pos + 2u); memcpy(&p[pos], nonce_dev, 16u); pos = (uint16_t)(pos + 16u);
     p[pos++] = TOUCH_TLV_SN;        touch_write_be16(&p[pos], sn_len); pos = (uint16_t)(pos + 2u); memcpy(&p[pos], sn, sn_len); pos = (uint16_t)(pos + sn_len);
     p[pos++] = TOUCH_TLV_PID;       touch_write_be16(&p[pos], 3u);     pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pid, 3u); pos = (uint16_t)(pos + 3u);
-    /* T=0x05 PUB_DEV deprecated per updated protocol spec */
-p[pos++] = TOUCH_TLV_PUB_DEV_EPH; touch_write_be16(&p[pos], 33u);  pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pub_dev_eph, 33u); pos = (uint16_t)(pos + 33u);
+    p[pos++] = TOUCH_TLV_PUB_DEV_EPH; touch_write_be16(&p[pos], 65u);  pos = (uint16_t)(pos + 2u); memcpy(&p[pos], pub_dev_eph, 65u); pos = (uint16_t)(pos + 65u);
     p[pos++] = TOUCH_TLV_SIG_DEV;   touch_write_be16(&p[pos], sig_len);pos = (uint16_t)(pos + 2u); memcpy(&p[pos], sig_dev, sig_len); pos = (uint16_t)(pos + sig_len);
 
     return touch_build_frame(out, out_max, 0x00u, seq, TOUCH_OP_DEV_AUTH_RESP, p, pos);
@@ -114,6 +115,9 @@ uint8_t touch_sec_parse_gw_init_payload(const uint8_t *payload, uint16_t payload
     memcpy(nonce_gw_out, p_nonce, 16u);
     memcpy(pub_gw_eph_out, p_pub, (size_t)pub_len);
     if(pub_len_out) *pub_len_out = (uint8_t)pub_len;
+    PRINT("GW_INIT PARSE: pub_len=%u pub[0]=0x%02X pub[1]=0x%02X pub[2]=0x%02X pub[3]=0x%02X\n",
+          (unsigned)pub_len, (unsigned)pub_gw_eph_out[0], (unsigned)pub_gw_eph_out[1],
+          (unsigned)pub_gw_eph_out[2], (unsigned)pub_gw_eph_out[3]);
     return 1u;
 }
 
@@ -161,7 +165,7 @@ uint16_t touch_sec_build_dev_auth_resp_frame(uint8_t *out, uint16_t out_max,
                                              const char *sn, uint16_t sn_len,
                                              const uint8_t pid[3],
                                              const uint8_t pub_dev[33],
-                                             const uint8_t pub_dev_eph[33],
+                                             const uint8_t pub_dev_eph[65],
                                              const uint8_t *sig_dev, uint8_t sig_len)
 {
     (void)out; (void)out_max; (void)seq; (void)nonce_dev; (void)sn; (void)sn_len;
