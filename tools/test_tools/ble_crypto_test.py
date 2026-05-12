@@ -105,14 +105,22 @@ def parse_frame(frm):
         tlvs[t] = tlv_payload[pos:pos + l]; pos += l
     return {"seq": seq, "opcode": opcode, "tlvs": tlvs, "raw": frm}
 
-def decrypt_aes_gcm(key, iv, ciphertext, tag):
-    decryptor = Cipher(algorithms.AES(key), modes.GCM(iv, tag)).decryptor()
-    return decryptor.update(ciphertext) + decryptor.finalize()
+def pkcs7_unpad(data):
+    pad = data[-1]
+    if pad == 0 or pad > 16:
+        raise ValueError(f"Invalid PKCS7 padding: {pad}")
+    return data[:-pad]
 
-def encrypt_aes_gcm(key, iv, plaintext):
-    encryptor = Cipher(algorithms.AES(key), modes.GCM(iv)).encryptor()
-    ct = encryptor.update(plaintext) + encryptor.finalize()
-    return ct, encryptor.tag
+def decrypt_aes_ecb(key16, ciphertext):
+    decryptor = Cipher(algorithms.AES(key16), modes.ECB()).decryptor()
+    padded = decryptor.update(ciphertext) + decryptor.finalize()
+    return pkcs7_unpad(padded)
+
+def encrypt_aes_ecb(key16, plaintext):
+    pad = 16 - len(plaintext) % 16
+    padded = plaintext + bytes([pad] * pad)
+    encryptor = Cipher(algorithms.AES(key16), modes.ECB()).encryptor()
+    return encryptor.update(padded) + encryptor.finalize()
 
 # ============================================================
 # Crypto - ECDH + HKDF
@@ -151,7 +159,7 @@ def derive_session_key(gw_priv, gw_nonce, dev_pub_raw, dev_nonce):
     prk = hmac.new(salt, shared, hashlib.sha256).digest()
     k_enc = hmac.new(prk, HKDF_INFO + b"\x01", hashlib.sha256).digest()
 
-    return shared, k_enc
+    return shared, k_enc[:16]  # AES-128 uses first 16 bytes
 
 # ============================================================
 # BLE Callbacks
@@ -179,12 +187,10 @@ def notification_handler(sender, data, session):
         print(f"  [Encrypted Event] {len(data)}B")
         if session.k_enc:
             tlvs = frm["tlvs"]
-            iv = tlvs.get(TLV_IV)
-            tag = tlvs.get(TLV_TAG)
             ct = tlvs.get(TLV_CIPHER)
-            if iv and tag and ct:
+            if ct:
                 try:
-                    pt = decrypt_aes_gcm(session.k_enc, iv, ct, tag)
+                    pt = decrypt_aes_ecb(session.k_enc, ct)
                     evt = pt[0]
                     names = {0x03:"Click", 0x04:"DblClick", 0x05:"LongPress", 0x06:"SlideUp", 0x07:"SlideDn"}
                     print(f"    => {names.get(evt, hex(evt))} V={pt[1] if len(pt)>1 else 'N/A'} | pt={pt.hex()}")
@@ -295,15 +301,12 @@ async def main():
         await client.write_gatt_char(CHAR1_WRITE, auth_frm, response=True)
         print(f"    Sent {len(auth_frm)}B. Handshake COMPLETE!")
 
-        # Step 8: Send an encrypted test event
+        # Step 8: Send an encrypted test event (AES-128-ECB)
         print(f"\n[7] Sending encrypted double-click event...")
         tv = bytes([0x04])  # Double-click
-        iv = os.urandom(12)
-        ct, tag = encrypt_aes_gcm(k_enc, iv, tv)
+        ct = encrypt_aes_ecb(k_enc, tv)
 
-        event_parts = build_tlv(TLV_IV, iv)
-        event_parts += build_tlv(TLV_TAG, tag)
-        event_parts += build_tlv(TLV_CIPHER, ct)
+        event_parts = build_tlv(TLV_CIPHER, ct)
         event_frm = build_frame(1, OP_DEV_PUSH, FLAG_ENC, event_parts)
 
         await client.write_gatt_char(CHAR1_WRITE, event_frm, response=True)

@@ -19,4 +19,18 @@ void aes256_cbc_decrypt(AES256_CTX *ctx, const uint8_t *iv, const uint8_t *in, u
 uint32_t pkcs7_pad(uint8_t *data, uint32_t data_len, uint32_t block_size);
 uint32_t pkcs7_unpad(const uint8_t *data, uint32_t data_len);
 
+/* AES-128 */
+#define AES128_KEY_SIZE     16
+#define AES128_BLOCK_SIZE   16
+#define AES128_ROUNDS       10
+
+typedef struct {
+    uint32_t rk[4 * (AES128_ROUNDS + 1)];
+} AES128_CTX;
+
+void aes128_init(AES128_CTX *ctx, const uint8_t *key);
+void aes128_encrypt_block(AES128_CTX *ctx, const uint8_t in[16], uint8_t out[16]);
+uint32_t aes128_ecb_encrypt(AES128_CTX *ctx, const uint8_t *in, uint32_t in_len, uint8_t *out);
+uint32_t aes128_ecb_decrypt(AES128_CTX *ctx, const uint8_t *in, uint32_t in_len, uint8_t *out);
+
 #endif

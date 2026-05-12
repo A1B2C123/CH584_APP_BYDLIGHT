@@ -43,10 +43,12 @@
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 typedef struct {
-    uint32_t rk[4 * (14 + 1)];
-} AES256_CTX;
-extern void aes256_init(AES256_CTX *ctx, const uint8_t *key);
-extern void aes256_encrypt_block(AES256_CTX *ctx, const uint8_t in[16], uint8_t out[16]);
+    uint32_t rk[4 * (10 + 1)];
+} AES128_CTX;
+extern void aes128_init(AES128_CTX *ctx, const uint8_t *key);
+extern void aes128_encrypt_block(AES128_CTX *ctx, const uint8_t in[16], uint8_t out[16]);
+extern uint32_t aes128_ecb_encrypt(AES128_CTX *ctx, const uint8_t *in, uint32_t in_len, uint8_t *out);
+extern uint32_t aes128_ecb_decrypt(AES128_CTX *ctx, const uint8_t *in, uint32_t in_len, uint8_t *out);
 #endif
 
 #if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_WCH_CRYPTO_ENABLE)
@@ -177,9 +179,8 @@ static uint8_t g_touchEventValue = 0; // 触摸事件值
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 static uint8_t g_touchSecureReady = 0; // 收到 AUTH_RESULT 成功后置 1
 static uint8_t g_touchAesInited = 0;
-static uint32_t g_touchIvCounter = 1;
-static AES256_CTX g_touchAesCtx;
-static uint8_t g_touchEncKey[32] = BYD_TOUCH_EVENT_AES256_KEY;
+static AES128_CTX g_touchAesCtx;
+static uint8_t g_touchEncKey[16] = {0};
 static uint8_t g_touchDevLtskD[32] = BYD_TOUCH_DEV_LTSK_D;
 static uint8_t g_touchNonceGw[16];
 static uint8_t g_touchNonceDev[16];
@@ -487,7 +488,7 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
         PRINT("TOUCH AUTH LOCAL: generate_auth_material failed\n");
         return 0u;
     }
-    tmos_memcpy(g_touchEncKey, k_enc, 32u);
+    tmos_memcpy(g_touchEncKey, k_enc, 16u);
     g_touchAesInited = 0u;
     g_touchSigDevLen = sig_len;
     PRINT("TOUCH AUTH LOCAL: success sig_len=%u\n", (unsigned)sig_len);
@@ -515,7 +516,7 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
         PRINT("TOUCH AUTH LOCAL: generate_auth_material failed (mbedtls)\n");
         return 0u;
     }
-    tmos_memcpy(g_touchEncKey, k_enc, 32u);
+    tmos_memcpy(g_touchEncKey, k_enc, 16u);
     g_touchAesInited = 0u;
     g_touchSigDevLen = sig_len;
     PRINT("TOUCH AUTH LOCAL: success sig_len=%u (mbedtls)\n", (unsigned)sig_len);
@@ -651,279 +652,110 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
 #endif /* BYD_TOUCH_CRYPTO_ENABLE - touch_handle_gw_init */
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
-static void xor_block_16(uint8_t out[16], const uint8_t a[16], const uint8_t b[16])
+__attribute__((section(".highcode")))
+static uint16_t touch_event_encrypt_ecb(const uint8_t *plain, uint16_t plain_len,
+                                         uint8_t *cipher)
 {
-    uint8_t i;
-    for(i = 0; i < 16u; i++)
-        out[i] = (uint8_t)(a[i] ^ b[i]);
-}
-
-static void right_shift_1(uint8_t v[16])
-{
-    uint8_t i;
-    uint8_t carry = 0;
-    for(i = 0; i < 16u; i++)
+    uint16_t ct_len;
+    if(!g_touchAesInited)
     {
-        uint8_t idx = (uint8_t)(15u - i);
-        uint8_t b = v[idx];
-        v[idx] = (uint8_t)((b >> 1) | (carry ? 0x80u : 0x00u));
-        carry = (uint8_t)(b & 1u);
+        aes128_init(&g_touchAesCtx, g_touchEncKey);
+        g_touchAesInited = 1;
     }
-}
-
-static void gcm_gf_mult(const uint8_t x[16], const uint8_t y[16], uint8_t out[16])
-{
-    uint8_t z[16] = {0};
-    uint8_t v[16];
-    uint8_t i, j;
-
-    tmos_memcpy(v, y, 16);
-    for(i = 0; i < 16u; i++)
+    ct_len = (uint16_t)aes128_ecb_encrypt(&g_touchAesCtx, plain, plain_len, cipher);
     {
-        for(j = 0; j < 8u; j++)
-        {
-            if((x[i] & (uint8_t)(0x80u >> j)) != 0u)
-            {
-                uint8_t k;
-                for(k = 0; k < 16u; k++)
-                    z[k] ^= v[k];
-            }
-            {
-                uint8_t lsb = (uint8_t)(v[15] & 1u);
-                right_shift_1(v);
-                if(lsb)
-                    v[0] ^= 0xE1u;
-            }
-        }
+        uint16_t _i;
+        PRINT("ECB ENCRYPT: key=");
+        for(_i=0;_i<16;_i++) PRINT("%02X",g_touchEncKey[_i]);
+        PRINT(" plain_len=%u plain=",(unsigned)plain_len);
+        for(_i=0;_i<plain_len;_i++) PRINT("%02X",plain[_i]);
+        PRINT(" ct_len=%u ct=",(unsigned)ct_len);
+        for(_i=0;_i<ct_len;_i++) PRINT("%02X",cipher[_i]);
+        PRINT("\n");
     }
-    tmos_memcpy(out, z, 16);
-}
-
-static void gcm_inc32(uint8_t ctr[16])
-{
-    uint32_t n = ((uint32_t)ctr[12] << 24) | ((uint32_t)ctr[13] << 16) | ((uint32_t)ctr[14] << 8) | ctr[15];
-    n++;
-    ctr[12] = (uint8_t)(n >> 24);
-    ctr[13] = (uint8_t)(n >> 16);
-    ctr[14] = (uint8_t)(n >> 8);
-    ctr[15] = (uint8_t)n;
+    return ct_len;
 }
 
 __attribute__((section(".highcode")))
-static void touch_event_encrypt_gcm(const uint8_t *plain, uint16_t plain_len,
-                                    const uint8_t iv[12], uint8_t *cipher, uint8_t tag[16])
+static uint16_t touch_event_decrypt_ecb(const uint8_t *cipher, uint16_t cipher_len,
+                                         uint8_t *plain)
 {
-    uint8_t h[16] = {0};
-    uint8_t j0[16] = {0};
-    uint8_t ctr[16];
-    uint8_t stream[16];
-    uint8_t s[16] = {0};
-    uint8_t block[16] = {0};
-    uint8_t tmp[16];
-    uint16_t off = 0;
-    uint16_t chunk;
-
     if(!g_touchAesInited)
     {
-        aes256_init(&g_touchAesCtx, g_touchEncKey);
+        aes128_init(&g_touchAesCtx, g_touchEncKey);
         g_touchAesInited = 1;
     }
-
-    aes256_encrypt_block(&g_touchAesCtx, h, h); /* H = E(K,0^128) */
-    tmos_memcpy(j0, iv, 12);
-    j0[13] = 0x00;
-    j0[14] = 0x00;
-    j0[15] = 0x01;
-    tmos_memcpy(ctr, j0, 16);
-
-    /* First block: counter starts at j0+1 = 1 */
-    aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
-    while(off < plain_len)
-    {
-        chunk = (uint16_t)((plain_len - off) > 16u ? 16u : (plain_len - off));
-        {
-            uint16_t i;
-            for(i = 0; i < chunk; i++)
-                cipher[off + i] = (uint8_t)(plain[off + i] ^ stream[i]);
-        }
-        off = (uint16_t)(off + chunk);
-        if(off < plain_len)
-        {
-            gcm_inc32(ctr);
-            aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
-        }
-    }
-
-    off = 0;
-    while(off < plain_len)
-    {
-        chunk = (uint16_t)((plain_len - off) > 16u ? 16u : (plain_len - off));
-        tmos_memset(block, 0, 16);
-        tmos_memcpy(block, &cipher[off], chunk);
-        xor_block_16(tmp, s, block);
-        gcm_gf_mult(tmp, h, s);
-        off = (uint16_t)(off + chunk);
-    }
-
-    tmos_memset(block, 0, 16);
-    /* AAD length = 0 (bytes 0-7), ciphertext length = plain_len*8 (64-bit BE, bytes 8-15) */
-    {
-        uint16_t ct_bits = (uint16_t)(plain_len * 8u);
-        block[14] = (uint8_t)((ct_bits >> 8) & 0xFFu);
-        block[15] = (uint8_t)(ct_bits & 0xFFu);
-    }
-    xor_block_16(tmp, s, block);
-    gcm_gf_mult(tmp, h, s);
-
-    aes256_encrypt_block(&g_touchAesCtx, j0, tmp);
-    xor_block_16(tag, tmp, s);
-}
-
-__attribute__((section(".highcode")))
-static uint8_t touch_event_decrypt_gcm(const uint8_t *cipher, uint16_t cipher_len,
-                                       const uint8_t iv[12], const uint8_t tag[16], uint8_t *plain)
-{
-    /* Standard AES-GCM decrypt:
-     * 1) compute expected tag over ciphertext
-     * 2) verify tag
-     * 3) decrypt ciphertext using AES-CTR (same keystream as encrypt)
-     */
-    uint8_t h[16] = {0};
-    uint8_t j0[16] = {0};
-    uint8_t ctr[16];
-    uint8_t stream[16];
-    uint8_t s[16] = {0};
-    uint8_t block[16] = {0};
-    uint8_t tmp[16];
-    uint8_t calc_tag[16];
-    uint16_t off = 0;
-    uint16_t chunk;
-    uint16_t i;
-
-    if(!g_touchAesInited)
-    {
-        aes256_init(&g_touchAesCtx, g_touchEncKey);
-        g_touchAesInited = 1;
-    }
-
-    aes256_encrypt_block(&g_touchAesCtx, h, h); /* H = E(K,0^128) */
-    tmos_memcpy(j0, iv, 12);
-    j0[13] = 0x00;
-    j0[14] = 0x00;
-    j0[15] = 0x01;
-    tmos_memcpy(ctr, j0, 16);
-
-    /* GHASH over ciphertext */
-    while(off < cipher_len)
-    {
-        chunk = (uint16_t)((cipher_len - off) > 16u ? 16u : (cipher_len - off));
-        tmos_memset(block, 0, 16);
-        tmos_memcpy(block, &cipher[off], chunk);
-        xor_block_16(tmp, s, block);
-        gcm_gf_mult(tmp, h, s);
-        off = (uint16_t)(off + chunk);
-    }
-
-    /* lengths block (AAD=0, C=cipher_len*8) */
-    tmos_memset(block, 0, 16);
-    {
-        uint16_t ct_bits = (uint16_t)(cipher_len * 8u);
-        block[14] = (uint8_t)((ct_bits >> 8) & 0xFFu);
-        block[15] = (uint8_t)(ct_bits & 0xFFu);
-    }
-    xor_block_16(tmp, s, block);
-    gcm_gf_mult(tmp, h, s);
-
-    aes256_encrypt_block(&g_touchAesCtx, j0, tmp);
-    xor_block_16(calc_tag, tmp, s);
-
-    for(i = 0u; i < 16u; i++)
-    {
-        if(calc_tag[i] != tag[i])
-            return 0u;
-    }
-
-    /* CTR decrypt: first keystream block pre-computed from j0+1=1 */
-    aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
-    off = 0;
-    while(off < cipher_len)
-    {
-        chunk = (uint16_t)((cipher_len - off) > 16u ? 16u : (cipher_len - off));
-        for(i = 0u; i < chunk; i++)
-            plain[off + i] = (uint8_t)(cipher[off + i] ^ stream[i]);
-        off = (uint16_t)(off + chunk);
-        if(off < cipher_len)
-        {
-            gcm_inc32(ctr);
-            aes256_encrypt_block(&g_touchAesCtx, ctr, stream);
-        }
-    }
-
-    return 1u;
+    return (uint16_t)aes128_ecb_decrypt(&g_touchAesCtx, cipher, cipher_len, plain);
 }
 
 static uint8_t touch_decrypt_event_payload(const uint8_t *payload, uint16_t payload_len, uint8_t *plain, uint16_t *plain_len)
 {
-    uint16_t iv_len = 0u, tag_len = 0u, c_len = 0u;
-    const uint8_t *p_iv = touch_find_tlv(payload, payload_len, TOUCH_TLV_IV, &iv_len);
-    const uint8_t *p_tag = touch_find_tlv(payload, payload_len, TOUCH_TLV_TAG, &tag_len);
+    uint16_t c_len = 0u;
     const uint8_t *p_c = touch_find_tlv(payload, payload_len, TOUCH_TLV_CIPHER, &c_len);
-    if(!p_iv || !p_tag || !p_c || iv_len != 12u || tag_len != 16u || c_len == 0u || c_len > 200u)
+    if(!p_c || c_len == 0u || c_len > 200u)
         return 0u;
     if(!g_touchSecureReady)
         return 0u;
-    if(!touch_event_decrypt_gcm(p_c, c_len, p_iv, p_tag, plain))
+    *plain_len = touch_event_decrypt_ecb(p_c, c_len, plain);
+    if(*plain_len == 0u)
         return 0u;
-    *plain_len = c_len;
     return 1u;
 }
-#endif /* BYD_TOUCH_CRYPTO_ENABLE - AES-GCM functions */
+#endif /* BYD_TOUCH_CRYPTO_ENABLE - AES-128-ECB functions */
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 #if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
 static void touch_crypto_selftest(void)
 {
-    /* Vector source: document short link -> CyberChef AES-GCM decrypt recipe (AAD empty). */
     static uint8_t ran = 0u;
     if(ran)
         return;
     ran = 1u;
 
-    /* AES-256-GCM decrypt test */
+    /* AES-128-ECB selftest:
+     * 1) Raw AES-128 block encrypt against NIST FIPS-197 test vector
+     * 2) PKCS7 pad + ECB encrypt + decrypt roundtrip */
     {
-        static const uint8_t key[32] = {
-            0x62,0x60,0xC1,0x7E,0x70,0x7D,0xE6,0xCC,0xD0,0x77,0xFD,0x09,0x55,0x79,0xBC,0xEB,
-            0xEB,0xEF,0x28,0x8B,0x73,0x3B,0xBA,0x8D,0x79,0xBA,0x24,0xFE,0x64,0x97,0x7B,0x43
+        static const uint8_t key[16] = {
+            0x2B,0x7E,0x15,0x16,0x28,0xAE,0xD2,0xA6,
+            0xAB,0xF7,0x15,0x88,0x09,0xCF,0x4F,0x3C
         };
-        static const uint8_t iv[12] = { 0x05,0x4F,0x01,0x62,0x76,0x52,0x29,0x8B,0x22,0x41,0xB6,0x1D };
-        static const uint8_t tag[16] = { 0x15,0x83,0xD9,0x2E,0x8F,0xFC,0x8C,0x7D,0x2A,0x88,0xD0,0x13,0x31,0x17,0x45,0x0F };
-        static const uint8_t ct[] = {
-            0x67,0x88,0xE6,0xE8,0x45,0xD0,0xF7,0x98,0xCE,0xB2,0x16,0x42,0x54,0xB7,0xEE,0x23,
-            0x18,0xAC,0xAE,0x0C,0xA9,0x82,0x34,0xF3,0xE8,0x73,0xC6,0x2E,0xDE,0x89,0xC2,0x70,
-            0xEB,0x76,0xF8,0x39,0x14,0x7A,0x27,0xF1,0x56,0x63,0xC2,0x01,0x49,0xB2,0xF3,0xE6,
-            0xE2,0xC0,0xFE,0x8E,0xA1,0x9A,0xBF,0x87,0x4B,0x9D,0x40,0x83,0x45,0x40,0x01,0x90,
-            0x3D,0xDB,0xEF,0x0C,0x2B,0xE0,0x02,0x89,0x24,0xBA,0xC0,0x9C,0xC3,0x79,0xA6,0xB1,
-            0x11,0x8C,0x21,0x1D,0xB1,0x2F,0x96,0x92,0x92,0x65,0xE8,0x21,0x87,0x10,0x02,0xEC,
-            0x82,0x1B,0xE9,0xD2,0x1A,0x7D,0x02,0xB6,0xDF,0x1C,0x50,0x2A,0x9D,0x2C,0x58,0xE5,
-            0x27,0xD6,0x19,0x02,0x37,0x7A,0x03,0x01,0x95,0x19,0x38,0x4A,0xE7,0x7F,0x21,0xF6,
-            0x9D,0xEF,0x23,0xD4,0x2F,0x53,0x29,0xF1,0x6D,0x13,0x22,0xD6,0x5E,0x61,0x18,0x95,
-            0xDD,0xB7,0x59,0x71,0xAF,0xC8,0xAD,0xB0,0x49,0x35,0x32,0x81
+        static const uint8_t pt_ref[16] = {
+            0x6B,0xC1,0xBE,0xE2,0x2E,0x40,0x9F,0x96,
+            0xE9,0x3D,0x7E,0x11,0x73,0x93,0x17,0x2A
         };
-        uint8_t pt[sizeof(ct)];
-        uint8_t ok;
+        static const uint8_t ct_ref[16] = {
+            0x3A,0xD7,0x7B,0xB4,0x0D,0x7A,0x36,0x60,
+            0xA8,0x9E,0xCA,0xF3,0x24,0x66,0xEF,0x97
+        };
+        uint8_t ct[32], pt2[16], block_out[16];
+        uint16_t ct_len, pt_len;
         uint16_t i;
+        uint8_t ok;
 
-        tmos_memcpy(g_touchEncKey, key, 32);
+        tmos_memcpy(g_touchEncKey, key, 16);
         g_touchAesInited = 0u;
-        ok = touch_event_decrypt_gcm(ct, (uint16_t)sizeof(ct), iv, tag, pt);
-        PRINT("TOUCH CRYPTO SELFTEST: AES-256-GCM decrypt=%u len=%u\n", (unsigned)ok, (unsigned)sizeof(ct));
-        if(ok)
-        {
-            PRINT("TOUCH CRYPTO SELFTEST: PT_HEX=");
-            for(i = 0u; i < (uint16_t)sizeof(ct); i++)
-                PRINT("%02X", (unsigned)pt[i]);
-            PRINT("\n");
+
+        /* Part 1: raw AES-128 block encrypt against NIST vector */
+        aes128_init(&g_touchAesCtx, g_touchEncKey);
+        g_touchAesInited = 1;
+        aes128_encrypt_block(&g_touchAesCtx, pt_ref, block_out);
+        ok = 1u;
+        for(i = 0u; i < 16u; i++) {
+            if(block_out[i] != ct_ref[i]) ok = 0u;
         }
+
+        /* Part 2: PKCS7 pad + ECB roundtrip */
+        ct_len = touch_event_encrypt_ecb(pt_ref, 16u, ct);
+        pt_len = touch_event_decrypt_ecb(ct, ct_len, pt2);
+        if(ct_len != 32u) ok = 0u;
+        if(pt_len != 16u) ok = 0u;
+        for(i = 0u; i < 16u; i++) {
+            if(pt2[i] != pt_ref[i]) ok = 0u;
+        }
+
+        PRINT("TOUCH CRYPTO SELFTEST: AES-128-ECB ok=%u (NIST_block + PKCS7_roundtrip)\n",
+              (unsigned)ok);
     }
 
     /* ECDSA sign+verify sanity test - WCH TinyCrypt version
@@ -973,47 +805,55 @@ static void touch_crypto_selftest(void)
 #elif (BYD_TOUCH_MBEDTLS_ENABLE)
 static void touch_crypto_selftest(void)
 {
-    /* Vector source: document short link -> CyberChef AES-GCM decrypt recipe (AAD empty). */
     static uint8_t ran = 0u;
     if(ran)
         return;
     ran = 1u;
 
-    /* AES-256-GCM decrypt test */
+    /* AES-128-ECB selftest:
+     * 1) Raw AES-128 block encrypt against NIST FIPS-197 test vector
+     * 2) PKCS7 pad + ECB encrypt + decrypt roundtrip */
     {
-        static const uint8_t key[32] = {
-            0x62,0x60,0xC1,0x7E,0x70,0x7D,0xE6,0xCC,0xD0,0x77,0xFD,0x09,0x55,0x79,0xBC,0xEB,
-            0xEB,0xEF,0x28,0x8B,0x73,0x3B,0xBA,0x8D,0x79,0xBA,0x24,0xFE,0x64,0x97,0x7B,0x43
+        static const uint8_t key[16] = {
+            0x2B,0x7E,0x15,0x16,0x28,0xAE,0xD2,0xA6,
+            0xAB,0xF7,0x15,0x88,0x09,0xCF,0x4F,0x3C
         };
-        static const uint8_t iv[12] = { 0x05,0x4F,0x01,0x62,0x76,0x52,0x29,0x8B,0x22,0x41,0xB6,0x1D };
-        static const uint8_t tag[16] = { 0x15,0x83,0xD9,0x2E,0x8F,0xFC,0x8C,0x7D,0x2A,0x88,0xD0,0x13,0x31,0x17,0x45,0x0F };
-        static const uint8_t ct[] = {
-            0x67,0x88,0xE6,0xE8,0x45,0xD0,0xF7,0x98,0xCE,0xB2,0x16,0x42,0x54,0xB7,0xEE,0x23,
-            0x18,0xAC,0xAE,0x0C,0xA9,0x82,0x34,0xF3,0xE8,0x73,0xC6,0x2E,0xDE,0x89,0xC2,0x70,
-            0xEB,0x76,0xF8,0x39,0x14,0x7A,0x27,0xF1,0x56,0x63,0xC2,0x01,0x49,0xB2,0xF3,0xE6,
-            0xE2,0xC0,0xFE,0x8E,0xA1,0x9A,0xBF,0x87,0x4B,0x9D,0x40,0x83,0x45,0x40,0x01,0x90,
-            0x3D,0xDB,0xEF,0x0C,0x2B,0xE0,0x02,0x89,0x24,0xBA,0xC0,0x9C,0xC3,0x79,0xA6,0xB1,
-            0x11,0x8C,0x21,0x1D,0xB1,0x2F,0x96,0x92,0x92,0x65,0xE8,0x21,0x87,0x10,0x02,0xEC,
-            0x82,0x1B,0xE9,0xD2,0x1A,0x7D,0x02,0xB6,0xDF,0x1C,0x50,0x2A,0x9D,0x2C,0x58,0xE5,
-            0x27,0xD6,0x19,0x02,0x37,0x7A,0x03,0x01,0x95,0x19,0x38,0x4A,0xE7,0x7F,0x21,0xF6,
-            0x9D,0xEF,0x23,0xD4,0x2F,0x53,0x29,0xF1,0x6D,0x13,0x22,0xD6,0x5E,0x61,0x18,0x95,
-            0xDD,0xB7,0x59,0x71,0xAF,0xC8,0xAD,0xB0,0x49,0x35,0x32,0x81
+        static const uint8_t pt_ref[16] = {
+            0x6B,0xC1,0xBE,0xE2,0x2E,0x40,0x9F,0x96,
+            0xE9,0x3D,0x7E,0x11,0x73,0x93,0x17,0x2A
         };
-        uint8_t pt[sizeof(ct)];
-        uint8_t ok;
+        static const uint8_t ct_ref[16] = {
+            0x3A,0xD7,0x7B,0xB4,0x0D,0x7A,0x36,0x60,
+            0xA8,0x9E,0xCA,0xF3,0x24,0x66,0xEF,0x97
+        };
+        uint8_t ct[32], pt2[16], block_out[16];
+        uint16_t ct_len, pt_len;
         uint16_t i;
+        uint8_t ok;
 
-        tmos_memcpy(g_touchEncKey, key, 32);
+        tmos_memcpy(g_touchEncKey, key, 16);
         g_touchAesInited = 0u;
-        ok = touch_event_decrypt_gcm(ct, (uint16_t)sizeof(ct), iv, tag, pt);
-        PRINT("TOUCH CRYPTO SELFTEST: AES-256-GCM decrypt=%u len=%u\n", (unsigned)ok, (unsigned)sizeof(ct));
-        if(ok)
-        {
-            PRINT("TOUCH CRYPTO SELFTEST: PT_HEX=");
-            for(i = 0u; i < (uint16_t)sizeof(ct); i++)
-                PRINT("%02X", (unsigned)pt[i]);
-            PRINT("\n");
+
+        /* Part 1: raw AES-128 block encrypt against NIST vector */
+        aes128_init(&g_touchAesCtx, g_touchEncKey);
+        g_touchAesInited = 1;
+        aes128_encrypt_block(&g_touchAesCtx, pt_ref, block_out);
+        ok = 1u;
+        for(i = 0u; i < 16u; i++) {
+            if(block_out[i] != ct_ref[i]) ok = 0u;
         }
+
+        /* Part 2: PKCS7 pad + ECB roundtrip */
+        ct_len = touch_event_encrypt_ecb(pt_ref, 16u, ct);
+        pt_len = touch_event_decrypt_ecb(ct, ct_len, pt2);
+        if(ct_len != 32u) ok = 0u;
+        if(pt_len != 16u) ok = 0u;
+        for(i = 0u; i < 16u; i++) {
+            if(pt2[i] != pt_ref[i]) ok = 0u;
+        }
+
+        PRINT("TOUCH CRYPTO SELFTEST: AES-128-ECB ok=%u (NIST_block + PKCS7_roundtrip)\n",
+              (unsigned)ok);
     }
 
     /* ECDSA sign+verify sanity test (uses BYD_TOUCH_DEV_LTSK_D) */
@@ -1063,11 +903,10 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
 {
     uint8_t tv[2];
     uint8_t frameBuf[64];
-    uint8_t cipher[16];
-    uint8_t iv[12];
-    uint8_t tag[16];
+    uint8_t cipher[32];
     uint8_t use_encrypt = 0;
     uint16_t outLen;
+    uint16_t cipherLen;
     uint16_t payloadLen;
     uint16_t crc;
     uint16_t frameLen;
@@ -1132,58 +971,17 @@ void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
     if(use_encrypt)
     {
 #if (BYD_TOUCH_CRYPTO_ENABLE)
-        /* TLV: 23(IV12) + 24(TAG16) + 25(CIPHER_N) */
-#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
-        if(touch_crypto_prepare_session(&g_touchCrypto))
-        {
-            /* 使用简单RNG生成IV（基于系统时钟） */
-            touch_rng_fill(iv, sizeof(iv));
-        }
-        else
-        {
-            touch_rng_fill(iv, sizeof(iv));
-        }
-#elif (BYD_TOUCH_MBEDTLS_ENABLE)
-        if(touch_crypto_prepare_session(&g_touchCrypto))
-        {
-            (void)mbedtls_ctr_drbg_random(&g_touchCrypto.ctr_drbg, iv, sizeof(iv));
-        }
-        else
-        {
-            touch_rng_fill(iv, sizeof(iv));
-        }
-#else
-        uint32_t ivCtr = g_touchIvCounter++;
-        iv[0] = 0x54; iv[1] = 0x4F; iv[2] = 0x55; iv[3] = 0x43;
-        iv[4] = seq;
-        iv[5] = eventType;
-        iv[6] = (uint8_t)(eventValue);
-        iv[7] = 0x00;
-        iv[8] = (uint8_t)(ivCtr >> 24);
-        iv[9] = (uint8_t)(ivCtr >> 16);
-        iv[10] = (uint8_t)(ivCtr >> 8);
-        iv[11] = (uint8_t)ivCtr;
-#endif
+        cipherLen = touch_event_encrypt_ecb(tv, outLen, cipher);
 
-        touch_event_encrypt_gcm(tv, outLen, iv, cipher, tag);
+        frameBuf[11] = 0x25u;
+        touch_write_be16(&frameBuf[12], cipherLen);
+        tmos_memcpy(&frameBuf[14], cipher, cipherLen);
 
-        frameBuf[11] = 0x23u;
-        touch_write_be16(&frameBuf[12], 12u);
-        tmos_memcpy(&frameBuf[14], iv, 12);
-
-        frameBuf[26] = 0x24u;
-        touch_write_be16(&frameBuf[27], 16u);
-        tmos_memcpy(&frameBuf[29], tag, 16);
-
-        frameBuf[45] = 0x25u;
-        touch_write_be16(&frameBuf[46], outLen);
-        tmos_memcpy(&frameBuf[48], cipher, outLen);
-
-        payloadLen = (uint16_t)(37u + outLen + 2u); /* tlv + crc */
+        payloadLen = (uint16_t)(3u + cipherLen + 2u); /* TLV(3) + cipher + CRC(2) */
         touch_write_be16(&frameBuf[9], payloadLen);
-        crc = touch_crc16_modbus(&frameBuf[11], (uint16_t)(37u + outLen));
-        touch_write_be16(&frameBuf[48 + outLen], crc);
-        frameLen = (uint16_t)(51u + outLen);
+        crc = touch_crc16_modbus(&frameBuf[11], (uint16_t)(3u + cipherLen));
+        touch_write_be16(&frameBuf[14 + cipherLen], crc);
+        frameLen = (uint16_t)(17u + cipherLen);
 #endif
     }
     else
