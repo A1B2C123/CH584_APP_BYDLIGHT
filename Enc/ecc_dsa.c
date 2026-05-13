@@ -54,6 +54,57 @@
 #include "constants.h"
 #include "ecc.h"
 #include "ecc_dsa.h"
+#include "P256_ECDH_RISCV.H"
+
+/* P-256 generator G in big-endian bytes (hardware P256_pointmult expects BE bytes) */
+static const uint8_t P256_G_BYTES[64] = {
+    0x6B,0x17,0xD1,0xF2,0xE1,0x2C,0x42,0x47,0xF8,0xBC,0xE6,0xE5,0x63,0xA4,0x40,0xF2,
+    0x77,0x03,0x7D,0x81,0x2D,0xEB,0x33,0xA0,0xF4,0xA1,0x39,0x45,0xD8,0x98,0xC2,0x96,
+    0x4F,0xE3,0x42,0xE2,0xFE,0x1A,0x7F,0x9B,0x8E,0xE7,0xEB,0x4A,0x7C,0x0F,0x9E,0x16,
+    0x2B,0xCE,0x33,0x57,0x6B,0x31,0x5E,0xCE,0xCB,0xB6,0x40,0x68,0x37,0xBF,0x51,0xF5
+};
+
+/* Work buffer for P256 hardware accelerator (must be 16-byte aligned) */
+static uint32_t __attribute__((aligned(16))) p256_hw_mem[333]; /* 1332 bytes = P256_ECDH_BUFFER_SIZE */
+
+/* Pre-computed (k, k*G) cache: eliminates 10s ECDSA delay at handshake time.
+ * Computed during idle (advertising) and consumed once per signature. */
+static uECC_word_t g_cached_k[NUM_ECC_WORDS];
+static uECC_word_t g_cached_p[NUM_ECC_WORDS * 2];
+static uint8_t g_cache_valid = 0;
+
+uint8_t ecc_precompute_kG(void)
+{
+	uECC_word_t _random[2*NUM_ECC_WORDS];
+	uECC_Curve curve = uECC_secp256r1();
+	wordcount_t num_n_words = BITS_TO_WORDS(curve->num_n_bits);
+
+	if (g_cache_valid)
+		return 1; /* already cached */
+
+	if (!uECC_get_rng())
+		return 0;
+
+	if (!uECC_get_rng()((uint8_t *)_random, 2*NUM_ECC_WORDS*uECC_WORD_SIZE))
+		return 0;
+
+	uECC_vli_mmod(g_cached_k, _random, curve->n, num_n_words);
+	if (uECC_vli_isZero(g_cached_k, curve->num_words))
+		return 0;
+
+	EccPoint_mult(g_cached_p, curve->G, g_cached_k, 0,
+	              curve->num_n_bits + 1, curve);
+	if (uECC_vli_isZero(g_cached_p, curve->num_words))
+		return 0;
+
+	g_cache_valid = 1;
+	return 1;
+}
+
+void ecc_invalidate_cache(void)
+{
+	g_cache_valid = 0;
+}
 
 static void bits2int(uECC_word_t *native, const uint8_t *bits,
 		     unsigned bits_size, uECC_Curve curve)
@@ -95,9 +146,7 @@ int uECC_sign_with_k(const uint8_t *private_key, const uint8_t *message_hash,
 {
 	uECC_word_t tmp[NUM_ECC_WORDS];
 	uECC_word_t s[NUM_ECC_WORDS];
-	uECC_word_t *k2[2] = {tmp, s};
 	uECC_word_t p[NUM_ECC_WORDS * 2];
-	uECC_word_t carry;
 	wordcount_t num_words = curve->num_words;
 	wordcount_t num_n_words = BITS_TO_WORDS(curve->num_n_bits);
 	bitcount_t num_n_bits = curve->num_n_bits;
@@ -107,9 +156,14 @@ int uECC_sign_with_k(const uint8_t *private_key, const uint8_t *message_hash,
 		return 0;
 	}
 
-	carry = regularize_k(k, tmp, s, curve);
 
-	EccPoint_mult(p, curve->G, k2[!carry], 0, num_n_bits + 1, curve);
+		/* Use pre-computed k*G cache if available (eliminates 10s delay). */
+		if (g_cache_valid) {
+			uECC_vli_set(p, g_cached_p, NUM_ECC_WORDS * 2);
+			g_cache_valid = 0; /* consume cache */
+		} else {
+			EccPoint_mult(p, curve->G, k, 0, num_n_bits + 1, curve);
+		}
 
 	if (uECC_vli_isZero(p, num_words)) {
 		return 0;
@@ -153,6 +207,15 @@ int uECC_sign(const uint8_t *private_key, const uint8_t *message_hash,
 	      uECC_word_t _random[2*NUM_ECC_WORDS];
 	      uECC_word_t k[NUM_ECC_WORDS];
 	      uECC_word_t tries;
+
+		/* Try pre-computed (k, k*G) cache first (~1ms vs ~10s) */
+		if (g_cache_valid) {
+			uECC_vli_set(k, g_cached_k, NUM_ECC_WORDS);
+			if (uECC_sign_with_k(private_key, message_hash, hash_size, k, signature,
+			    curve)) {
+				return 1;
+			}
+		}
 
 	for (tries = 0; tries < uECC_RNG_MAX_TRIES; ++tries) {
 		uECC_RNG_Function rng_function = uECC_get_rng();

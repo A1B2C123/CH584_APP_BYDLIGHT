@@ -514,7 +514,7 @@ typedef  enum{
  * 建议范围：1~100
  */
 #ifndef BYD_MIC_EFFECT_GAIN
-#define BYD_MIC_EFFECT_GAIN                 20
+#define BYD_MIC_EFFECT_GAIN                 50
 #endif
 
 /* 拾音平滑系数（EMA，百分比）：

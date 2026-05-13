@@ -1107,6 +1107,12 @@ void Peripheral_Init()
         PRINT("TOUCH CRYPTO: LTSK pubkey pre-cached at boot\n");
     else
         PRINT("TOUCH CRYPTO: LTSK cache failed at boot\n");
+
+    PRINT("TOUCH CRYPTO: starting k*G pre-compute...\n");
+    if(ecc_precompute_kG())
+        PRINT("TOUCH CRYPTO: k*G pre-computed at boot (fast ECDSA ready)\n");
+    else
+        PRINT("TOUCH CRYPTO: k*G pre-compute failed at boot\n");
 #endif
 #endif
 
@@ -1531,24 +1537,15 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                 PRINT("TOUCH CRYPTO: ephemeral keypair not ready\n");
 #endif
 #endif
-            /* Connection parameter update request is DEFERRED to after handshake completion.
-             * Reason: Sending it immediately after connection causes blePending state during
-             * long crypto operations (ECDH ~15s), preventing keepalive Notify from being sent.
-             * Strategy: Request update AFTER DEV_AUTH_RESP is successfully notified,
-             * when the link is stable and crypto operations are complete.
-             * See touch_crypto_post_handshake_param_update() in peripheral.c. */
-            {
-                bStatus_t connParam_rs;
-                PRINT("BLE PARAM: requesting connection param update on connect (timeout=%ums)\n",
-                      (unsigned)(DEFAULT_DESIRED_CONN_TIMEOUT * 10));
-                connParam_rs = GAPRole_PeripheralConnParamUpdateReq(peripheralConnList.connHandle,
-                                                                    DEFAULT_DESIRED_MIN_CONN_INTERVAL,
-                                                                    DEFAULT_DESIRED_MAX_CONN_INTERVAL,
-                                                                    DEFAULT_DESIRED_SLAVE_LATENCY,
-                                                                    DEFAULT_DESIRED_CONN_TIMEOUT,
-                                                                    Peripheral_TaskID);
-                PRINT("BLE PARAM: connection update rs=0x%02X\n", (unsigned)connParam_rs);
-            }
+            /* Connection parameter update request is DISABLED on connect.
+             * Two reasons:
+             * 1) GAPRole_PeripheralConnParamUpdateReq blocks BLE stack in pending state,
+             *    preventing notifications (DEV_AUTH_RESP) from being sent → disconnects.
+             * 2) Even when accepted, car forces supervision_timeout=5s, rejecting our 50s
+             *    request. A 5s timeout is too short for software ECDSA sign (~10s).
+             *
+             * The real fix: car side must increase supervision timeout to ≥20s.
+             * Device-side connection param update cannot solve this. */
             break;
         }
         case GAPROLE_CONNECTED_ADV:

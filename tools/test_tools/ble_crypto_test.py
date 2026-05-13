@@ -312,21 +312,40 @@ async def main():
         await client.write_gatt_char(CHAR1_WRITE, event_frm, response=True)
         print(f"    Sent {len(event_frm)}B encrypted frame")
 
-        # Step 9: Wait for device touch events (30 seconds)
-        print(f"\n[8] Listening for device touch events (30s)...")
-        print(f"    Touch the bar on the device!")
-        for i in range(30):
-            await asyncio.sleep(1)
-            if session.touch_events:
-                print(f"    Received {len(session.touch_events)} events so far")
+        # Step 9: Monitor indefinitely — stay connected, auto-reconnect on disconnect
+        print(f"\n[8] Monitoring events (Ctrl+C to stop)...")
+        event_count = len(session.touch_events)
+        while client.is_connected:
+            await asyncio.sleep(5)
+            new_events = len(session.touch_events) - event_count
+            if new_events > 0:
+                print(f"    [{new_events} new events, {len(session.touch_events)} total]")
+                event_count = len(session.touch_events)
+        print(f"    Disconnected, will reconnect...")
 
-        await client.stop_notify(CHAR3_NOTIFY)
-
-    print(f"\n[9] Done. Received {len(session.touch_events)} encrypted events.")
+async def main_loop():
+    """Auto-reconnect main loop"""
     print("=" * 60)
+    print("BYD BLE Car Simulator — auto-reconnect")
+    print(f"Target: '{DEVICE_NAME}'")
+    print("Press Ctrl+C to stop")
+    print("=" * 60)
+
+    while True:
+        try:
+            await main()
+        except KeyboardInterrupt:
+            break
+        except Exception as e:
+            print(f"  Connection error: {e}")
+
+        print(f"\n  Reconnecting in 2s...")
+        await asyncio.sleep(2)
+
+    print("\nStopped.")
 
 if __name__ == "__main__":
     try:
-        asyncio.run(main())
+        asyncio.run(main_loop())
     except KeyboardInterrupt:
-        print("\nInterrupted.")
+        print("\nStopped.")

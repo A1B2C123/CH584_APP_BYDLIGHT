@@ -80,6 +80,13 @@
 
 #include "ecc.h"
 
+/* Pre-compute k*G cache for ECDSA signing acceleration.
+ * Call during idle (advertising) to prepare for next handshake.
+ * Returns 1 on success, 0 on RNG failure.
+ * ecc_invalidate_cache() clears the cache for fresh computation. */
+uint8_t ecc_precompute_kG(void);
+void ecc_invalidate_cache(void);
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -131,6 +138,13 @@ int uECC_sign_with_k(const uint8_t *private_key, const uint8_t *message_hash,
  */
 int uECC_verify(const uint8_t *p_public_key, const uint8_t *p_message_hash,
 		unsigned int p_hash_size, const uint8_t *p_signature, uECC_Curve curve);
+
+/* Pre-compute k*G cache for ECDSA signing acceleration.
+ * Call during idle (advertising) to prepare for next handshake.
+ * Returns 1 on success, 0 on RNG failure.
+ * ecc_invalidate_cache() clears the cache for fresh computation. */
+uint8_t ecc_precompute_kG(void);
+void ecc_invalidate_cache(void);
 
 #ifdef __cplusplus
 }
