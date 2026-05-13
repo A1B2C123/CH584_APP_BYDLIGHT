@@ -54,21 +54,26 @@
 #include "constants.h"
 #include "ecc.h"
 #include "ecc_dsa.h"
-#include "P256_ECDH_RISCV.H"
 
-/* P-256 G and HW buffer (for future acceleration) */
-static const uint8_t P256_G_BYTES[64] = {
-    0x6B,0x17,0xD1,0xF2,0xE1,0x2C,0x42,0x47,0xF8,0xBC,0xE6,0xE5,0x63,0xA4,0x40,0xF2,
-    0x77,0x03,0x7D,0x81,0x2D,0xEB,0x33,0xA0,0xF4,0xA1,0x39,0x45,0xD8,0x98,0xC2,0x96,
-    0x4F,0xE3,0x42,0xE2,0xFE,0x1A,0x7F,0x9B,0x8E,0xE7,0xEB,0x4A,0x7C,0x0F,0x9E,0x16,
-    0x2B,0xCE,0x33,0x57,0x6B,0x31,0x5E,0xCE,0xCB,0xB6,0x40,0x68,0x37,0xBF,0x51,0xF5
-};
-static uint32_t __attribute__((aligned(16))) p256_hw_mem[333];
-
-/* Pre-computed (k, k*G) cache */
+/* Pre-computed (k, k*G) cache with CRC integrity check */
 static uECC_word_t g_cached_k[NUM_ECC_WORDS];
 static uECC_word_t g_cached_p[NUM_ECC_WORDS * 2];
+static uint16_t g_cached_crc = 0;
 static uint8_t g_cache_valid = 0;
+
+static uint16_t cache_crc16(const uint8_t *data, uint16_t len)
+{
+    uint16_t crc = 0xFFFFu;
+    uint16_t i, j;
+    for (i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (j = 0; j < 8; j++) {
+            if (crc & 1u) crc = (uint16_t)((crc >> 1) ^ 0xA001u);
+            else crc = (uint16_t)(crc >> 1);
+        }
+    }
+    return crc;
+}
 
 uint8_t ecc_precompute_kG(void)
 {
@@ -82,10 +87,17 @@ uint8_t ecc_precompute_kG(void)
     if (uECC_vli_isZero(g_cached_k, c->num_words)) return 0;
     EccPoint_mult(g_cached_p, c->G, g_cached_k, 0, c->num_n_bits + 1, c);
     if (uECC_vli_isZero(g_cached_p, c->num_words)) return 0;
+    {
+        uint16_t crc = cache_crc16((const uint8_t *)g_cached_k,
+            (uint16_t)(NUM_ECC_WORDS * uECC_WORD_SIZE));
+        g_cached_crc = cache_crc16((const uint8_t *)g_cached_p,
+            (uint16_t)(NUM_ECC_WORDS * 2 * uECC_WORD_SIZE));
+        g_cached_crc ^= crc; /* combine both CRCs */
+    }
     g_cache_valid = 1;
     return 1;
 }
-void ecc_invalidate_cache(void) { g_cache_valid = 0; }
+void ecc_invalidate_cache(void) { g_cache_valid = 0; g_cached_crc = 0; }
 
 static void bits2int(uECC_word_t *native, const uint8_t *bits,
 		     unsigned bits_size, uECC_Curve curve)
@@ -121,6 +133,7 @@ static void bits2int(uECC_word_t *native, const uint8_t *bits,
 	}
 }
 
+__attribute__((section(".highcode")))
 int uECC_sign_with_k(const uint8_t *private_key, const uint8_t *message_hash,
 		     unsigned hash_size, uECC_word_t *k, uint8_t *signature,
 		     uECC_Curve curve)
@@ -142,8 +155,17 @@ int uECC_sign_with_k(const uint8_t *private_key, const uint8_t *message_hash,
 	carry = regularize_k(k, tmp, s, curve);
 
 	if (g_cache_valid) {
-		uECC_vli_set(p, g_cached_p, NUM_ECC_WORDS * 2);
-		g_cache_valid = 0;
+		uint16_t crc = cache_crc16((const uint8_t *)g_cached_k,
+			(uint16_t)(NUM_ECC_WORDS * uECC_WORD_SIZE));
+		crc ^= cache_crc16((const uint8_t *)g_cached_p,
+			(uint16_t)(NUM_ECC_WORDS * 2 * uECC_WORD_SIZE));
+		if (crc == g_cached_crc) {
+			uECC_vli_set(p, g_cached_p, NUM_ECC_WORDS * 2);
+			g_cache_valid = 0;
+		} else {
+			g_cache_valid = 0; /* corrupted, discard */
+			EccPoint_mult(p, curve->G, k2[!carry], 0, num_n_bits + 1, curve);
+		}
 	} else {
 		EccPoint_mult(p, curve->G, k2[!carry], 0, num_n_bits + 1, curve);
 	}
@@ -192,9 +214,18 @@ int uECC_sign(const uint8_t *private_key, const uint8_t *message_hash,
 	      uECC_word_t tries;
 
 	if (g_cache_valid) {
-		uECC_vli_set(k, g_cached_k, NUM_ECC_WORDS);
-		if (uECC_sign_with_k(private_key, message_hash, hash_size, k, signature, curve))
-			return 1;
+		uint16_t crc = cache_crc16((const uint8_t *)g_cached_k,
+			(uint16_t)(NUM_ECC_WORDS * uECC_WORD_SIZE));
+		crc ^= cache_crc16((const uint8_t *)g_cached_p,
+			(uint16_t)(NUM_ECC_WORDS * 2 * uECC_WORD_SIZE));
+		if (crc == g_cached_crc) {
+			uECC_vli_set(k, g_cached_k, NUM_ECC_WORDS);
+			if (uECC_sign_with_k(private_key, message_hash, hash_size, k, signature, curve))
+				return 1;
+			g_cache_valid = 0;
+		} else {
+			g_cache_valid = 0; /* corrupted */
+		}
 	}
 
 	for (tries = 0; tries < uECC_RNG_MAX_TRIES; ++tries) {
