@@ -413,7 +413,7 @@ void ModeControl_SaveState(void)
                      (unsigned)frame.payload.manual_bright_val, (unsigned)frame.payload.auto_bright_val,
                      (unsigned)rec.crc16);
 
-    EEPROM_ERASE(BYD_STATE_STORE_ADDR, EEPROM_PAGE_SIZE);
+    EEPROM_ERASE(BYD_STATE_STORE_ADDR, EEPROM_BLOCK_SIZE);
     EEPROM_WRITE(BYD_STATE_STORE_ADDR, (uint32_t *)&rec, sizeof(rec));
 
     EEPROM_READ(BYD_STATE_STORE_ADDR, (uint32_t *)&verify, sizeof(verify));

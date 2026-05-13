@@ -216,22 +216,30 @@ static uint8_t g_modegroup1FanoutActive = 0;
 static uint8_t g_modegroup1FanoutDirty = 0;
 static uint8_t g_connectSyncSent = 0;
 static uint16_t g_connectSyncCheckCnt = 0;
-// GAP - SCAN RSP data (max size = 31 bytes)   //car ambient light
+// GAP - SCAN RSP data (max size = 31 bytes)
 static uint8_t scanRspData[31] = {
-
-
     // complete name
-    0x12, // length of this data
+#if (BYD_AMBIENT_RIGHT_SIDE)
+    // "右车载氛围灯" (6 chars, 18 bytes UTF-8)
+    19, // length of this data
     GAP_ADTYPE_LOCAL_NAME_COMPLETE,
-    'C', 'a', 'r', ' ', 'a', 'm', 'b', 'i', 'e', 'n', 't', ' ', 'l', 'i', 'g', 'h', 't',
-    // connection interval range
-    0x05, // length of this data
-    GAP_ADTYPE_SLAVE_CONN_INTERVAL_RANGE,
-    LO_UINT16(DEFAULT_DESIRED_MIN_CONN_INTERVAL), // 100ms
-    HI_UINT16(DEFAULT_DESIRED_MIN_CONN_INTERVAL),
-    LO_UINT16(DEFAULT_DESIRED_MAX_CONN_INTERVAL), // 1s
-    HI_UINT16(DEFAULT_DESIRED_MAX_CONN_INTERVAL),
-
+    0xE5, 0x8F, 0xB3, // 右
+    0xE8, 0xBD, 0xA6, // 车
+    0xE8, 0xBD, 0xBD, // 载
+    0xE6, 0xB0, 0x9B, // 氛
+    0xE5, 0x9B, 0xB4, // 围 (简体)
+    0xE7, 0x81, 0xAF, // 灯
+#else
+    // "左车载氛围灯" (6 chars, 18 bytes UTF-8)
+    19, // length of this data
+    GAP_ADTYPE_LOCAL_NAME_COMPLETE,
+    0xE5, 0xB7, 0xA6, // 左
+    0xE8, 0xBD, 0xA6, // 车
+    0xE8, 0xBD, 0xBD, // 载
+    0xE6, 0xB0, 0x9B, // 氛
+    0xE5, 0x9B, 0xB4, // 围 (简体)
+    0xE7, 0x81, 0xAF, // 灯
+#endif
     // Tx power level
     0x02, // length of this data
     GAP_ADTYPE_POWER_LEVEL,
@@ -277,7 +285,11 @@ static uint8_t advertData[] = {
 };
 
 // GAP GATT Attributes
-static uint8_t attDeviceName[GAP_DEVICE_NAME_LEN] = "Car ambient light";
+#if (BYD_AMBIENT_RIGHT_SIDE)
+static uint8_t attDeviceName[GAP_DEVICE_NAME_LEN] = "\xe5\x8f\xb3\xe8\xbd\xa6\xe8\xbd\xbd\xe6\xb0\x9b\xe5\x9b\xb4\xe7\x81\xaf"; /* 右车载氛围灯 */
+#else
+static uint8_t attDeviceName[GAP_DEVICE_NAME_LEN] = "\xe5\xb7\xa6\xe8\xbd\xa6\xe8\xbd\xbd\xe6\xb0\x9b\xe5\x9b\xb4\xe7\x81\xaf"; /* 左车载氛围灯 */
+#endif
 
 // OTA IAP VARIABLES
 /* OTAͨѶ��֡ */
@@ -1158,6 +1170,7 @@ void Peripheral_Init()
 
 
     DevInfo_AddService();
+    DevInfoService_InitSerialNumber();  // Initialize Serial Number with BLE MAC address
     OTA_AddService(GATT_ALL_SERVICES);
     EVENT_AddService(GATT_ALL_SERVICES);
     MODEGROUP1_AddService(GATT_ALL_SERVICES);
@@ -1517,7 +1530,9 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (event->connTimeout * 10 > 7000) ? (unsigned)(event->connTimeout * 10 - 7000) : 0u);
                 PRINT("APP Firmware Version: %s\n", devInfoFirmwareRev);
             }
+#if (BYD_TOUCH_CRYPTO_ENABLE)
             g_touchSecureReady = 0u; /* 每次新连接清零，防止异常断连残留加密状态 */
+#endif
             /* ATT Exchange MTU is a GATT client procedure; peripheral must not call GATT_ExchangeMTU (returns INVALIDPARAMETER).
              * Larger MTU depends on the central (车机) initiating exchange; use ATT_GetMTU() after negotiation. */
             /* Keep link even when MTU=23 for phone/app compatibility. */
@@ -1573,7 +1588,9 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                       (unsigned)pEvent->linkTerminate.connectionHandle);
             }
             BYD_OTA_OnLinkDisconnected();
+#if (BYD_TOUCH_CRYPTO_ENABLE)
             g_touchSecureReady = 0u; /* 断连后重置加密状态，允许下次连接重新握手 */
+#endif
 
              peripheralConnList.connHandle = GAP_CONNHANDLE_INIT;
              peripheralConnList.connInterval = 0;
@@ -2714,7 +2731,7 @@ static uint16_t build_state2_sync_response_frame(uint8_t *out, uint8_t seq, cons
     out[1] = 0xCEu;
     out[2] = 0x31u;
     out[3] = 0x10u;
-    out[4] = 0x02u;      /* 氛围灯同步参数定义手册：BizID=0x02 */
+    out[4] = 0x02u;      /* 氛囲灯同步参数定义手册：BizID=0x02 */
     out[5] = 0x02u;      /* 同步完成响应 */
     out[6] = seq;        /* 写入和响应序号一致 */
     write_be16_u8(&out[7], 0x0001u);
@@ -3355,17 +3372,18 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             break;
         }
 
-        case MODEGROUP1_CHAR5: // 0x000F - 氛围灯模式（常亮/呼吸/拾音/速度）
+        case MODEGROUP1_CHAR5: // 0x000F - 氛囲灯模式（常亮/呼吸/拾音/速度）
         {
          uint8_t newValue[OTA_CHAR1_LEN];
         tmos_memcpy(newValue, pValue, len);
-        PRINT("MODEGROUP1 ChangeCB CHAR5 (氛围灯模式).. \n");
+        PRINT("MODEGROUP1 ChangeCB CHAR5 (氛囲灯模式).. \n");
         
         frame.payload.run_mode = (AmbientLightMode)(newValue[0] & 0x03);
         MODEGROUP1Char5[0] = frame.payload.run_mode;
         PRINT("frame.payload.run_mode.. \n");
         // 回复车机
         MODEGROUP1_Char5Notify(pValue, len);
+        ModeControl_SaveState();
         notify_state2_sync_snapshot(0x01);
         PRINT("frame.payload.run_mode:%d,MODEGROUP1Char5[0]:%d\n", frame.payload.run_mode, MODEGROUP1Char5[0]);
         break;
@@ -3378,10 +3396,11 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("MODEGROUP1 ChangeCB CHAR7 (光效方向).. \n");
         
         frame.payload.light_dir = (uint8_t)(newValue[0] & 0x03);
-        
+
         MODEGROUP1Char7[0] = frame.payload.light_dir;
         // 回复车机
         MODEGROUP1_Char7Notify(pValue, len);
+        ModeControl_SaveState();
         notify_state2_sync_snapshot(0x01);
         break;
         }
@@ -3396,6 +3415,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         MODEGROUP1Char9[0] = frame.payload.color_mode;
         // 回复车机
         MODEGROUP1_Char9Notify(pValue, len);
+        ModeControl_SaveState();
         notify_state2_sync_snapshot(0x01);
         break;
 
@@ -3437,6 +3457,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
         
         MODEGROUP1_Char11Notify(MODEGROUP1Char11, 18);
+        ModeControl_SaveState();
         notify_state2_sync_snapshot(0x01);
 
         break;

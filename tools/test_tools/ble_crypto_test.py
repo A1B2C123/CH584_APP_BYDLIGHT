@@ -144,10 +144,10 @@ def verify_device_signature(gw_nonce, gw_pub_raw, dev_pub_raw, dev_nonce, dev_sn
         # Verify DER signature (library does SHA256 internally)
         dev_pub.verify(bytes(dev_sig), to_sign, ec.ECDSA(hashes.SHA256()))
         return True, None
-    except InvalidSignature as e:
-        return False, str(e)
+    except InvalidSignature:
+        return False, "InvalidSignature"
     except Exception as e:
-        return False, str(e)
+        return False, f"{type(e).__name__}: {e}"
 
 def derive_session_key(gw_priv, gw_nonce, dev_pub_raw, dev_nonce):
     # ECDH - shared secret = X coordinate

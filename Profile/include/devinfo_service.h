@@ -75,6 +75,11 @@ extern bStatus_t DevInfo_AddService(void);
 /* Firmware version string (single source of truth, defined in devinfo_service.c) */
 extern const uint8_t devInfoFirmwareRev[];
 
+/*
+ * DevInfoService_InitSerialNumber - Initialize Serial Number with BLE MAC address
+ */
+extern void DevInfoService_InitSerialNumber(void);
+
 /*********************************************************************
  * @fn      DevInfo_SetParameter
  *

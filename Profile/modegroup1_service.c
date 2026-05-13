@@ -160,7 +160,11 @@ static uint8_t MODEGROUP1Char1Props = GATT_PROP_WRITE | GATT_PROP_READ | GATT_PR
 static gattCharCfg_t MODEGROUP1Char1Config[PERIPHERAL_MAX_CONNECTION];
 
 // Characteristic 1 Value - 车机自定义名称 (特性000D)
-static uint8_t MODEGROUP1Char1[MODEGROUP1_CHAR1_LEN] = "Car ambient light";
+#if (BYD_AMBIENT_RIGHT_SIDE)
+static uint8_t MODEGROUP1Char1[MODEGROUP1_CHAR1_LEN] = "\xe5\x8f\xb3\xe8\xbd\xa6\xe8\xbd\xbd\xe6\xb0\x9b\xe5\x9b\xb4\xe7\x81\xaf"; /* 右车载氛围灯 */
+#else
+static uint8_t MODEGROUP1Char1[MODEGROUP1_CHAR1_LEN] = "\xe5\xb7\xa6\xe8\xbd\xa6\xe8\xbd\xbd\xe6\xb0\x9b\xe5\x9b\xb4\xe7\x81\xaf"; /* 左车载氛围灯 */
+#endif
 
 
 

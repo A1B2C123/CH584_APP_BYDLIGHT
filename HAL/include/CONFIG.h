@@ -277,7 +277,7 @@ typedef  enum{
  * Keep them off in release builds.
  */
 #ifndef BYD_TEST_ENABLE
-#define BYD_TEST_ENABLE                      0
+#define BYD_TEST_ENABLE                      1
 #endif
 
 /* 触摸事件本地直接控制灯光（测试用）：
@@ -305,7 +305,7 @@ typedef  enum{
 
 /* 断电记忆存储读写日志 */
 #ifndef BYD_TEST_LOG_PERSIST
-#define BYD_TEST_LOG_PERSIST                 0
+#define BYD_TEST_LOG_PERSIST                 1
 #endif
 
 /* 宏工具：统一可控打印（不影响正式 PRINT 的其它用途） */
@@ -326,7 +326,7 @@ typedef  enum{
  * 1 = 启用完整 ECDH/ECDSA/HKDF 握手 + AES-GCM 加密通信
  */
 #ifndef BYD_TOUCH_CRYPTO_ENABLE
-#define BYD_TOUCH_CRYPTO_ENABLE             1 /* 启用完整加密握手 */
+#define BYD_TOUCH_CRYPTO_ENABLE             0/* 启用完整加密握手 */
 #endif
 
 /* 原厂加密库（WCH TinyCrypt + P256_ECDH_RISCV）：
@@ -373,7 +373,7 @@ typedef  enum{
 
 /* 明文上报模式：1=裸TV字节直发（无帧头/CRC/尾），0=标准A9CE31帧封装 */
 #ifndef BYD_TOUCH_PLAINTEXT_RAW
-#define BYD_TOUCH_PLAINTEXT_RAW             0
+#define BYD_TOUCH_PLAINTEXT_RAW             1
 #endif
 
 /* 握手完成前是否强制明文上报：

@@ -96,17 +96,12 @@ static const uint8_t devInfoSoftwareRev[] = "1.0.0";
 
 // Manufacturer Name String characteristic (UTF-8 per BYD protocol)
 static uint8_t       devInfoMfrNameProps = GATT_PROP_READ;
-#if (BYD_AMBIENT_RIGHT_SIDE)
 static const uint8_t devInfoMfrName[] =
-    "\xE5\x8F\xB3\xE6\x8B\xBE\xE9\x9F\xB3\xE6\xB0\x9B\xE5\x9B\xB4\xE7\x81\xAF"; /* 右拾音氛围灯 */
-#else
-static const uint8_t devInfoMfrName[] =
-    "\xE5\xB7\xA6\xE6\x8B\xBE\xE9\x9F\xB3\xE6\xB0\x9B\xE5\x9B\xB4\xE7\x81\xAF"; /* 左拾音氛围灯 */
-#endif
+    "\xE6\xB7\xB1\xE5\x9C\xB3\xE4\xB8\x9C\xE5\x8E\x9F\xE7\x94\xB5\xE5\xAD\x90\xE6\x9C\x89\xE9\x99\x90\xE5\x85\xAC\xE5\x8F\xB8"; /* 深圳东原电子有限公司 */
 
-// Serial Number String characteristic
+// Serial Number String characteristic (BLE MAC address)
 static uint8_t       devInfoSerialNumberProps = GATT_PROP_READ;
-static const uint8_t devInfoSerialNumber[] = "Serial Number";
+static uint8_t       devInfoSerialNumber[18]; // "XX:XX:XX:XX:XX:XX" + null = 17+1 bytes
 
 // Model Number String characteristic (0x2A24: "0x" + 6 hex digits)
 static uint8_t       devInfoModelNumberProps = GATT_PROP_READ;
@@ -122,7 +117,7 @@ static const uint8_t devInfoHardwareRev[] = "1";
 
 // Firmware Revision String characteristic
 static uint8_t       devInfoFirmwareRevProps = GATT_PROP_READ;
-const uint8_t devInfoFirmwareRev[] = "1.4.3.20260505";
+const uint8_t devInfoFirmwareRev[] = "1.4.5.20260513";
 
 // System ID characteristic
 // static uint8_t devInfoSystemIdProps = GATT_PROP_READ;
@@ -618,6 +613,32 @@ static bStatus_t devInfo_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAttr,
     }
 
     return (status);
+}
+
+/*********************************************************************
+ * @fn      DevInfoService_InitSerialNumber
+ * @brief   Initialize Serial Number with BLE MAC address
+ * @param   none
+ * @return  none
+ */
+void DevInfoService_InitSerialNumber(void)
+{
+    uint8_t mac[6];
+    uint8_t i, pos = 0;
+    const char hex[] = "0123456789ABCDEF";
+
+    GetMACAddress(mac);
+
+    for(i = 0; i < 6; i++)
+    {
+        if(i > 0)
+        {
+            devInfoSerialNumber[pos++] = ':';
+        }
+        devInfoSerialNumber[pos++] = hex[(mac[i] >> 4) & 0x0F];
+        devInfoSerialNumber[pos++] = hex[mac[i] & 0x0F];
+    }
+    devInfoSerialNumber[pos] = '\0';
 }
 
 /*********************************************************************
