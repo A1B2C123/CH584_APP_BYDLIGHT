@@ -83,9 +83,15 @@ uint8_t ecc_precompute_kG(void)
     if (g_cache_valid) return 1;
     if (!uECC_get_rng()) return 0;
     if (!uECC_get_rng()((uint8_t *)_random, 2*NUM_ECC_WORDS*uECC_WORD_SIZE)) return 0;
+    uECC_word_t _tmp[NUM_ECC_WORDS], _s[NUM_ECC_WORDS];
+    uECC_word_t *_k2[2] = {_tmp, _s};
+    uECC_word_t _carry;
+
     uECC_vli_mmod(g_cached_k, _random, c->n, nw);
     if (uECC_vli_isZero(g_cached_k, c->num_words)) return 0;
-    EccPoint_mult(g_cached_p, c->G, g_cached_k, 0, c->num_n_bits + 1, c);
+    /* Regularize k so cached p matches sign-path EccPoint_mult exactly */
+    _carry = regularize_k(g_cached_k, _tmp, _s, c);
+    EccPoint_mult(g_cached_p, c->G, _k2[!_carry], 0, c->num_n_bits + 1, c);
     if (uECC_vli_isZero(g_cached_p, c->num_words)) return 0;
     {
         uint16_t crc = cache_crc16((const uint8_t *)g_cached_k,

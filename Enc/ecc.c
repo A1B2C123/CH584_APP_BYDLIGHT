@@ -444,7 +444,6 @@ void uECC_vli_modInv(uECC_word_t *result, const uECC_word_t *input,
 
 /* ------ Point operations ------ */
 
-__attribute__((section(".highcode")))
 void double_jacobian_default(uECC_word_t * X1, uECC_word_t * Y1,
                  uECC_word_t * Z1, uECC_Curve curve)
 {
@@ -617,7 +616,6 @@ uECC_word_t EccPoint_isZero(const uECC_word_t *point, uECC_Curve curve)
     return uECC_vli_isZero(point, curve->num_words * 2);
 }
 
-__attribute__((section(".highcode")))
 void apply_z(uECC_word_t * X1, uECC_word_t * Y1, const uECC_word_t * const Z,
          uECC_Curve curve)
 {
@@ -630,7 +628,6 @@ void apply_z(uECC_word_t * X1, uECC_word_t * Y1, const uECC_word_t * const Z,
 }
 
 /* P = (x1, y1) => 2P, (x2, y2) => P' */
-__attribute__((section(".highcode")))
 static void XYcZ_initial_double(uECC_word_t * X1, uECC_word_t * Y1,
                 uECC_word_t * X2, uECC_word_t * Y2,
                 const uECC_word_t * const initial_Z,
@@ -653,7 +650,6 @@ static void XYcZ_initial_double(uECC_word_t * X1, uECC_word_t * Y1,
     apply_z(X2, Y2, z, curve);
 }
 
-__attribute__((section(".highcode")))
 void XYcZ_add(uECC_word_t * X1, uECC_word_t * Y1,
           uECC_word_t * X2, uECC_word_t * Y2,
           uECC_Curve curve)
@@ -684,7 +680,6 @@ void XYcZ_add(uECC_word_t * X1, uECC_word_t * Y1,
    Output P + Q = (x3, y3, Z3), P - Q = (x3', y3', Z3)
    or P => P - Q, Q => P + Q
  */
-__attribute__((section(".highcode")))
 static void XYcZ_addC(uECC_word_t * X1, uECC_word_t * Y1,
               uECC_word_t * X2, uECC_word_t * Y2,
               uECC_Curve curve)

@@ -21,12 +21,14 @@ static inline uint32_t SysTick_GetTick(void) { return SysTick->CNTL; }
 #include "ecc_dsa.h"
 #include "sha256.h"
 #include "hmac.h"
+#include "P256_ECDH_RISCV.H"
 #endif
 
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 
 static touch_keepalive_fn s_keepalive_cb = NULL;
 static uint32_t s_keepalive_call_cnt = 0u;
+static uint32_t __attribute__((aligned(16))) p256_ecdh_mem[333]; /* P256 HW work buffer */
 
 void touch_crypto_set_keepalive_callback(touch_keepalive_fn fn)
 {
@@ -623,9 +625,9 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
         return 0u;
     }
 
-    /* 使用TinyCrypt计算共享秘密 */
-    /* shared_secret = eph_priv * gw_pub_eph */
-    if(!uECC_shared_secret(gw_pub_uncompressed, s->dev_eph_priv, shared_secret, uECC_secp256r1()))
+    /* Software ECDH via TinyCrypt (P256 HW not compatible with this context) */
+    if(!uECC_shared_secret(gw_pub_uncompressed, s->dev_eph_priv,
+                            shared_secret, uECC_secp256r1()))
     {
         PRINT("CRYPTO AUTH: FAIL ecdh shared secret\n");
         return 0u;

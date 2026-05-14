@@ -1398,9 +1398,6 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
     if(events & TOUCH_CRYPTO_HANDSHAKE_EVT)
     {
 #if (BYD_TOUCH_CRYPTO_ENABLE)
-        PRINT("TOUCH HANDSHAKE EVT: pending=%u seq=%u payload_len=%u secure_ready=%u\n",
-              (unsigned)g_handshakePending, (unsigned)g_handshakeSeq,
-              (unsigned)g_handshakePayloadLen, (unsigned)g_touchSecureReady);
         if(g_handshakePending)
         {
             g_handshakePending = 0u;
@@ -1418,6 +1415,11 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
                       (unsigned)curMtu, (unsigned)(curMtu - 3u));
             }
             touch_send_dev_auth_resp(g_handshakeSeq); /* GW_INIT_CHL → DEV_AUTH_RESP */
+        }
+        else if (g_touchSecureReady)
+        {
+            /* Post-handshake: pre-compute k*G for next connection */
+            ecc_precompute_kG();
         }
 #endif
         return (events ^ TOUCH_CRYPTO_HANDSHAKE_EVT);
@@ -2590,6 +2592,8 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                         g_touchHandshakeDone = 1u;
                         PRINT("EVENT AUTH_RESULT: secure_ready=1\n");
                         PRINT("FINAL AUTH_RESULT: READY=1\n");
+                        /* Pre-compute k*G for next handshake (deferred via TMOS) */
+                        tmos_start_task(Peripheral_TaskID, TOUCH_CRYPTO_HANDSHAKE_EVT, 100u);
                     }
                     else
                     {

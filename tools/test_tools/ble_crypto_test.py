@@ -134,10 +134,16 @@ def generate_gw_keypair():
 
 def verify_device_signature(gw_nonce, gw_pub_raw, dev_pub_raw, dev_nonce, dev_sn, dev_pid, dev_sig):
     """ECDSA 验证设备身份：用 PUB_DEV_EPH 验证 SIG_DEV"""
-    try:
-        # Build to_sign message (per protocol spec)
-        to_sign = gw_nonce + dev_nonce + gw_pub_raw + dev_pub_raw + dev_sn + dev_pid
+    # Build to_sign message (per protocol spec)
+    to_sign = gw_nonce + dev_nonce + gw_pub_raw + dev_pub_raw + dev_sn + dev_pid
 
+    # Debug: print sizes to verify construction
+    print(f"  [VERIFY] gw_nonce={len(gw_nonce)} dev_nonce={len(dev_nonce)}"
+          f" gw_pub={len(gw_pub_raw)} dev_pub={len(dev_pub_raw)}"
+          f" sn={len(dev_sn)} pid={len(dev_pid)} sig={len(dev_sig)}"
+          f" to_sign={len(to_sign)}")
+
+    try:
         # Load device ephemeral public key
         dev_pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), bytes(dev_pub_raw))
 
