@@ -177,106 +177,81 @@ static void byd_temp_protect_poll(void)
  *                                            FUNCTIONS - API
  ***************************************************************************************************/
 __attribute__((section(".highcode")))
-void Send_A_bit(u8 VAL)  //H=0.'6us.L=0.3us  数据1的表示    H=0.3us.L=0.6us  ==数据0的表示
+void Send_A_bit(u8 VAL)
 {
+#if (BYD_RGB_LED_TYPE == 0)
+    /* ===== 原始WS2812B(5050)硬编码时序 — 未修改 ===== */
     switch(VAL)
-   	{
-   		case 1:
+    {
+        case 1:
         GPIOA_SetBits(CH59X_RGB_DI);
-					__nop(); 
-					__nop();        
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop();          
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop(); 
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop(); 
-					__nop(); 
-					__nop(); 					 															
-        GPIOA_ResetBits(CH59X_RGB_DI);  
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop(); 	
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop(); 
-					__nop(); 
-					__nop();
-					__nop(); 
-					__nop();	   			
-   			break;
-   			
-   		case 0:
-        GPIOA_SetBits(CH59X_RGB_DI);		
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();  
-					__nop(); 
-					__nop();
-					__nop();											 																				      										
-        GPIOA_ResetBits(CH59X_RGB_DI);     
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();         
-					__nop(); 
-					__nop();  
-					__nop(); 
-					__nop();	
-					__nop(); 
-					__nop();  
-					__nop(); 
-					__nop();	
-					__nop(); 
-					__nop();
-					__nop(); 
-					__nop();   			
-   			break; 
-   			
-   		default:
-   			break;  			
-   	}
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+        GPIOA_ResetBits(CH59X_RGB_DI);
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+            break;
+
+        case 0:
+        GPIOA_SetBits(CH59X_RGB_DI);
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop();
+        GPIOA_ResetBits(CH59X_RGB_DI);
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop();
+            break;
+
+        default:
+            break;
+    }
+#else
+    /* ===== 可配置时序(4020/SK6812/TM1814等) ===== */
+    switch(VAL)
+    {
+        case 1:
+        GPIOA_SetBits(CH59X_RGB_DI);
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+        #if (RGB_T1H_NOPS > 10)
+         { volatile uint8_t _i; for(_i=0; _i<(RGB_T1H_NOPS-10); _i++) __nop(); }
+        #endif
+        GPIOA_ResetBits(CH59X_RGB_DI);
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+        #if (RGB_T1L_NOPS > 10)
+         { volatile uint8_t _j; for(_j=0; _j<(RGB_T1L_NOPS-10); _j++) __nop(); }
+        #endif
+            break;
+
+        case 0:
+        GPIOA_SetBits(CH59X_RGB_DI);
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+        #if (RGB_T0H_NOPS > 10)
+         { volatile uint8_t _k; for(_k=0; _k<(RGB_T0H_NOPS-10); _k++) __nop(); }
+        #endif
+        GPIOA_ResetBits(CH59X_RGB_DI);
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+                    __nop(); __nop(); __nop(); __nop(); __nop();
+        #if (RGB_T0L_NOPS > 10)
+         { volatile uint8_t _m; for(_m=0; _m<(RGB_T0L_NOPS-10); _m++) __nop(); }
+        #endif
+            break;
+
+        default:
+            break;
+    }
+#endif
 }
 
 //发送24位字符（包含RGB信息各8位）*/
@@ -339,8 +314,12 @@ __attribute__((section(".highcode")))
 static void WS2812_ResetLowHold(void)
 {
     GPIOA_ResetBits(CH59X_RGB_DI);
+#if (BYD_RGB_LED_TYPE == 0)
     /* Keep reset low time explicit and stable across compiler/clock changes. */
     mDelayuS(100);
+#else
+    mDelayuS(RGB_RESET_US);
+#endif
 }
 
 /* Prebuilt RGB bytes to keep WS2812 send path jitter-free. */

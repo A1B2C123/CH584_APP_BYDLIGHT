@@ -46,9 +46,9 @@
 
 ## Project identity
 
-BYD pickup ambient light (拾音氛围灯) firmware — CH585 RISC-V MCU (RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812 RGB LEDs, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
+BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812 RGB LEDs, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.4.3.20260505`.
+Firmware version: `1.4.5.20260513`.
 
 ## Build
 
@@ -61,6 +61,28 @@ Firmware version: `1.4.3.20260505`.
 - **Outputs in `obj/`**: `.elf`, `.hex`, `.lst` (disassembly), `.map` (memory layout)
 
 To add a new C file, register it in the corresponding `obj/<subdir>/subdir.mk`.
+
+### CLI build
+
+```bash
+cd obj && make clean && make -j$(nproc) all
+```
+
+Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.lst` → `.siz`
+
+### Test tools (`tools/`)
+
+| Tool | Purpose |
+|------|---------|
+| `test_tools/ble_crypto_test.py` | PC端BLE加密握手测试（扫描"Car ambient light"，完整ECDH握手） |
+| `test_tools/touch_crypto_test_tool.html` | 浏览器端加密测试（handshake/decrypt/encrypt/protocol四个tab） |
+| `test_tools/protocol_handover.html` | 交接文档（UUID、帧格式、TLV类型、算法参数） |
+| `test_tools/led_timing_calculator.py` | LED bit-bang NOP时序计算器 |
+| `test_tools/touch_fsm_simulator.py` | 触摸状态机模拟器 |
+| `frame_generator/generate_correct_frames.py` | 正确协议帧生成器 |
+| `frame_generator/generate_test_frames.py` | 测试协议帧生成器 |
+| `utils/build_check.ps1` | PowerShell构建验证 |
+| `utils/crypto_vector_test.ps1` | 加密向量测试 |
 
 ## Memory layout (Link.ld)
 
@@ -80,10 +102,12 @@ To add a new C file, register it in the corresponding `obj/<subdir>/subdir.mk`.
 | `Enc/` | WCH TinyCrypt: AES, ECC (P-256), ECDH, ECDSA, SHA256, HMAC, CMAC |
 | `HAL/` | Hardware abstraction: MCU init, RTC, sleep; `Touch_Key/` has touch+LED drivers |
 | `Profile/` | BLE GATT service implementations (mode, state, event, OTA, device info) |
-| `LIB/` | Precompiled BLE stack (`libCH58xBLE.a`) + RISC-V asm (`P256_ECDH_RISCV.S`) |
+| `LIB/` | Precompiled BLE stack (`libCH58xBLE.a` + `CH584BLE_ROMx.hex`) + RISC-V asm (`P256_ECDH_RISCV.S`) |
 | `StdPeriphDriver/` | WCH CH58x peripheral driver library |
 | `Startup/` | RISC-V startup assembly (`startup_CH585.S`) |
 | `ThirdParty/mbedtls/` | mbedTLS 3.6.6 (disabled via `BYD_TOUCH_MBEDTLS_ENABLE=0`) |
+| `Hardware/` | 参考文档：原理图、协议规范PDF、BLE连接图、芯片datasheet |
+| `tools/` | PC端测试工具：BLE加密握手、协议帧生成、LED时序计算、状态机模拟 |
 
 ### Key files in APP/
 
@@ -122,6 +146,23 @@ BYD_TOUCH_PLAINTEXT_RAW=0          (1=send raw TV bytes, no frame)
 BYD_TOUCH_EVENT_ENCRYPT_ENABLE=1   (encrypt touch events)
 ```
 
+### Hardware feature switches
+
+```
+BYD_AMBIENT_RIGHT_SIDE=0           (0=left/Model 0x780B73, 1=right/Model 0x167501)
+BYD_RGB_LED_TYPE=0                 (0=WS2812B/5050, 1=SK6812/4020)
+BYD_STATE2_SYNC_NOTIFY_ENABLE=1    (connect时主动推送全状态同步)
+BYD_STATE_PERSIST_ENABLE=1         (DataFlash持久化灯光状态)
+BYD_TEMP_PROTECT_ENABLE=1          (NTC温度保护: hot>75°C, cold<-30°C)
+BYD_OTA_REPORT_TRIGGER_REBOOT=1    (等0x13 REPORT再reboot，否则2s自动reboot)
+BYD_TEST_ENABLE=0                  (master test switch, gates BYD_TLOG_* macros)
+BYD_TEST_TOUCH_LOCAL_CONTROL=0     (1=触摸条直控灯光，测试用)
+```
+
+### Microphone parameters
+
+gain=50, EMA alpha=25%, attack step=4, release step=1, debug log divider=20
+
 ### Crypto protocol summary
 
 Handshake: GW_INIT_CHL(0x2001) → DEV_AUTH_RESP(0x2002) → AUTH_RESULT(0x2006)
@@ -146,4 +187,24 @@ Full protocol spec in `memory/session_handover.md`.
 
 ## Git workflow
 
-Current branch: `77`, base: `main`. Chinese commit messages. `git add <specific files>`, not `-A`. Never push without request.
+HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33, 88, main。Chinese commit messages. `git add <specific files>`, not `-A`. Never push without request.
+
+---
+
+## Current Status（截至 2026-05-14）
+
+### 已完成
+
+- **ECDSA签名预计算缓存**：启动时 + 握手后双触发，CRC16完整性校验，签名~126ms（缓存命中）
+- **BLE加密握手**：ECDH + ECDSA + HKDF + AES-256-GCM 全流程跑通，车机可解析加密事件
+- **LED驱动编译错误修复**：`__nop__` → `__nop()`，删除重复文件 LED_new.c / LED_temp.c，subdir.mk 已清理
+- **5050/4020 LED双封装支持**：`BYD_RGB_LED_TYPE` 宏切换（0=WS2812B, 1=SK6812），CONFIG.h 含时序参数
+
+### 未提交的改动
+
+- `HAL/Touch_Key/LED.c`：Send_A_bit 用 `#if (BYD_RGB_LED_TYPE == 0)` 包裹，5050路径保留原始硬编码NOP，4020路径用可配置时序
+- `HAL/include/CONFIG.h`：新增 `BYD_RGB_LED_TYPE` 宏和 RGB_T1H/T1L/T0H/T0L/RRESET 时序定义
+
+### 待办
+
+- **滑动触摸条优化**：已分析完代码链路（protocol.c → MCU.c → mode_control.c），主要问题：滑动只在松手后触发（ST_WAIT_CLICK），有220ms延迟，IsAdjacentSum过滤掉滑动中间态。优化方向：ST_PRESS中实时发出OP_SLIDE。尚未实现。

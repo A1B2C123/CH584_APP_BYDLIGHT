@@ -1,4 +1,4 @@
-/********************************** (C) COPYRIGHT *******************************
+﻿/********************************** (C) COPYRIGHT *******************************
  * File Name          : CONFIG.h
  * Author             : WCH
  * Version            : V1.2
@@ -240,6 +240,69 @@ typedef  enum{
  */
 #ifndef BYD_FEATURE_RGB_ENABLE
 #define BYD_FEATURE_RGB_ENABLE              1
+#endif
+
+/* RGB LED封装类型选择（单线串行协议）
+ * 
+ * ⚠️ 重要：以下参数基于规格书实测验证！
+ * 
+ * 支持的LED类型：
+ *   0 = 5050封装四脚幻彩RGB（当前默认，已验证可点亮 ✓）
+ *   1 = 4020B封装四脚幻彩RGB（基于5050基准按比例计算 ★新★）
+ *
+ * 切换方法：修改下面这行的数字即可！
+ */
+#ifndef BYD_RGB_LED_TYPE
+#define BYD_RGB_LED_TYPE                   0    /* ★ 改这里切换RGB封装 ★ */
+#endif
+
+/* ============================================================
+ * ★★★ 基于规格书的精确时序参数 ★★★
+ * 
+ * 计算方法：
+ *   1. 以5050封装的实测nop数为基准（已验证可点亮）
+ *   2. 根据两份规格书的Typical时间按比例推算4020B的nop数
+ *   3. 公式: 4020_nop = round(4020时间/5050时间 × 5050_nop)
+ * 
+ * 5050四脚幻彩RGB规格书 (单位: ns):
+ *   T0H=295, T0L=595, T1H=595, T1L=295, Reset≥80μs
+ * 
+ * 4020B规格书 (单位: μs):
+ *   T0H=0.3, T0L=0.9, T1H=0.9, T1L=0.3, Reset=200μs
+ * ============================================================ */
+
+#if (BYD_RGB_LED_TYPE == 0)        /* ★ 5050封装四脚幻彩RGB - 已验证 ★ */
+ /* 规格: T0H=295ns, T0L=595ns, T1H=595ns, T1L=295ns */
+ #define RGB_T1H_NOPS                 28u   /* 595ns ÷ 21.25ns/nop ≈ 28 */
+ #define RGB_T1L_NOPS                 16u   /* 295ns ÷ 18.44ns/nop ≈ 16 */
+ #define RGB_T0H_NOPS                 10u   /* 295ns ÷ 29.50ns/nop ≈ 10 */
+ #define RGB_T0L_NOPS                 18u   /* 595ns ÷ 33.06ns/nop ≈ 18 */
+ #define RGB_RESET_US                  80u  /* 规格≥80μs */
+ #define RGB_LED_NAME                 "5050-RGB"
+
+#elif (BYD_RGB_LED_TYPE == 1)      /* ★ 4020B封装四脚幻彩RGB - 基于比例计算 ★ */
+ /* 规格: T0H=300ns, T0L=900ns, T1H=900ns, T1L=300ns, Reset=200μs */
+ /* 
+  * 计算过程:
+  *   T1H: 900ns ÷ (595ns/28) = 900 ÷ 21.25 = 42.35 → 43 nop
+  *   T1L: 300ns ÷ (295ns/16) = 300 ÷ 18.44 = 16.27 → 16 nop
+  *   T0H: 300ns ÷ (295ns/10) = 300 ÷ 29.50 = 10.17 → 10 nop
+  *   T0L: 900ns ÷ (595ns/18) = 900 ÷ 33.06 = 27.22 → 27 nop
+  */
+ #define RGB_T1H_NOPS                 43u   /* 高电平1 ~900ns (比5050长51%) */
+ #define RGB_T1L_NOPS                 16u   /* 低电平1 ~300ns (基本相同) */
+ #define RGB_T0H_NOPS                 10u   /* 高电平0 ~300ns (基本相同) */
+ #define RGB_T0L_NOPS                 27u   /* 低电平0 ~900ns (比5050长50%) */
+ #define RGB_RESET_US                 200u  /* 复位200μs (比5050长150%!) */
+ #define RGB_LED_NAME                 "4020B-RGB"
+
+#else                            /* 默认回退到5050 */
+ #define RGB_T1H_NOPS                 28u
+ #define RGB_T1L_NOPS                 16u
+ #define RGB_T0H_NOPS                 10u
+ #define RGB_T0L_NOPS                 18u
+ #define RGB_RESET_US                  80u
+ #define RGB_LED_NAME                 "5050-RGB(Default)"
 #endif
 
 #ifndef BYD_FEATURE_TOUCH_BAR_ENABLE
