@@ -434,6 +434,19 @@ typedef  enum{
 #define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      1
 #endif
 
+/* AES加密算法选择：
+ * 1 = AES-256-GCM（协议规范要求，认证加密，12B IV + 16B TAG）
+ * 0 = AES-128-ECB（旧版，仅调试兼容用）
+ */
+/* 强制启用 AES-256-GCM（覆盖 MRS 预处理宏） */
+#undef  BYD_TOUCH_AES_GCM_ENABLE
+#define BYD_TOUCH_AES_GCM_ENABLE            1
+
+/* 握手完成后自动触发3次滑动加密事件，用于验证GCM加密链路。测试完改回0 */
+#ifndef BYD_TOUCH_GCM_TEST_TRIGGER
+#define BYD_TOUCH_GCM_TEST_TRIGGER          0
+#endif
+
 /* 明文上报模式：1=裸TV字节直发（无帧头/CRC/尾），0=标准A9CE31帧封装 */
 #ifndef BYD_TOUCH_PLAINTEXT_RAW
 #define BYD_TOUCH_PLAINTEXT_RAW             0
@@ -577,7 +590,7 @@ typedef  enum{
  * 建议范围：1~100
  */
 #ifndef BYD_MIC_EFFECT_GAIN
-#define BYD_MIC_EFFECT_GAIN                 50
+#define BYD_MIC_EFFECT_GAIN                 70
 #endif
 
 /* 拾音平滑系数（EMA，百分比）：
@@ -585,7 +598,7 @@ typedef  enum{
  * 默认 25：响应和稳定性平衡；越大越跟手，越小越平稳
  */
 #ifndef BYD_MIC_SMOOTH_ALPHA_PCT
-#define BYD_MIC_SMOOTH_ALPHA_PCT            25
+#define BYD_MIC_SMOOTH_ALPHA_PCT            35
 #endif
 
 /* 拾音攻击/释放步进（档位 0..36）：

@@ -8,18 +8,21 @@ C_SRCS += \
 ../HAL/Touch_Key/KEY.c \
 ../HAL/Touch_Key/LED.c \
 ../HAL/Touch_Key/aes256.c \
+../HAL/Touch_Key/gcm.c \
 ../HAL/Touch_Key/protocol.c 
 
 C_DEPS += \
 ./HAL/Touch_Key/KEY.d \
 ./HAL/Touch_Key/LED.d \
 ./HAL/Touch_Key/aes256.d \
+./HAL/Touch_Key/gcm.d \
 ./HAL/Touch_Key/protocol.d 
 
 OBJS += \
 ./HAL/Touch_Key/KEY.o \
 ./HAL/Touch_Key/LED.o \
 ./HAL/Touch_Key/aes256.o \
+./HAL/Touch_Key/gcm.o \
 ./HAL/Touch_Key/protocol.o 
 
 DIR_OBJS += \

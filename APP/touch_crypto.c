@@ -121,7 +121,7 @@ void touch_crypto_inject_ble_entropy(void)
 /* High-entropy fill: the PRNG state s_mix[] is kept secret and never
  * directly exposed.  Each call advances the state in a non-linear way. */
 __attribute__((section(".highcode")))
-static void touch_rng_bytes(uint8_t *buf, uint16_t len)
+void touch_rng_bytes(uint8_t *buf, uint16_t len)
 {
     uint16_t i;
     uint32_t ent[4];

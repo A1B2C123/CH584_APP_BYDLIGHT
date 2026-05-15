@@ -33,4 +33,6 @@ void aes128_encrypt_block(AES128_CTX *ctx, const uint8_t in[16], uint8_t out[16]
 uint32_t aes128_ecb_encrypt(AES128_CTX *ctx, const uint8_t *in, uint32_t in_len, uint8_t *out);
 uint32_t aes128_ecb_decrypt(AES128_CTX *ctx, const uint8_t *in, uint32_t in_len, uint8_t *out);
 
+#include "gcm.h"
+
 #endif
