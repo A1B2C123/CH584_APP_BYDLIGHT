@@ -29,7 +29,7 @@ SERVICE_UUID = "00003004-0000-1000-8000-00805F9B34FB"
 CHAR1_WRITE   = "00000021-427d-ee7d-6974-7dc1fa381c06"  # GW→Dev write
 CHAR3_NOTIFY  = "00000022-427d-ee7d-6974-7dc1fa381c06"  # Dev→GW notify
 
-DEVICE_NAME = "车载氛围灯"  # Chinese name after firmware update
+DEVICE_NAME = "氛围灯"  # 匹配 "车载氛围灯" 和 "右车载氛围灯"
 
 # ============================================================
 # Protocol constants

@@ -570,7 +570,6 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     { uint8_t _i; PRINT("CRYPTO AUTH: Nonce_GW="); for(_i=0;_i<16;_i++) PRINT("%02X",nonce_gw[_i]); PRINT("\n"); }
     { uint8_t _i; PRINT("CRYPTO AUTH: PUB_GW_EPH="); for(_i=0;_i<65;_i++) PRINT("%02X",pub_gw_eph[_i]); PRINT("\n"); }
     PRINT("CRYPTO AUTH: nonce_dev generated ok\n");
-    touch_crypto_keepalive();
 
     /* ===== 步骤2: 生成设备临时密钥对 (PUB_DEV_EPH) ===== */
     if(!s->local_offer_ready) {
@@ -589,7 +588,6 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     memcpy(&pub_dev_eph_out[1], s->dev_eph_pub, 64u);
     PRINT("CRYPTO AUTH: pub_dev_eph exported ok (uncompressed)\n");
     { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV_EPH="); for(_i=0;_i<65;_i++) PRINT("%02X",pub_dev_eph_out[_i]); PRINT("\n"); }
-    touch_crypto_keepalive();
 
     /* ===== 步骤3: 加载设备长期私钥并计算公钥 ===== */
     memcpy(s->dev_ltsk, dev_ltsk_d, 32);
@@ -612,7 +610,6 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     PRINT("CRYPTO AUTH: pub_dev exported ok (compressed)\n");
     { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV="); for(_i=0;_i<33;_i++) PRINT("%02X",pub_dev_out[_i]); PRINT("\n"); }
     { uint8_t _i; PRINT("CRYPTO AUTH: PUB_DEV_X="); for(_i=0;_i<32;_i++) PRINT("%02X",s->ltsk_pub_q[_i]); PRINT("\n"); }
-    touch_crypto_keepalive();
 
     /* ===== 步骤4: ECDH 共享秘密计算 ===== */
     PRINT("CRYPTO AUTH: reading PUB_GW_EPH len=%u first_byte=0x%02X\n",
@@ -634,7 +631,6 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
     }
     PRINT("CRYPTO AUTH: ECDH shared secret ok (32 bytes)\n");
     { uint8_t _i; PRINT("CRYPTO AUTH: SHARED_SECRET="); for(_i=0;_i<32;_i++) PRINT("%02X",shared_secret[_i]); PRINT("\n"); }
-    touch_crypto_keepalive();
 
     /* ===== 步骤5: 派生会话密钥 k_enc (HKDF-SHA256) ===== */
 
@@ -682,7 +678,6 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
      * 手册规范: SIG_DEV = ECDSA_sign(PRIV_DEV_EPH, SHA256(to_sign))
      * 车机用 PUB_DEV_EPH(T=0x06) 验签, PUB_DEV(T=0x05) 已废弃不发送 */
     PRINT("CRYPTO AUTH: preparing ECDSA sign...\n");
-    touch_crypto_keepalive();
     {
         uint8_t  raw_sig[64];
         int      sign_ok;
@@ -693,7 +688,6 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
             return 0u;
         }
         PRINT("CRYPTO AUTH: [T+%lums] ECDSA uECC_sign done (RAW 64B)\n", (unsigned long)(SysTick_GetTick() - _t0));
-        touch_crypto_keepalive();
 #if (BYD_TOUCH_ECDSA_DER_FORMAT)
         {
             uint8_t der_sig[72];

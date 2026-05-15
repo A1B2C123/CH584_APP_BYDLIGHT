@@ -29,7 +29,7 @@ from bleak import BleakClient, BleakScanner
 SERVICE_UUID = "00003004-0000-1000-8000-00805F9B34FB"
 CHAR1_WRITE   = "00000021-427d-ee7d-6974-7dc1fa381c06"
 CHAR3_NOTIFY  = "00000022-427d-ee7d-6974-7dc1fa381c06"
-DEVICE_NAME = "车载氛围灯"
+DEVICE_NAME = "氛围灯"  # 匹配 "车载氛围灯" 和 "右车载氛围灯"
 
 # ============================================================
 # Protocol constants
@@ -293,7 +293,9 @@ async def main():
 
         await client.start_notify(CHAR3_NOTIFY, lambda s, d: notification_handler(s, d, session))
         print(f"    Subscribed to CHAR3 notify")
-        await asyncio.sleep(1)  # let BLE link stabilize after CCCD write
+
+        # Wait for BLE stack to stabilize before first write
+        await asyncio.sleep(1)
 
         # Step 4: Send GW_INIT_CHL
         print(f"\n[4] Sending GW_INIT_CHL...")
@@ -301,12 +303,8 @@ async def main():
         tlv_parts += build_tlv(TLV_PUB_GW_EPH, gw_pub_raw)
         tlv_parts += build_tlv(TLV_SUITES, bytes([0x01]))
         gw_init = build_frame(0, OP_GW_INIT, 0x00, tlv_parts)
-        try:
-            await safe_write(client, CHAR1_WRITE, gw_init, response=True)
-            print(f"    Sent {len(gw_init)}B, waiting for DEV_AUTH_RESP...")
-        except Exception as e:
-            print(f"    GW_INIT_CHL FAILED: {e}")
-            return
+        await client.write_gatt_char(CHAR1_WRITE, gw_init, response=True)
+        print(f"    Sent {len(gw_init)}B, waiting for DEV_AUTH_RESP...")
 
         # Step 5: Wait for DEV_AUTH_RESP
         try:
@@ -348,25 +346,12 @@ async def main():
         print(f"    k_enc ({len(k_enc)}B): {k_enc.hex()}")
 
         # Step 7: Send AUTH_RESULT
+        await asyncio.sleep(0.5)
         print(f"\n[6] Sending AUTH_RESULT (success)...")
-        await asyncio.sleep(2)  # wait for BLE link to stabilize after ECDSA
         auth_tlv = build_tlv(TLV_AUTH_RESULT, bytes([0x01]))
         auth_frm = build_frame(0, OP_AUTH_RESULT, 0x00, auth_tlv)
-        print(f"    Frame ({len(auth_frm)}B): {auth_frm.hex()}")
-        if not client.is_connected:
-            print(f"    DISCONNECTED before AUTH_RESULT!")
-            return
-        try:
-            await safe_write(client, CHAR1_WRITE, auth_frm, response=False)
-            print(f"    Sent AUTH_RESULT (write_no_resp). Handshake COMPLETE!")
-        except Exception as e:
-            print(f"    AUTH_RESULT write_no_resp failed: {e}, trying with response...")
-            try:
-                await safe_write(client, CHAR1_WRITE, auth_frm, response=True)
-                print(f"    Sent AUTH_RESULT (write_with_resp). Handshake COMPLETE!")
-            except Exception as e2:
-                print(f"    AUTH_RESULT FAILED: {e2}")
-                return
+        await client.write_gatt_char(CHAR1_WRITE, auth_frm, response=True)
+        print(f"    Sent AUTH_RESULT. Handshake COMPLETE!")
 
         # Step 8: Monitor — stay connected, wait for device touch events
         print(f"\n[7] Monitoring events (Ctrl+C to stop)...")
@@ -386,7 +371,7 @@ async def main():
 async def main_loop():
     print("=" * 60)
     print("BYD BLE Car Simulator — AES-256-GCM — auto-reconnect")
-    print(f"Target: '{DEVICE_NAME}'")
+    print(f"Target: '*{DEVICE_NAME}*'")
     print("Press Ctrl+C to stop")
     print("=" * 60)
 

@@ -413,17 +413,6 @@ static void touch_crypto_selftest(void);
  * 1. Process queued BLE stack events (connection events, etc.)
  * 2. Reset the link-layer supervision timer indirectly
  * 3. Maintain connection without consuming GATT buffers */
-static void peripheral_ble_keepalive(void)
-{
-    uint8_t _n;
-
-    for(_n = 0u; _n < 4u; _n++)
-        TMOS_SystemProcess();
-
-#if (BYD_TOUCH_CRYPTO_ENABLE)
-    touch_crypto_inject_ble_entropy();
-#endif
-}
 #endif
 /*********************************************************************
  * PROFILE CALLBACKS
@@ -573,9 +562,6 @@ static void touch_send_dev_auth_resp(uint8_t seq)
     uint8_t sig_len;
     uint8_t out[260];
     uint16_t n;
-
-    PRINT("TOUCH AUTH RESP: register keepalive callback\n");
-    touch_crypto_set_keepalive_callback(peripheral_ble_keepalive);
 
     sig_len = touch_crypto_generate_auth_material_local();
 

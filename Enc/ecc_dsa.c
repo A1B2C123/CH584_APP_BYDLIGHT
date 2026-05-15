@@ -54,6 +54,7 @@
 #include "constants.h"
 #include "ecc.h"
 #include "ecc_dsa.h"
+#include "CH58x_common.h"  /* for PRINT() debug output */
 
 /* Pre-computed (k, k*G) cache with CRC integrity check */
 static uECC_word_t g_cached_k[NUM_ECC_WORDS];
@@ -101,6 +102,7 @@ uint8_t ecc_precompute_kG(void)
         g_cached_crc ^= crc; /* combine both CRCs */
     }
     g_cache_valid = 1;
+    PRINT("ecc_precompute_kG: OK, cache_valid=1 crc=0x%04X\n", (unsigned)g_cached_crc);
     return 1;
 }
 void ecc_invalidate_cache(void) { g_cache_valid = 0; g_cached_crc = 0; }
@@ -219,6 +221,20 @@ int uECC_sign(const uint8_t *private_key, const uint8_t *message_hash,
 	      uECC_word_t k[NUM_ECC_WORDS];
 	      uECC_word_t tries;
 
+	{
+		uint16_t _crc_check = 0;
+		uint8_t  _crc_ok = 0;
+		if (g_cache_valid) {
+			_crc_check = cache_crc16((const uint8_t *)g_cached_k,
+				(uint16_t)(NUM_ECC_WORDS * uECC_WORD_SIZE));
+			_crc_check ^= cache_crc16((const uint8_t *)g_cached_p,
+				(uint16_t)(NUM_ECC_WORDS * 2 * uECC_WORD_SIZE));
+			_crc_ok = (_crc_check == g_cached_crc) ? 1u : 0u;
+		}
+		PRINT("uECC_sign: cache_valid=%u crc_match=%u (computed=0x%04X stored=0x%04X)\n",
+		      (unsigned)g_cache_valid, (unsigned)_crc_ok,
+		      (unsigned)_crc_check, (unsigned)g_cached_crc);
+	}
 	if (g_cache_valid) {
 		uint16_t crc = cache_crc16((const uint8_t *)g_cached_k,
 			(uint16_t)(NUM_ECC_WORDS * uECC_WORD_SIZE));
