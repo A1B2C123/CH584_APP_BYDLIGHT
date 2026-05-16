@@ -83,6 +83,7 @@ int uECC_curve_public_key_size(uECC_Curve curve)
     return 2 * curve->num_bytes;
 }
 
+__attribute__((section(".highcode")))
 void uECC_vli_clear(uECC_word_t *vli, wordcount_t num_words)
 {
     wordcount_t i;
@@ -91,6 +92,7 @@ void uECC_vli_clear(uECC_word_t *vli, wordcount_t num_words)
     }
 }
 
+__attribute__((section(".highcode")))
 uECC_word_t uECC_vli_isZero(const uECC_word_t *vli, wordcount_t num_words)
 {
     uECC_word_t bits = 0;
@@ -101,6 +103,7 @@ uECC_word_t uECC_vli_isZero(const uECC_word_t *vli, wordcount_t num_words)
     return (bits == 0);
 }
 
+__attribute__((section(".highcode")))
 uECC_word_t uECC_vli_testBit(const uECC_word_t *vli, bitcount_t bit)
 {
     return (vli[bit >> uECC_WORD_BITS_SHIFT] &
@@ -108,6 +111,7 @@ uECC_word_t uECC_vli_testBit(const uECC_word_t *vli, bitcount_t bit)
 }
 
 /* Counts the number of words in vli. */
+__attribute__((section(".highcode")))
 static wordcount_t vli_numDigits(const uECC_word_t *vli,
                  const wordcount_t max_words)
 {
@@ -139,6 +143,7 @@ bitcount_t uECC_vli_numBits(const uECC_word_t *vli,
 
     return (((bitcount_t)(num_digits - 1) << uECC_WORD_BITS_SHIFT) + i);
 }
+__attribute__((section(".highcode")))
 void uECC_vli_set(uECC_word_t *dest, const uECC_word_t *src,
           wordcount_t num_words)
 {
@@ -148,6 +153,7 @@ void uECC_vli_set(uECC_word_t *dest, const uECC_word_t *src,
         dest[i] = src[i];
     }
 }
+__attribute__((section(".highcode")))
 cmpresult_t uECC_vli_cmp_unsafe(const uECC_word_t *left,
                 const uECC_word_t *right,
                 wordcount_t num_words)
@@ -183,6 +189,7 @@ uECC_word_t cond_set(uECC_word_t p_true, uECC_word_t p_false, unsigned int cond)
 
 /* Computes result = left - right, returning borrow, in constant time.
  * Can modify in place. */
+__attribute__((section(".highcode")))
 uECC_word_t uECC_vli_sub(uECC_word_t *result, const uECC_word_t *left,
              const uECC_word_t *right, wordcount_t num_words)
 {
@@ -200,6 +207,7 @@ uECC_word_t uECC_vli_sub(uECC_word_t *result, const uECC_word_t *left,
 
 /* Computes result = left + right, returning carry, in constant time.
  * Can modify in place. */
+__attribute__((section(".highcode")))
 static uECC_word_t uECC_vli_add(uECC_word_t *result, const uECC_word_t *left,
                 const uECC_word_t *right, wordcount_t num_words)
 {
@@ -223,6 +231,7 @@ cmpresult_t uECC_vli_cmp(const uECC_word_t *left, const uECC_word_t *right,
 }
 
 /* Computes vli = vli >> 1. */
+__attribute__((section(".highcode")))
 static void uECC_vli_rshift1(uECC_word_t *vli, wordcount_t num_words)
 {
     uECC_word_t *end = vli;
@@ -235,6 +244,7 @@ static void uECC_vli_rshift1(uECC_word_t *vli, wordcount_t num_words)
         carry = temp << (uECC_WORD_BITS - 1);
     }
 }
+__attribute__((section(".highcode")))
 static void muladd(uECC_word_t a, uECC_word_t b, uECC_word_t *r0,
            uECC_word_t *r1, uECC_word_t *r2)
 {
@@ -249,6 +259,7 @@ static void muladd(uECC_word_t a, uECC_word_t b, uECC_word_t *r0,
 }
 
 /* Computes result = left * right. Result must be 2 * num_words long. */
+__attribute__((section(".highcode")))
 static void uECC_vli_mult(uECC_word_t *result, const uECC_word_t *left,
               const uECC_word_t *right, wordcount_t num_words)
 {
@@ -284,6 +295,7 @@ static void uECC_vli_mult(uECC_word_t *result, const uECC_word_t *left,
     result[num_words * 2 - 1] = r0;
 }
 
+__attribute__((section(".highcode")))
 void uECC_vli_modAdd(uECC_word_t *result, const uECC_word_t *left,
              const uECC_word_t *right, const uECC_word_t *mod,
              wordcount_t num_words)
@@ -296,6 +308,7 @@ void uECC_vli_modAdd(uECC_word_t *result, const uECC_word_t *left,
     }
 }
 
+__attribute__((section(".highcode")))
 void uECC_vli_modSub(uECC_word_t *result, const uECC_word_t *left,
              const uECC_word_t *right, const uECC_word_t *mod,
              wordcount_t num_words)
@@ -354,6 +367,7 @@ void uECC_vli_mmod(uECC_word_t *result, uECC_word_t *product,
     }
     uECC_vli_set(result, v[index], num_words);
 }
+__attribute__((section(".highcode")))
 void uECC_vli_modMult(uECC_word_t *result, const uECC_word_t *left,
               const uECC_word_t *right, const uECC_word_t *mod,
               wordcount_t num_words)
@@ -363,6 +377,7 @@ void uECC_vli_modMult(uECC_word_t *result, const uECC_word_t *left,
     uECC_vli_mmod(result, product, mod, num_words);
 }
 
+__attribute__((section(".highcode")))
 void uECC_vli_modMult_fast(uECC_word_t *result, const uECC_word_t *left,
                const uECC_word_t *right, uECC_Curve curve)
 {
@@ -372,6 +387,7 @@ void uECC_vli_modMult_fast(uECC_word_t *result, const uECC_word_t *left,
     curve->mmod_fast(result, product);
 }
 
+__attribute__((section(".highcode")))
 static void uECC_vli_modSquare_fast(uECC_word_t *result,
                     const uECC_word_t *left,
                     uECC_Curve curve)
@@ -382,6 +398,7 @@ static void uECC_vli_modSquare_fast(uECC_word_t *result,
 
 #define EVEN(vli) (!(vli[0] & 1))
 
+__attribute__((section(".highcode")))
 static void vli_modInv_update(uECC_word_t *uv,
                   const uECC_word_t *mod,
                   wordcount_t num_words)
@@ -397,6 +414,7 @@ static void vli_modInv_update(uECC_word_t *uv,
         uv[num_words - 1] |= HIGH_BIT_SET;
     }
 }
+__attribute__((section(".highcode")))
 void uECC_vli_modInv(uECC_word_t *result, const uECC_word_t *input,
              const uECC_word_t *mod, wordcount_t num_words)
 {
@@ -444,6 +462,7 @@ void uECC_vli_modInv(uECC_word_t *result, const uECC_word_t *input,
 
 /* ------ Point operations ------ */
 
+__attribute__((section(".highcode")))
 void double_jacobian_default(uECC_word_t * X1, uECC_word_t * Y1,
                  uECC_word_t * Z1, uECC_Curve curve)
 {
@@ -491,6 +510,7 @@ void double_jacobian_default(uECC_word_t * X1, uECC_word_t * Y1,
     uECC_vli_set(Y1, t4, num_words);
 }
 
+__attribute__((section(".highcode")))
 void x_side_default(uECC_word_t *result,
             const uECC_word_t *x,
             uECC_Curve curve)
@@ -611,11 +631,13 @@ void vli_mmod_fast_secp256r1(unsigned int *result, unsigned int*product)
     }
 }
 
+__attribute__((section(".highcode")))
 uECC_word_t EccPoint_isZero(const uECC_word_t *point, uECC_Curve curve)
 {
     return uECC_vli_isZero(point, curve->num_words * 2);
 }
 
+__attribute__((section(".highcode")))
 void apply_z(uECC_word_t * X1, uECC_word_t * Y1, const uECC_word_t * const Z,
          uECC_Curve curve)
 {
@@ -628,6 +650,7 @@ void apply_z(uECC_word_t * X1, uECC_word_t * Y1, const uECC_word_t * const Z,
 }
 
 /* P = (x1, y1) => 2P, (x2, y2) => P' */
+__attribute__((section(".highcode")))
 static void XYcZ_initial_double(uECC_word_t * X1, uECC_word_t * Y1,
                 uECC_word_t * X2, uECC_word_t * Y2,
                 const uECC_word_t * const initial_Z,
@@ -650,6 +673,7 @@ static void XYcZ_initial_double(uECC_word_t * X1, uECC_word_t * Y1,
     apply_z(X2, Y2, z, curve);
 }
 
+__attribute__((section(".highcode")))
 void XYcZ_add(uECC_word_t * X1, uECC_word_t * Y1,
           uECC_word_t * X2, uECC_word_t * Y2,
           uECC_Curve curve)
@@ -680,6 +704,7 @@ void XYcZ_add(uECC_word_t * X1, uECC_word_t * Y1,
    Output P + Q = (x3, y3, Z3), P - Q = (x3', y3', Z3)
    or P => P - Q, Q => P + Q
  */
+__attribute__((section(".highcode")))
 static void XYcZ_addC(uECC_word_t * X1, uECC_word_t * Y1,
               uECC_word_t * X2, uECC_word_t * Y2,
               uECC_Curve curve)

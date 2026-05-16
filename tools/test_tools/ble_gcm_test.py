@@ -294,9 +294,6 @@ async def main():
         await client.start_notify(CHAR3_NOTIFY, lambda s, d: notification_handler(s, d, session))
         print(f"    Subscribed to CHAR3 notify")
 
-        # Wait for BLE stack to stabilize before first write
-        await asyncio.sleep(1)
-
         # Step 4: Send GW_INIT_CHL
         print(f"\n[4] Sending GW_INIT_CHL...")
         tlv_parts = build_tlv(TLV_NONCE_GW, gw_nonce)
@@ -346,7 +343,6 @@ async def main():
         print(f"    k_enc ({len(k_enc)}B): {k_enc.hex()}")
 
         # Step 7: Send AUTH_RESULT
-        await asyncio.sleep(0.5)
         print(f"\n[6] Sending AUTH_RESULT (success)...")
         auth_tlv = build_tlv(TLV_AUTH_RESULT, bytes([0x01]))
         auth_frm = build_frame(0, OP_AUTH_RESULT, 0x00, auth_tlv)

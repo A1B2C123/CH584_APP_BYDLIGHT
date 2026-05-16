@@ -56,11 +56,15 @@
 #include "ecc_dsa.h"
 #include "CH58x_common.h"  /* for PRINT() debug output */
 
-/* Pre-computed (k, k*G) cache with CRC integrity check */
+/* Pre-computed (k, k*G) cache with CRC integrity check.
+ * volatile: compiler must always read/write to memory, not cache in register.
+ * ecc_precompute_kG() runs at boot (main context), uECC_sign() runs during
+ * BLE handshake (TMOS event context) — without volatile the compiler may
+ * hoist g_cache_valid into a register and never see the update. */
 static uECC_word_t g_cached_k[NUM_ECC_WORDS];
 static uECC_word_t g_cached_p[NUM_ECC_WORDS * 2];
-static uint16_t g_cached_crc = 0;
-static uint8_t g_cache_valid = 0;
+static volatile uint16_t g_cached_crc = 0;
+static volatile uint8_t g_cache_valid = 0;
 
 static uint16_t cache_crc16(const uint8_t *data, uint16_t len)
 {
@@ -107,6 +111,7 @@ uint8_t ecc_precompute_kG(void)
 }
 void ecc_invalidate_cache(void) { g_cache_valid = 0; g_cached_crc = 0; }
 
+__attribute__((section(".highcode")))
 static void bits2int(uECC_word_t *native, const uint8_t *bits,
 		     unsigned bits_size, uECC_Curve curve)
 {

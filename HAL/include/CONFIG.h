@@ -348,7 +348,7 @@ typedef  enum{
  * 0 = 关闭，触摸事件仅上报车机，不本地控制灯光
  */
 #ifndef BYD_TEST_TOUCH_LOCAL_CONTROL
-#define BYD_TEST_TOUCH_LOCAL_CONTROL            0
+#define BYD_TEST_TOUCH_LOCAL_CONTROL            1
 #endif
 
 /* 连接/同步链路（0x0018）详细日志 */

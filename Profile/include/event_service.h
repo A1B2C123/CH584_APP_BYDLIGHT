@@ -135,6 +135,8 @@ extern bStatus_t EVENT_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *p
 
 extern bStatus_t EVENT_Notify_CHAR4(uint16_t connHandle, attHandleValueNoti_t *pNoti);
 
+extern uint16_t EVENT_GetChar3NotifyCfg(uint16_t connHandle);
+
 /*********************************************************************
 *********************************************************************/
 

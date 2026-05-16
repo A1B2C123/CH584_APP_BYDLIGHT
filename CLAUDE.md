@@ -74,7 +74,8 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.lst` → `.siz`
 
 | Tool | Purpose |
 |------|---------|
-| `test_tools/ble_crypto_test.py` | PC端BLE加密握手测试（扫描"Car ambient light"，完整ECDH握手） |
+| `test_tools/ble_crypto_test.py` | PC端BLE加密握手测试（AES-128-ECB，扫描"氛围灯"） |
+| `test_tools/ble_gcm_test.py` | PC端BLE加密握手测试（AES-256-GCM，auto-detect ECB） |
 | `test_tools/touch_crypto_test_tool.html` | 浏览器端加密测试（handshake/decrypt/encrypt/protocol四个tab） |
 | `test_tools/protocol_handover.html` | 交接文档（UUID、帧格式、TLV类型、算法参数） |
 | `test_tools/led_timing_calculator.py` | LED bit-bang NOP时序计算器 |
@@ -91,8 +92,20 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.lst` → `.siz`
 | FLASH  | 0x00004000 | 120K |
 | RAM    | 0x20005000 | 76K  |
 
-- **`.highcode`** — code that must execute from RAM (flash write routines, `Main_Circulation`). Copied from FLASH to RAM at init.
+- **`.highcode`** — code that must execute from RAM (flash write routines, `Main_Circulation`, all ECC/crypto hot-path functions). Copied from FLASH to RAM at init. Current size: ~13KB.
 - **`.ImageFlag`** — OTA dual-bank flag (Image A vs Image B).
+
+### RAM layout（典型）
+
+| Section | Address | Size |
+|---------|---------|------|
+| `.highcode_init` (vectors) | 0x20005208 | ~0x200 |
+| `.highcode` (runtime code) | 0x20005208 | 0x3464 (~13KB) |
+| `.data` (initialized) | 0x2000866C | 0xA0C |
+| `.sbss` + `.bss` (uninitialized) | 0x20009078 | 0x2EE8 |
+| `.stack` (top) | 0x20018000 | — |
+
+Total RAM used: ~28KB / 76KB (37%). Stack space: ~48KB.
 
 ## Architecture
 
@@ -144,6 +157,7 @@ BYD_TOUCH_ECDSA_DER_FORMAT=1       (DER encode ECDSA, must be 1 for Java/C# GW)
 BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY=0  (must be 0 in production)
 BYD_TOUCH_PLAINTEXT_RAW=0          (1=send raw TV bytes, no frame)
 BYD_TOUCH_EVENT_ENCRYPT_ENABLE=1   (encrypt touch events)
+BYD_TOUCH_AES_GCM_ENABLE=1        (1=AES-256-GCM, 0=AES-128-ECB)
 ```
 
 ### Hardware feature switches
@@ -183,6 +197,7 @@ Full protocol spec in `memory/session_handover.md`.
 - Type aliases: `u8`, `u16`, `u32`, `u64`, `s8`, `s16`, `s32`, `BOOL`
 - `PRINT(...)` for debug UART (UART1, PB12/PB13)
 - `.highcode` attribute for flash-write/time-critical functions
+- `volatile` for variables shared between main context and TMOS event callbacks (e.g. `g_cache_valid`)
 - TMOS event loop, not RTOS threads
 
 ## Git workflow
@@ -191,19 +206,44 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-14）
+## Current Status（截至 2026-05-16）
 
 ### 已完成
 
-- **ECDSA签名预计算缓存**：启动时 + 握手后双触发，CRC16完整性校验，签名~126ms（缓存命中）
-- **BLE加密握手**：ECDH + ECDSA + HKDF + AES-256-GCM 全流程跑通，车机可解析加密事件
+- **ECDSA签名预计算缓存**：启动时预计算 k*G + CRC16 完整性校验，缓存命中签名 ~130ms
+- **BLE加密握手**：ECDH + ECDSA + HKDF + AES-256-GCM 全流程跑通，车机和PC脚本均可验证
+- **AES-256-GCM加密**：`BYD_TOUCH_AES_GCM_ENABLE` 宏切换，自实现 GCM（基于 `aes256_encrypt_block`），加密事件 IV+TAG+CIPHER 三段 TLV
+- **ECC .highcode 优化**：全部 ECC 热路径函数搬入 RAM（ecc.c 29个、ecc_dsa.c 4个、ecc_dh.c 3个、sha256.c 4个、hmac.c 3个），ECDH ~438ms，ECDSA(缓存) ~130ms
+- **ECDSA 缓存 volatile 修复**：`g_cache_valid`/`g_cached_crc` 加 `volatile`，防止编译器跨调用链优化导致缓存失效
 - **LED驱动编译错误修复**：`__nop__` → `__nop()`，删除重复文件 LED_new.c / LED_temp.c，subdir.mk 已清理
 - **5050/4020 LED双封装支持**：`BYD_RGB_LED_TYPE` 宏切换（0=WS2812B, 1=SK6812），CONFIG.h 含时序参数
+- **移除握手后 ecc_precompute_kG**：避免设备停止广播，启动时预计算足够
+
+### ECC 握手性能（.highcode 优化后）
+
+| 操作 | 耗时 |
+|------|------|
+| ecc_precompute_kG（启动时，一次性） | ~360ms |
+| ECDH shared secret | ~438ms |
+| ECDSA sign（缓存命中） | ~130ms |
+| ECDSA sign（缓存未命中，软件路径） | ~10s |
+| 握手总计（GW_INIT → AUTH_RESP） | ~700ms |
 
 ### 未提交的改动
 
 - `HAL/Touch_Key/LED.c`：Send_A_bit 用 `#if (BYD_RGB_LED_TYPE == 0)` 包裹，5050路径保留原始硬编码NOP，4020路径用可配置时序
 - `HAL/include/CONFIG.h`：新增 `BYD_RGB_LED_TYPE` 宏和 RGB_T1H/T1L/T0H/T0L/RRESET 时序定义
+- `Enc/ecc.c`：全部 29 个 ECC 函数加 `.highcode`
+- `Enc/ecc_dsa.c`：`bits2int` 加 `.highcode`；`g_cache_valid`/`g_cached_crc` 加 `volatile`
+- `Enc/ecc_dh.c`：3 个函数加 `.highcode`
+- `Enc/sha256.c`：`tc_sha256_init`/`tc_sha256_update`/`tc_sha256_final` 加 `.highcode`
+- `Enc/hmac.c`：`tc_hmac_init`/`tc_hmac_update`/`tc_hmac_final` 加 `.highcode`
+- `APP/peripheral.c`：移除握手后 `ecc_precompute_kG()` 调用；MTU 检查；CCCD 诊断打印
+
+### 已知问题
+
+- **ECDSA 缓存偶发失效**：加 `volatile` 后待验证，如仍复现需进一步排查（可能是 BLE DMA 或栈溢出）
+- **断连后设备不广播**：握手成功 → 断连 → 长时间 "Device not found"，原因待查（可能与 BLE 协议栈状态有关）
 
 ### 待办
 

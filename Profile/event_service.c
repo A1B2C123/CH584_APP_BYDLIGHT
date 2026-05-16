@@ -463,6 +463,11 @@ bStatus_t EVENT_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *pNoti)
     return bleIncorrectMode;
 }
 
+uint16_t EVENT_GetChar3NotifyCfg(uint16_t connHandle)
+{
+    return GATTServApp_ReadCharCfg(connHandle, EVENTChar3Config);
+}
+
 /*********************************************************************
  * @fn          EVENT_Notify_CHAR1
  *

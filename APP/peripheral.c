@@ -584,6 +584,10 @@ static void touch_send_dev_auth_resp(uint8_t seq)
     {
         uint16_t i;
         uint16_t dump_len = (n > 96u) ? 96u : n;
+        uint16_t cccd = EVENT_GetChar3NotifyCfg(peripheralConnList.connHandle);
+
+        PRINT("TOUCH AUTH RESP: Event Char3 CCCD=0x%04X notify_en=%u\n",
+              (unsigned)cccd, (unsigned)((cccd & GATT_CLIENT_CFG_NOTIFY) ? 1u : 0u));
         PRINT("TOUCH AUTH RESP: seq=%u sn_len=%u sig_len=%u frame_len=%u\n",
               (unsigned)seq, (unsigned)sn_len, (unsigned)sig_len, (unsigned)n);
         PRINT("TOUCH AUTH RESP HEX:");
@@ -594,7 +598,6 @@ static void touch_send_dev_auth_resp(uint8_t seq)
         PRINT("\n");
         EVENT_Char3Notify(out, n);
         PRINT("HANDSHAKE COMPLETE: DEV_AUTH_RESP sent via Char3 (%u bytes)\n", (unsigned)n);
-        PRINT("⭐ WARNING: If disconnect occurs within ~1-2s, supervision timeout is too short!\n");
     }
     else
     {
@@ -615,6 +618,25 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
         if(i % 16 == 15 || i == payload_len - 1u) {
             PRINT("\n");
             if(i == payload_len - 1u && (i % 16) != 15) PRINT("\n");
+        }
+    }
+
+    /* Protocol spec: request MTU, if ≤23 disconnect and reconnect.
+     * Reject handshake if MTU is too small — DEV_AUTH_RESP (198B) won't fit. */
+    {
+        uint16_t curMtu = ATT_MTU_SIZE;
+        if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+           peripheralConnList.connHandle != INVALID_CONNHANDLE)
+        {
+            uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+            if(m >= ATT_MTU_SIZE)
+                curMtu = m;
+        }
+        if(curMtu <= 23u)
+        {
+            PRINT("TOUCH GW_INIT: REJECTED, MTU=%u too small (need >23)\n", (unsigned)curMtu);
+            touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
+            return 0u;
         }
     }
 
@@ -1591,11 +1613,6 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
                       (unsigned)curMtu, (unsigned)(curMtu - 3u));
             }
             touch_send_dev_auth_resp(g_handshakeSeq); /* GW_INIT_CHL → DEV_AUTH_RESP */
-        }
-        else if (g_touchSecureReady)
-        {
-            /* Post-handshake: pre-compute k*G for next connection */
-            ecc_precompute_kG();
         }
 #endif
         return (events ^ TOUCH_CRYPTO_HANDSHAKE_EVT);
@@ -2786,8 +2803,6 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                         g_touchHandshakeDone = 1u;
                         PRINT("EVENT AUTH_RESULT: secure_ready=1\n");
                         PRINT("FINAL AUTH_RESULT: READY=1\n");
-                        /* Pre-compute k*G for next handshake (deferred via TMOS) */
-                        tmos_start_task(Peripheral_TaskID, TOUCH_CRYPTO_HANDSHAKE_EVT, 100u);
 #if (BYD_TOUCH_GCM_TEST_TRIGGER)
                         /* 握手完成，触发3次滑动加密事件测试 */
                         g_gcmTestCount = 3u;
