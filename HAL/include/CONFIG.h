@@ -322,7 +322,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              1
+#define BYD_AMBIENT_RIGHT_SIDE              0
 #endif
 
 /* State2(0x0018) 同步通知开关：
@@ -348,7 +348,7 @@ typedef  enum{
  * 0 = 关闭，触摸事件仅上报车机，不本地控制灯光
  */
 #ifndef BYD_TEST_TOUCH_LOCAL_CONTROL
-#define BYD_TEST_TOUCH_LOCAL_CONTROL            1
+#define BYD_TEST_TOUCH_LOCAL_CONTROL            0
 #endif
 
 /* 连接/同步链路（0x0018）详细日志 */
@@ -590,7 +590,7 @@ typedef  enum{
  * 建议范围：1~100
  */
 #ifndef BYD_MIC_EFFECT_GAIN
-#define BYD_MIC_EFFECT_GAIN                 70
+#define BYD_MIC_EFFECT_GAIN                 100
 #endif
 
 /* 拾音平滑系数（EMA，百分比）：
@@ -598,7 +598,7 @@ typedef  enum{
  * 默认 25：响应和稳定性平衡；越大越跟手，越小越平稳
  */
 #ifndef BYD_MIC_SMOOTH_ALPHA_PCT
-#define BYD_MIC_SMOOTH_ALPHA_PCT            35
+#define BYD_MIC_SMOOTH_ALPHA_PCT            60
 #endif
 
 /* 拾音攻击/释放步进（档位 0..36）：

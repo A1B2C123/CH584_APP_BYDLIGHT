@@ -14,35 +14,39 @@
 #define FLAG_ACK_REQ    0x80
 #define FLAG_ENC        0x40
 
-// ��������
+// 触摸操作码
 #define OP_NONE         0
 #define OP_CLICK        1
 #define OP_DCLICK       2
 #define OP_LONG         3
 #define OP_SLIDE        4
 
-// ʱ������ 10ms����һ��
+// 时间参数 10ms一个tick
 #define TICK_MS         10
 #define LONG_PRESS_MS       600
-#define SLIDE_MAX_PRESS_MS  480   /* 滑动最大按压时长 */
-#define DCLICK_WAIT_MS      220   /* 双击窗口：平衡响应速度与双击识别率 */
-#define RELEASE_CONFIRM     3u    /* 松手确认：连续读到0的次数 */
-#define LONG_LOCK_TIMEOUT   100u  /* long_locked超时保护(tick数,即1秒)防止I2C异常死锁 */
-#define UNLOCK_COOLDOWN     10u   /* long_locked解锁冷却期(tick数,即100ms)防止同一tick误触发 */
+#define DCLICK_WAIT_MS      220
+#define RELEASE_CONFIRM     3u
+#define LONG_LOCK_TIMEOUT   100u
+#define UNLOCK_COOLDOWN     10u
+#define SLIDE_DEBOUNCE_TICKS 5u  /* 滑动去抖：50ms冷却，过滤5-10Hz手抖 */
+#define MIN_SLIDE_DISPLACEMENT 2  /* 增量位移至少2个半步才触发滑动 */
+#define PRESS_POS_DEBOUNCE   3u  /* ST_PRESS位置变化确认tick数（30ms） */
 
-// 6���������壨���ϵ��� 1~6��
-#define KEY_1    0x04
-#define KEY_2    0x02
-#define KEY_3    0x01
-#define KEY_4    0x08
-#define KEY_5    0x10
-#define KEY_6    0x20
+// 6个按键定义（物理位置 1~6）
+#define KEY_1    0x04   /* K2 底部 */
+#define KEY_2    0x02   /* K1 */
+#define KEY_3    0x01   /* K0 */
+#define KEY_4    0x08   /* K3 */
+#define KEY_5    0x10   /* K4 */
+#define KEY_6    0x20   /* K5 顶部 */
 
-// ״̬��
+// 触摸状态机状态
 typedef enum {
-    ST_IDLE,
+    ST_IDLE = 0,
+    ST_DEBOUNCE,
     ST_PRESS,
-    ST_WAIT_CLICK
+    ST_RELEASE,
+    ST_LOCK
 } TouchState;
 
 uint16_t crc16_calc(const uint8_t *data, uint16_t len);

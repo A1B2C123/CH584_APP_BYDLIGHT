@@ -85,6 +85,84 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.lst` → `.siz`
 | `utils/build_check.ps1` | PowerShell构建验证 |
 | `utils/crypto_vector_test.ps1` | 加密向量测试 |
 
+### Agents (`.claude/agents/`)
+
+| Agent | 职责 | 调用示例 |
+|-------|------|----------|
+| `tester` | 跑用户指定的测试 | "跑一下协议测试"、"跑全部测试" |
+| `debugger` | 调试分析（崩溃、日志、内存问题） | "分析这个core dump"、"BLE连接失败了" |
+| `reviewer` | 代码审查、验收 | "审查这个PR"、"验收这个改动" |
+| `helper` | 杂活（查资料、解释概念、格式转换） | "帮我查一下ECDH的原理"、"转换这个十六进制" |
+
+**使用方式**:
+```bash
+# 调用agent
+claude agent run tester "跑触摸状态机测试"
+claude agent run debugger "分析这个崩溃日志"
+claude agent run reviewer "审查protocol.c的改动"
+claude agent run helper "解释一下AES-GCM的IV和TAG"
+```
+
+**agent特点**:
+- **tester**: 后台运行，不阻塞主流程；只跑用户指定的测试
+- **debugger**: 独立上下文，多步骤分析；查阅.map/.lst文件
+- **reviewer**: 综合判断，生成审查报告；调用c-review和build-verify skills
+- **helper**: 处理杂活，不做核心开发；查阅Hardware/目录文档
+
+### HUD状态栏 (Claude HUD)
+
+已安装Claude HUD插件，实时显示agent状态和上下文使用情况。
+
+**配置文件**: `~/.claude/plugins/claude-hud/config.json`
+
+**显示内容**:
+- Context: 上下文窗口使用率（绿→黄→红）
+- Usage: 订阅配额消耗
+- Tools: 实时显示文件读写、搜索操作
+- Agents: 显示运行中的agent及任务
+- Todos: 任务进度跟踪
+- Git: 分支状态、未提交更改
+
+**配置命令**:
+```bash
+# 交互式配置（推荐）
+/claude-hud:configure
+
+# 手动编辑配置
+~/.claude/plugins/claude-hud/config.json
+```
+
+**当前配置**:
+```json
+{
+  "lineLayout": "expanded",
+  "elementOrder": ["project", "context", "usage", "tools", "agents", "todos"],
+  "display": {
+    "showModel": true,
+    "showContextBar": true,
+    "showAgents": true,
+    "showTools": true,
+    "showTodos": true
+  }
+}
+```
+
+**状态栏示例**:
+```
+[Opus] │ CH584_APP_BYDLIGHT_V00_SRC git:(123*)
+Context █████░░░░░ 45% │ Usage ██░░░░░░░░ 25%
+◐ tester: Running touch_fsm_simulator.py (1m 30s)
+◐ debugger: Analyzing crash log (2m 15s)
+▸ Fix authentication bug (2/5)
+```
+
+**常用命令**:
+| 命令 | 说明 |
+|------|------|
+| `/claude-hud:configure` | 交互式配置HUD |
+| `/claude-hud:setup` | 重新初始化statusline |
+| `/plugin install claude-hud` | 重新安装插件 |
+
 ## Memory layout (Link.ld)
 
 | Region | Origin | Size |
@@ -206,7 +284,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-16）
+## Current Status（截至 2026-05-19）
 
 ### 已完成
 
@@ -218,6 +296,16 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **LED驱动编译错误修复**：`__nop__` → `__nop()`，删除重复文件 LED_new.c / LED_temp.c，subdir.mk 已清理
 - **5050/4020 LED双封装支持**：`BYD_RGB_LED_TYPE` 宏切换（0=WS2812B, 1=SK6812），CONFIG.h 含时序参数
 - **移除握手后 ecc_precompute_kG**：避免设备停止广播，启动时预计算足够
+- **滑动触摸条优化（方案B v2）**：半步精度 + 5%步进 + 稳定性防抖 + 位移阈值
+  - 5状态机：ST_IDLE → ST_DEBOUNCE → ST_PRESS → ST_RELEASE → ST_LOCK
+  - 11级fine_pos (2-12)，偶数=单键，奇数=双键中点
+  - **稳定性检查**：`debounce_cnt < 2` 时不做滑动处理，防止手指移动中误触发多次SLIDE
+  - **位移阈值**：`MIN_SLIDE_DISPLACEMENT=2`，累计位移<2个半步不触发，过滤原地抖动
+  - **冷却防抖**：`SLIDE_DEBOUNCE_TICKS=5`（50ms），SLIDE后冷却期内不重复触发
+  - **增量触发**：SLIDE的V值是与上次SLIDE的增量差，支持连续滑动
+  - 幽灵双击修复：dclick_pending_release阻塞残余按压
+  - Python模拟器31个测试用例全部通过
+  - 已知限制：滑到某位置后又滑回原点不触发第二次SLIDE（累计位移=0被过滤）
 
 ### ECC 握手性能（.highcode 优化后）
 
@@ -231,6 +319,9 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
+- `HAL/Touch_Key/protocol.c`：触摸状态机（方案B v2）：稳定性检查 + 位移阈值 + 增量触发 + 冷却50ms
+- `HAL/Touch_Key/protocol.h`：SLIDE_DEBOUNCE_TICKS=5, MIN_SLIDE_DISPLACEMENT=2
+- `APP/mode_control.c`：亮度步进从10%改为5%
 - `HAL/Touch_Key/LED.c`：Send_A_bit 用 `#if (BYD_RGB_LED_TYPE == 0)` 包裹，5050路径保留原始硬编码NOP，4020路径用可配置时序
 - `HAL/include/CONFIG.h`：新增 `BYD_RGB_LED_TYPE` 宏和 RGB_T1H/T1L/T0H/T0L/RRESET 时序定义
 - `Enc/ecc.c`：全部 29 个 ECC 函数加 `.highcode`
@@ -244,7 +335,9 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 - **ECDSA 缓存偶发失效**：加 `volatile` 后待验证，如仍复现需进一步排查（可能是 BLE DMA 或栈溢出）
 - **断连后设备不广播**：握手成功 → 断连 → 长时间 "Device not found"，原因待查（可能与 BLE 协议栈状态有关）
+- **滑动反向回原点不触发**：用户滑到某位置后又滑回原点，累计位移=0被过滤，不触发第二次SLIDE。实际使用中极少见
 
 ### 待办
 
-- **滑动触摸条优化**：已分析完代码链路（protocol.c → MCU.c → mode_control.c），主要问题：滑动只在松手后触发（ST_WAIT_CLICK），有220ms延迟，IsAdjacentSum过滤掉滑动中间态。优化方向：ST_PRESS中实时发出OP_SLIDE。尚未实现。
+- **滑动触摸条硬件验证**：方案B v2代码已就绪（稳定性检查+位移阈值），需编译烧录到硬件验证实际效果
+- **SG3259M灵敏度调优**：如抖动问题仍严重，可通过0x41~0x46寄存器降低灵敏度（CT电容调整）

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-触摸状态机模拟器 V3 - 仅支持: 长按 / 双击 / 滑动 (无单击)
-完整复制 protocol.c Touch_Process 逻辑 (含cooldown机制)
+触摸状态机模拟器 V4 - 实时滑动 + 11级位置 + 去抖优化
+完全复制 protocol.c 新 Touch_Process 逻辑
 
 用法: python touch_fsm_simulator.py
 """
 
-import sys
+import sys, time
 from enum import IntEnum
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Tuple
 
 
@@ -18,197 +18,531 @@ class Op(IntEnum):
 
 KEY_1=0x04; KEY_2=0x02; KEY_3=0x01; KEY_4=0x08; KEY_5=0x10; KEY_6=0x20
 
-TICK_MS=10; LONG_PRESS_MS=600; SLIDE_MAX_PRESS_MS=480
-DCLICK_WAIT_MS=220; RELEASE_CONFIRM=3
-LONG_LOCK_TIMEOUT=100; UNLOCK_COOLDOWN=10
+TICK_MS=10; LONG_PRESS_MS=600; DCLICK_WAIT_MS=220
+RELEASE_CONFIRM=3; LONG_LOCK_TIMEOUT=100; UNLOCK_COOLDOWN=10
+SLIDE_DEBOUNCE_TICKS=5  # 滑动去抖：50ms冷却，过滤5-10Hz手抖
+MIN_SLIDE_DISPLACEMENT=2  # 累计位移至少2个半步才触发滑动
+
+# 状态常量
+ST_IDLE=0; ST_DEBOUNCE=1; ST_PRESS=2; ST_RELEASE=3; ST_LOCK=4
+
+# 物理位置 → key值映射
+POS_TO_KEY = {1:KEY_6, 2:KEY_5, 3:KEY_4, 4:KEY_3, 5:KEY_2, 6:KEY_1}
+
+
+def key_to_pos_fine(key):
+    """返回 fine_pos (2-12)，偶数=单键，奇数=相邻双键中点"""
+    if key == KEY_6: return 2
+    if key == KEY_5: return 4
+    if key == KEY_4: return 6
+    if key == KEY_3: return 8
+    if key == KEY_2: return 10
+    if key == KEY_1: return 12
+    if key == KEY_5+KEY_6: return 3
+    if key == KEY_4+KEY_5: return 5
+    if key == KEY_3+KEY_4: return 7
+    if key == KEY_2+KEY_3: return 9
+    if key == KEY_1+KEY_2: return 11
+    return 0
+
+
+def pos_to_key(phys_pos):
+    """物理位置(1-6) → key bitmask（单键）"""
+    return POS_TO_KEY.get(phys_pos, 0)
+
+
+def pos_to_dual_key(p1, p2):
+    """两个相邻物理位置(1-6) → 双键 bitmask"""
+    assert abs(p2-p1) == 1, f"positions {p1} and {p2} are not adjacent"
+    return pos_to_key(p1) | pos_to_key(p2)
 
 
 @dataclass
 class TouchFSM:
-    state=0; timer=0; press_cnt=0; start_pos=0; last_pos=0
-    slide_T=0; slide_V=0; press_dur=0; debounce_pos=0
-    debounce_cnt=0; release_cnt=0; long_locked=0
-    max_pos=0; min_pos=0; lock_timer=0; cooldown=0
-
-    def kp(self, key):
-        if key==KEY_6:return 1
-        if key==KEY_5:return 2
-        if key==KEY_4:return 3
-        if key==KEY_3:return 4
-        if key==KEY_2:return 5
-        if key==KEY_1:return 6
-        if key==KEY_5+KEY_6:return 1
-        if key==KEY_4+KEY_5:return 2
-        if key==KEY_3+KEY_4:return 3
-        if key==KEY_2+KEY_3:return 4
-        if key==KEY_1+KEY_2:return 5
-        return 0
-
-    def kps(self, key):
-        if key==KEY_6:return 1
-        if key==KEY_5:return 2
-        if key==KEY_4:return 3
-        if key==KEY_3:return 4
-        if key==KEY_2:return 5
-        if key==KEY_1:return 6
-        return 0
-
-    def adj(self, key):
-        return key in [KEY_1+KEY_2,KEY_2+KEY_3,KEY_3+KEY_4,KEY_4+KEY_5,KEY_5+KEY_6]
+    state: int = ST_IDLE
+    timer: int = 0
+    press_cnt: int = 0
+    start_pos: int = 0
+    last_pos: int = 0
+    max_pos: int = 0
+    min_pos: int = 0
+    slide_T: int = 0
+    slide_V: int = 0
+    last_slide_step: int = 0
+    slide_cooldown: int = 0
+    debounce_pos: int = 0
+    debounce_cnt: int = 0
+    release_cnt: int = 0
+    long_locked: int = 0
+    lock_timer: int = 0
+    cooldown: int = 0
+    dclick_pending_release: int = 0
 
     def process(self, kv):
         op = Op.NONE
         self.timer += TICK_MS
 
-        if self.state == 0:
+        # ST_IDLE
+        if self.state == ST_IDLE:
             if self.cooldown > 0:
                 self.cooldown -= 1
 
+            # 双击后阻塞残余按压
+            if self.dclick_pending_release:
+                if kv == 0:
+                    self.dclick_pending_release = 0
+                return op
+
             if kv == 0:
                 if self.long_locked:
-                    self.long_locked=0; self.lock_timer=0; self.cooldown=UNLOCK_COOLDOWN
+                    self.long_locked = 0
+                    self.lock_timer = 0
+                    self.cooldown = UNLOCK_COOLDOWN
             elif not self.long_locked and self.cooldown == 0:
-                pos=self.kp(kv)
+                pos = key_to_pos_fine(kv)
                 if pos:
-                    self.state=1; self.start_pos=pos; self.last_pos=pos
-                    self.max_pos=pos; self.min_pos=pos; self.debounce_pos=pos
-                    self.debounce_cnt=0; self.release_cnt=0; self.timer=0
+                    self.state = ST_DEBOUNCE
+                    self.debounce_pos = pos
+                    self.debounce_cnt = 1
+                    self.start_pos = pos
+                    self.last_pos = pos
+                    self.max_pos = pos
+                    self.min_pos = pos
+                    self.timer = 0
             elif self.long_locked:
-                self.lock_timer+=1
-                if self.lock_timer>=LONG_LOCK_TIMEOUT:
-                    self.long_locked=0; self.lock_timer=0; self.cooldown=UNLOCK_COOLDOWN
+                self.lock_timer += 1
+                if self.lock_timer >= LONG_LOCK_TIMEOUT:
+                    self.long_locked = 0
+                    self.lock_timer = 0
+                    self.cooldown = UNLOCK_COOLDOWN
 
-        elif self.state == 1:
-            if kv!=0 and not self.adj(kv):
-                cp=self.kps(kv)
-                if cp:
-                    if cp==self.debounce_pos:
-                        self.debounce_cnt+=1
-                        if self.debounce_cnt>=2:
-                            self.last_pos=cp
-                            if cp>self.max_pos:self.max_pos=cp
-                            if cp<self.min_pos:self.min_pos=cp
+        # ST_DEBOUNCE
+        elif self.state == ST_DEBOUNCE:
+            if kv:
+                pos = key_to_pos_fine(kv)
+                if pos:
+                    if pos == self.debounce_pos:
+                        self.debounce_cnt += 1
+                        if self.debounce_cnt >= 2:
+                            self.state = ST_PRESS
+                            self.start_pos = pos
+                            self.last_pos = pos
+                            self.max_pos = pos
+                            self.min_pos = pos
+                            self.last_slide_step = 0
                     else:
-                        self.debounce_pos=cp;self.debounce_cnt=1
-
-            if self.timer>=LONG_PRESS_MS and kv!=0:
-                ad=max(abs(self.max_pos-self.start_pos),abs(self.min_pos-self.start_pos))
-                if ad<=1:
-                    op=Op.LONG;self.state=0;self.long_locked=1;self.lock_timer=0
-                    self.press_cnt+=1;return op
-
-            if kv==0:
-                self.release_cnt+=1
-                if self.release_cnt>=RELEASE_CONFIRM:
-                    self.state=2;self.press_dur=self.timer;self.press_cnt+=1
-                    self.timer=0;self.release_cnt=0
-                    if self.debounce_cnt>0 and self.debounce_pos!=self.last_pos:
-                        self.last_pos=self.debounce_pos
-                        if self.debounce_pos>self.max_pos:self.max_pos=self.debounce_pos
-                        if self.debounce_pos<self.min_pos:self.min_pos=self.debounce_pos
+                        self.debounce_pos = pos
+                        self.debounce_cnt = 1
+                        self.start_pos = pos
+                        self.last_pos = pos
+                        self.max_pos = pos
+                        self.min_pos = pos
             else:
-                self.release_cnt=0
+                self.state = ST_IDLE
 
-        elif self.state == 2:
-            if kv!=0 and self.kp(kv)!=0:
-                p2=self.kp(kv);ad=abs(p2-self.start_pos)
-                if p2<=6 and ad<=2:
-                    op=Op.DCLICK;self.state=0;self.press_cnt+=1
+        # ST_PRESS
+        elif self.state == ST_PRESS:
+            # 位置追踪
+            if kv:
+                pos = key_to_pos_fine(kv)
+                if pos:
+                    if pos == self.debounce_pos:
+                        self.debounce_cnt += 1
+                        if self.debounce_cnt >= 2:
+                            self.last_pos = pos
+                            if pos > self.max_pos: self.max_pos = pos
+                            if pos < self.min_pos: self.min_pos = pos
+                    else:
+                        self.debounce_pos = pos
+                        self.debounce_cnt = 1
+
+            # 滑动冷却计数器
+            if self.slide_cooldown > 0:
+                self.slide_cooldown -= 1
+
+            # 滑动检测：位置稳定后，增量触发
+            dh = self.last_pos - self.start_pos
+            ds = dh
+            ds = max(-10, min(10, ds))
+
+            if self.debounce_cnt < 2:
+                # 手指还在移动中：不做任何处理
+                pass
             else:
-                ad=max(abs(self.max_pos-self.start_pos),abs(self.min_pos-self.start_pos))
-                if ad>=1 and self.press_dur<SLIDE_MAX_PRESS_MS:
-                    sd=self.last_pos-self.start_pos
-                    if sd<0:self.slide_T=0x00;self.slide_V=-sd
-                    else:self.slide_T=0x01;self.slide_V=sd
-                    self.slide_V=max(1,min(6,self.slide_V))
-                    op=Op.SLIDE;self.state=0
-                elif self.timer>=DCLICK_WAIT_MS:
-                    self.state=0;self.press_cnt=0
+                abs_disp = abs(ds)
+                diff = ds - self.last_slide_step
+
+                # 始终更新位置跟踪
+                self.last_slide_step = ds
+
+                if abs_disp < MIN_SLIDE_DISPLACEMENT:
+                    # 累计位移不足阈值：过滤原地抖动
+                    pass
+                elif diff != 0 and self.slide_cooldown == 0:
+                    self.slide_cooldown = SLIDE_DEBOUNCE_TICKS
+                    if diff > 0:
+                        self.slide_T = 0x01
+                        self.slide_V = diff
+                        op = Op.SLIDE
+                    elif diff < 0:
+                        self.slide_T = 0x00
+                        self.slide_V = -diff
+                        op = Op.SLIDE
+
+            # 长按检测
+            if self.timer >= LONG_PRESS_MS and kv:
+                disp = self.max_pos - self.min_pos
+                if disp < 2:
+                    op = Op.LONG
+                    self.state = ST_LOCK
+                    self.long_locked = 1
+                    self.lock_timer = 0
+                    self.press_cnt += 1
+                    return op
+
+            # 松手检测
+            if kv == 0:
+                self.release_cnt += 1
+                if self.release_cnt >= RELEASE_CONFIRM:
+                    self.state = ST_RELEASE
+                    self.press_cnt += 1
+                    self.timer = 0
+                    self.release_cnt = 0
+                    self.last_slide_step = 0
+                    self.slide_cooldown = 0
+            else:
+                self.release_cnt = 0
+
+        # ST_RELEASE
+        elif self.state == ST_RELEASE:
+            if kv:
+                pos2 = key_to_pos_fine(kv)
+                if pos2:
+                    diff = pos2 - self.start_pos
+                    adiff = abs(diff)
+                    if adiff <= 4:
+                        op = Op.DCLICK
+                        self.state = ST_IDLE
+                        self.dclick_pending_release = 1
+                        self.press_cnt += 1
+                        return op
+            if self.timer >= DCLICK_WAIT_MS:
+                self.state = ST_IDLE
+                self.press_cnt = 0
+
+        # ST_LOCK
+        elif self.state == ST_LOCK:
+            if kv == 0:
+                self.long_locked = 0
+                self.lock_timer = 0
+                self.cooldown = UNLOCK_COOLDOWN
+                self.state = ST_IDLE
+            else:
+                self.lock_timer += 1
+                if self.lock_timer >= LONG_LOCK_TIMEOUT:
+                    self.long_locked = 0
+                    self.lock_timer = 0
+                    self.cooldown = UNLOCK_COOLDOWN
+                    self.state = ST_IDLE
+
         else:
-            for a in ['start_pos','last_pos','max_pos','min_pos','debounce_pos',
-                      'debounce_cnt','long_locked','lock_timer','cooldown','press_cnt']:
-                setattr(self,a,0)
-            self.state=0
+            self.state = ST_IDLE
+
         return op
 
 
-def pk(p):return{1:KEY_6,2:KEY_5,3:KEY_4,4:KEY_3,5:KEY_2,6:KEY_1}.get(p,0)
-
+# ==============================================================
+# 测试用例
+# ==============================================================
 
 @dataclass
 class TC:
-    name:str;desc:str;steps:List[Tuple[int,int]];expect:List[Op]
+    name: str
+    desc: str
+    steps: List[Tuple[int, int]]
+    expect: List[Op]
 
 
-def run(tc):
-    f=TouchFSM();r=[]
-    for ticks,kv in tc.steps:
+def run(tc, out):
+    fsm = TouchFSM()
+    result = []
+    for ticks, kv in tc.steps:
         for _ in range(ticks):
-            o=f.process(kv)
-            if o!=Op.NONE:r.append(o)
-    ok=r==tc.expect
-    print(f"\n{'='*60}\n[{'PASS'if ok else'FAIL'}] {tc.name}\n  {tc.desc}\n  expect:{[e.name for e in tc.expect]}\n  actual:{[e.name for e in r]}")
+            op = fsm.process(kv)
+            if op != Op.NONE:
+                result.append(op)
+    ok = result == tc.expect
+    status = "PASS" if ok else "FAIL"
+    out.write(f"\n{'='*60}\n")
+    out.write(f"[{status}] {tc.name}\n")
+    out.write(f"  {tc.desc}\n")
+    out.write(f"  expect: {[e.name for e in tc.expect]}\n")
+    out.write(f"  actual: {[e.name for e in result]}\n")
+    if not ok:
+        out.write(f"  fsm: state={fsm.state} start={fsm.start_pos} last={fsm.last_pos} step={fsm.last_slide_step}\n")
+    out.flush()
     return ok
 
 
+def make_tests():
+    """生成测试用例"""
+    tests = []
+
+    # --- 长按 ---
+    tests.append(TC("T01-长按600ms", "单键按压61ticks触发长按",
+        [(61, pos_to_key(3))], [Op.LONG]))
+
+    tests.append(TC("T02-长按先双键再稳定", "前5tick双键，后56tick单键，总时长>600ms触发长按。双键→单键仅1半步，不触发SLIDE",
+        [(5, pos_to_dual_key(3,4)), (56, pos_to_key(3))], [Op.LONG]))
+
+    # --- 双击 ---
+    tests.append(TC("T03-标准双击", "第一次按8tick→松3tick→等15tick→再按8tick",
+        [(8, pos_to_key(3)), (3, 0), (15, 0), (8, pos_to_key(3)), (3, 0), (30, 0)],
+        [Op.DCLICK]))
+
+    tests.append(TC("T04-双击偏差1个键", "pos3→pos4偏差±1键仍判双击",
+        [(8, pos_to_key(3)), (3, 0), (12, 0), (8, pos_to_key(4)), (3, 0), (30, 0)],
+        [Op.DCLICK]))
+
+    tests.append(TC("T05-双击偏差2个键", "pos3→pos5偏差±2键仍判双击",
+        [(8, pos_to_key(3)), (3, 0), (12, 0), (8, pos_to_key(5)), (3, 0), (30, 0)],
+        [Op.DCLICK]))
+
+    tests.append(TC("T06-双击偏差3个键→不触发", "pos3→pos6偏差3键，不触发双击",
+        [(8, pos_to_key(3)), (3, 0), (12, 0), (8, pos_to_key(6)), (3, 0), (40, 0)], []))
+
+    # --- 实时滑动 ---
+    tests.append(TC("T07-实时上滑2格", "pos3→pos4(10tick)→pos5(10tick)，每步发一次SLIDE",
+        [(10, pos_to_key(3)),  # 进入DEBOUNCE→PRESS
+         (15, pos_to_key(4)),  # 移动1步 → SLIDE V=1
+         (15, pos_to_key(5)),  # 再移1步 → SLIDE V=1
+         (3, 0), (30, 0)],
+        [Op.SLIDE, Op.SLIDE]))  # 两次增量滑动
+
+    tests.append(TC("T08-实时下滑1格", "pos5→pos4下滑1步",
+        [(10, pos_to_key(5)),
+         (15, pos_to_key(4)),  # 下滑1步 → SLIDE V=1
+         (3, 0), (30, 0)],
+        [Op.SLIDE]))
+
+    tests.append(TC("T09-滑动经过双键中点并到pos4", "pos3→双键中点(delta=1更新跟踪但不触发)→pos4(delta=2触发，增量V=1)",
+        [(10, pos_to_key(3)),
+         (10, pos_to_dual_key(3,4)),  # 双键中点 → delta=1, 更新last_slide_step=1但不触发
+         (10, pos_to_key(4)),         # pos4 → delta=2, diff=1, SLIDE V=1
+         (3, 0), (30, 0)],
+        [Op.SLIDE]))  # 到达pos4时触发一次，V=1
+
+    tests.append(TC("T10-大跨度快速滑动", "pos2→pos6掠过中间，diff可能>1",
+        [(10, pos_to_key(2)),
+         (10, pos_to_key(6)),  # 跳4步 → SLIDE V=4
+         (3, 0), (30, 0)],
+        [Op.SLIDE]))  # 一次跳4格
+
+    # --- 长按后冷却 ---
+    tests.append(TC("T11-长按后冷却期忽略触摸", "长按→松手→冷却期内按被忽略",
+        [(61, pos_to_key(3)), (8, 0), (2, pos_to_key(4)), (10, 0)],
+        [Op.LONG]))
+
+    # --- 原地抖动 → 位移<2不触发SLIDE ---
+    tests.append(TC("T12-原地抖动不触发SLIDE", "pos3↔pos3+4来回抖动，累计位移始终<2，被MIN_SLIDE_DISPLACEMENT过滤",
+        [(10, pos_to_key(3)), (5, pos_to_dual_key(3,4)),
+         (8, pos_to_key(3)), (5, pos_to_dual_key(3,4)),
+         (3, 0), (30, 0)],
+        []))  # 抖动被完全过滤
+
+    # --- 快速双击 + 滑动混合 ---
+    tests.append(TC("T13-滑动后快速双击", "滑动完成→松手→220ms内快速双击",
+        [(10, pos_to_key(3)),
+         (15, pos_to_key(4)),   # SLIDE
+         (3, 0),                # 松手
+         (8, 0),                # RELEASE中
+         (8, pos_to_key(3)),    # 220ms内再按
+         (3, 0), (25, 0)],
+        [Op.SLIDE, Op.DCLICK]))
+
+    # --- 边界测试：599ms不触发长按 ---
+    tests.append(TC("T14-599ms不触发长按", "差1ms不到阈值",
+        [(59, pos_to_key(3)), (3, 0), (25, 0)], []))
+
+    # --- 长按锁超时后可操作 ---
+    tests.append(TC("T15-长按锁超时后恢复", "长按→超时→冷却→新滑动",
+        [(61, pos_to_key(3)),
+         (100, pos_to_key(3)),   # 保持按，直到超时解锁
+         (15, 0),                # 冷却
+         (10, pos_to_key(3)),
+         (15, pos_to_key(4)),
+         (3, 0), (25, 0)],
+        [Op.LONG, Op.SLIDE]))
+
+    # --- 初始双键按下去抖 ---
+    tests.append(TC("T16-初始双键按压去抖并滑动", "双键中点(fine=7)按稳后→pos3(fine=6, delta=-1不触发)→pos2(fine=4, delta=-3触发)",
+        [(5, pos_to_dual_key(3,4)),  # 双键 DEBOUNCE
+         (15, pos_to_dual_key(3,4)), # 稳定→PRESS(start=7)
+         (10, pos_to_key(3)),        # pos3(fine=6): delta=-1 < MIN_SLIDE_DISPLACEMENT
+         (10, pos_to_key(2)),        # pos2(fine=4): delta=-3 ≥ MIN_SLIDE_DISPLACEMENT → SLIDE
+         (3, 0), (30, 0)],
+        [Op.SLIDE]))  # 只有到达pos2时触发一次
+
+    # --- 双击偏差4 fine units = 2 keys（边界） ---
+    tests.append(TC("T17-双击边界偏差2个键", "pos3→pos5偏差4 fine units 仍为双击",
+        [(8, pos_to_key(3)), (3, 0), (12, 0),
+         (8, pos_to_key(5)), (3, 0), (30, 0)],
+        [Op.DCLICK]))
+
+    # --- 滑动反向但回到原点 ---
+    # 从start_pos看，用户回到原位(ds=0)，被MIN_SLIDE_DISPLACEMENT过滤
+    # 这是设计限制：累计位移=0不触发SLIDE
+    tests.append(TC("T18-滑动反向回原点不触发第二次", "pos3→pos4(SLIDE)→回pos3(回到原点，ds=0被过滤)",
+        [(10, pos_to_key(3)),
+         (15, pos_to_key(4)),   # SLIDE UP
+         (10, pos_to_key(3)),   # 回到原位，ds=0，被过滤
+         (3, 0), (30, 0)],
+        [Op.SLIDE]))  # 只有第一次SLIDE
+
+    # ============================================================
+    # 真实用户场景测试
+    # ============================================================
+
+    # --- 场景1：从顶部滑到底部调节亮度 ---
+    tests.append(TC("S01-全行程调节亮度", "pos1→pos2→pos3→pos4→pos5→pos6 逐格下滑",
+        [(10, pos_to_key(1)),
+         (10, pos_to_key(2)),   # 步1
+         (10, pos_to_key(3)),   # 步2
+         (10, pos_to_key(4)),   # 步3
+         (10, pos_to_key(5)),   # 步4
+         (10, pos_to_key(6)),   # 步5 → 总共5次SLIDE
+         (3, 0), (30, 0)],
+        [Op.SLIDE]*5))
+
+    # --- 场景2：快速轻触（双击切换模式）---
+    tests.append(TC("S02-快速双击切换", "pos3快速连按两次（各50ms），间隔80ms",
+        [(5, pos_to_key(3)),
+         (3, 0), (5, 0),
+         (5, pos_to_key(3)),
+         (3, 0), (25, 0)],
+        [Op.DCLICK]))
+
+    # --- 场景3：按住微抖（手指疲劳时的自然抖动） ---
+    # 新逻辑：抖动位移<2被过滤，不产生SLIDE，只触发长按
+    tests.append(TC("S03-按住时微抖不触发SLIDE只触发LONG", "pos3↔pos3+4双键微抖600ms+，位移<2被过滤",
+        [(10, pos_to_key(3)),
+         (5, pos_to_dual_key(3,4)),
+         (8, pos_to_key(3)),
+         (5, pos_to_dual_key(3,4)),
+         (8, pos_to_key(3)),
+         (5, pos_to_dual_key(3,4)),
+         (8, pos_to_key(3)),
+         (5, pos_to_dual_key(3,4)),
+         (10, pos_to_key(3)),   # 总时长>600ms
+         (3, 0), (30, 0)],
+        [Op.LONG]))  # 抖动完全过滤，只触发长按
+
+    # --- 场景4：按在两个键交界处稳定不动 ---
+    tests.append(TC("S04-交界处不动触发长按", "双键中点稳定按压>600ms",
+        [(5, pos_to_dual_key(3,4)),
+         (62, pos_to_dual_key(3,4)),   # 稳定>600ms
+         (3, 0), (30, 0)],
+        [Op.LONG]))
+
+    # --- 场景5：滑到顶部或底部越界 ---
+    tests.append(TC("S05-滑动到底部极限", "pos4→pos5→pos6→底部不动",
+        [(10, pos_to_key(4)),
+         (10, pos_to_key(5)),   # 步1
+         (10, pos_to_key(6)),   # 步2
+         (20, pos_to_key(6)),   # 保持到底，不再触发SLIDE
+         (3, 0), (30, 0)],
+        [Op.SLIDE, Op.SLIDE]))
+
+    # --- 场景6：缓慢精细调节 ---
+    # 新逻辑：半步(delta=1)不触发SLIDE，需要整步(delta=2)才触发
+    tests.append(TC("S06-慢速精确调节", "pos3→双键中点(delta=1不触发)→pos4(delta=2触发)→双键中点(delta=3触发)→pos5(delta=4触发)",
+        [(5, pos_to_key(3)),
+         (20, pos_to_dual_key(3,4)),  # 半步，delta=1 < MIN_SLIDE_DISPLACEMENT
+         (20, pos_to_key(4)),         # delta=2，触发SLIDE
+         (20, pos_to_dual_key(4,5)),  # delta=3，触发SLIDE
+         (20, pos_to_key(5)),         # delta=4，触发SLIDE
+         (3, 0), (30, 0)],
+        [Op.SLIDE, Op.SLIDE, Op.SLIDE]))  # 3次滑动（半步被过滤）
+
+    # --- 场景7：按下后反悔松手（极短按） ---
+    tests.append(TC("S07-短按松手无操作", "快速按一下（30ms）松手",
+        [(3, pos_to_key(3)), (3, 0), (30, 0)], []))
+
+    # --- 场景8：滑动后立即长按 ---
+    # 用户滑到目标位置后停住不动，等长按触发
+    tests.append(TC("S08-滑动到位后停住", "pos3→pos4(滑动)→保持600ms→长按",
+        [(10, pos_to_key(3)),
+         (15, pos_to_key(4)),   # SLIDE
+         (65, pos_to_key(4)),   # 保持600ms+
+         (3, 0), (30, 0)],
+        [Op.SLIDE]))  # 应该只有SLIDE，没有LONG（disp=2表示移了1个键）
+
+    # --- 场景9：手指大面积覆盖三个键 ---
+    tests.append(TC("S09-三个键被忽略", "手指覆盖3个键→无效，后续单键长按正常",
+        [(15, KEY_3+KEY_4+KEY_5),  # 0x01|0x08|0x10=0x19 无效组合
+         (62, pos_to_key(3)),      # 正常按pos3 >600ms
+         (3, 0), (30, 0)],
+        [Op.LONG]))  # 噪音后正常按压应触发长按
+
+    # --- 场景10：双击+滑动手势混合 ---
+    tests.append(TC("S10-双击后松手等待再滑动", "双击→等250ms松手→等250ms再按下滑动（模拟真实操作节奏）",
+        [(8, pos_to_key(3)), (3, 0), (12, 0), (8, pos_to_key(3)), (3, 0),  # 双击
+         (25, 0),         # 等250ms确保前次手势完全结束
+         (8, pos_to_key(3)),     # 新按压
+         (15, pos_to_key(4)),    # 滑动
+         (3, 0), (30, 0)],
+        [Op.DCLICK, Op.SLIDE]))
+
+    # ============================================================
+    # 幽灵双击修复测试
+    # ============================================================
+
+    # --- 幽灵双击修复：双击后残余按压不产生第二次双击 ---
+    tests.append(TC("F01-双击后残余按压不误触", "双击触发后残余按压→松手→快速再按，不应再触发双击",
+        [(8, pos_to_key(3)), (3, 0), (10, 0), (8, pos_to_key(3)),   # 双击（第2次按下瞬间触发）
+         # DCLICK fires here, residual press follows:
+         (10, pos_to_key(3)),     # 残余按压（被dclick_pending_release阻塞）
+         (3, 0),                  # 松手 → 清除阻塞
+         (5, 0),                  # 等待双击窗口结束
+         (8, pos_to_key(3)),      # 新按压（应在ST_IDLE重新开始，不是RELEASE）
+         (3, 0), (30, 0)],        # 松手
+        [Op.DCLICK]))  # 只有一次DCLICK，第二次不应触发
+
+    # --- 幽灵双击修复：双击后残留→松手→等窗口过期→新按，依然正常 ---
+    tests.append(TC("F02-双击后残留→等待→新按压", "验证双击残留阻塞不影响后续正常操作",
+        [(8, pos_to_key(3)), (3, 0), (10, 0), (8, pos_to_key(3)),   # 双击
+         (10, pos_to_key(3)),     # 残余按压（被阻塞）
+         (3, 0),                  # 松手
+         (5, 0),                  # 等RELEASE过期
+         (8, pos_to_key(3)),      # 新按
+         (15, pos_to_key(4)),     # 滑动
+         (3, 0), (30, 0)],
+        [Op.DCLICK, Op.SLIDE]))   # 双击+新滑动，不应有第二声DCLICK
+
+    # --- 双击完直接松手不按 ---
+    tests.append(TC("F03-双击后直接松手", "最正常的双击操作，触发后不再碰",
+        [(8, pos_to_key(3)), (3, 0), (10, 0), (8, pos_to_key(3)),
+         (3, 0), (30, 0)],
+        [Op.DCLICK]))
+
+    return tests
+
+
 def main():
-    tests=[
-        TC("T01-长按600ms","持续按压610ms(61ticks)触发长按",
-           [(61,pk(3))],[Op.LONG]),
-
-        TC("T02-标准双击","第一次80ms松手,150ms内第二次按下",
-           [(8,pk(3)),(3,0),(15,0),(8,pk(3)),(3,0),(30,0)],
-           [Op.DCLICK]),
-
-        TC("T03-双击偏移2格","pos3→pos5偏移±2内仍判双击",
-           [(8,pk(3)),(3,0),(12,0),(8,pk(5)),(3,0),(30,0)],
-           [Op.DCLICK]),
-
-        TC("T04-双击偏移超范围→丢弃","偏移3格超出±2静默丢弃",
-           [(8,pk(3)),(3,0),(12,0),(8,pk(6)),(3,0),(40,0)],[]),
-
-        TC("T05-滑动2格上滑","pos3→pos5时长<480ms",
-           [(5,pk(3)),(8,pk(4)),(10,pk(5)),(3,0),(25,0)],[Op.SLIDE]),
-
-        TC("T06-滑动1格短距","pos3→pos4仅1格识别为滑动V=1",
-           [(5,pk(3)),(8,pk(4)),(3,0),(25,0)],[Op.SLIDE]),
-
-        TC("T07-滑动3格下划","pos1→pos4下划3格T=00V=3",
-           [(5,pk(1)),(8,pk(2)),(8,pk(3)),(8,pk(4)),(3,0),(25,0)],[Op.SLIDE]),
-
-        TC("T08-长按后噪声不误触","长按后I2C噪声在cooldown期内被忽略",
-           [(61,pk(3)),(5,0),(2,pk(3)),(2,0),(2,pk(2)),(20,0)],
-           [Op.LONG]),
-
-        TC("T09-I2C噪声下单按不误判长按","快速点击但I2C抖动",
-           [(5,pk(3)),(2,0),(3,pk(3)),(2,0),(4,pk(3)),(2,0),
-            (3,pk(3)),(4,0),(30,0)],[]),
-
-        TC("T10-long_lock超时后可正常操作","I2C异常1秒后解锁+冷却期后恢复滑动",
-           [(61,pk(3)),(100,pk(3)),(15,pk(3)),(5,pk(4)),(20,pk(4)),(3,0),(25,0)],
-           [Op.LONG,Op.SLIDE]),
-
-        TC("T11-原地抖动→丢弃","手指微抖无净位移",
-           [(10,pk(3)),(5,KEY_3+KEY_4),(8,pk(3)),
-            (5,KEY_3+KEY_4),(3,0),(30,0)],[]),
-
-        TC("T12-慢速滑动>480ms→丢弃","缓慢滑动超时阈值",
-           [(10,pk(3)),(20,pk(4)),(20,pk(5)),(20,pk(6)),(3,0),(30,0)],[]),
-
-        TC("T13-单击无二次按下→丢弃","只按一次等超时",
-           [(8,pk(3)),(3,0),(25,0)],[]),
-
-        TC("T14-边界599ms不触发长按","差1ms不到阈值",
-           [(59,pk(3)),(3,0),(25,0)],[]),
-
-        TC("T15-cooldown期内忽略按下","长按松手后100ms内新按下被忽略",
-           [(61,pk(3)),(8,0),(2,pk(4)),(10,0)],[Op.LONG]),
-    ]
-
-    p=sum(1for t in tests if run(t));f=len(tests)-p
-    print(f"\n{'='*60}\n总计:{len(tests)} 通过:{p} 失败:{f}")
-    if f:sys.exit(1)
-    print("全部通过!");sys.exit(0)
+    tests = make_tests()
+    # 使用UTF-8输出避免Windows GBK编码问题
+    import io
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+    p = sum(1 for t in tests if run(t, sys.stdout))
+    f = len(tests) - p
+    print(f"\n{'='*60}")
+    print(f"总计: {len(tests)}  通过: {p}  失败: {f}")
+    if f:
+        print("有测试用例失败!")
+        sys.exit(1)
+    print("全部通过!")
+    sys.exit(0)
 
 
-if __name__=="__main__":main()
+if __name__ == "__main__":
+    main()

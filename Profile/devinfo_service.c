@@ -117,7 +117,7 @@ static const uint8_t devInfoHardwareRev[] = "1";
 
 // Firmware Revision String characteristic
 static uint8_t       devInfoFirmwareRevProps = GATT_PROP_READ;
-const uint8_t devInfoFirmwareRev[] = "1.4.5.20260513";
+const uint8_t devInfoFirmwareRev[] = "1.4.7.20260520";
 
 // System ID characteristic
 // static uint8_t devInfoSystemIdProps = GATT_PROP_READ;
