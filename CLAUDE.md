@@ -46,9 +46,9 @@
 
 ## Project identity
 
-BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812 RGB LEDs, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
+BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812B RGB 灯珠, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.4.5.20260513`.
+Firmware version: `1.4.7.20260520`.
 
 ## Build
 
@@ -284,7 +284,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-19）
+## Current Status（截至 2026-05-20）
 
 ### 已完成
 
@@ -305,7 +305,11 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
   - **增量触发**：SLIDE的V值是与上次SLIDE的增量差，支持连续滑动
   - 幽灵双击修复：dclick_pending_release阻塞残余按压
   - Python模拟器31个测试用例全部通过
-  - 已知限制：滑到某位置后又滑回原点不触发第二次SLIDE（累计位移=0被过滤）
+- **滑动重复触发/步数放大修复**：增量锚点 `last_slide_pos` 替代累计位移 `last_slide_step`
+  - 每次触发 SLIDE 后更新锚点，后续只计算与锚点的增量
+  - 位置去抖从 2tick(20ms) 加强到 `PRESS_POS_DEBOUNCE=3tick`(30ms)
+  - 修复抖动重复触发：位置边缘抖动距离 < 阈值被过滤
+  - 修复步数放大：跳变只报告本次增量而非累计位移
 
 ### ECC 握手性能（.highcode 优化后）
 
@@ -319,25 +323,15 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
-- `HAL/Touch_Key/protocol.c`：触摸状态机（方案B v2）：稳定性检查 + 位移阈值 + 增量触发 + 冷却50ms
-- `HAL/Touch_Key/protocol.h`：SLIDE_DEBOUNCE_TICKS=5, MIN_SLIDE_DISPLACEMENT=2
-- `APP/mode_control.c`：亮度步进从10%改为5%
-- `HAL/Touch_Key/LED.c`：Send_A_bit 用 `#if (BYD_RGB_LED_TYPE == 0)` 包裹，5050路径保留原始硬编码NOP，4020路径用可配置时序
-- `HAL/include/CONFIG.h`：新增 `BYD_RGB_LED_TYPE` 宏和 RGB_T1H/T1L/T0H/T0L/RRESET 时序定义
-- `Enc/ecc.c`：全部 29 个 ECC 函数加 `.highcode`
-- `Enc/ecc_dsa.c`：`bits2int` 加 `.highcode`；`g_cache_valid`/`g_cached_crc` 加 `volatile`
-- `Enc/ecc_dh.c`：3 个函数加 `.highcode`
-- `Enc/sha256.c`：`tc_sha256_init`/`tc_sha256_update`/`tc_sha256_final` 加 `.highcode`
-- `Enc/hmac.c`：`tc_hmac_init`/`tc_hmac_update`/`tc_hmac_final` 加 `.highcode`
-- `APP/peripheral.c`：移除握手后 `ecc_precompute_kG()` 调用；MTU 检查；CCCD 诊断打印
+无。所有改动已提交到分支 `123`（`701f9c0`）。
 
 ### 已知问题
 
 - **ECDSA 缓存偶发失效**：加 `volatile` 后待验证，如仍复现需进一步排查（可能是 BLE DMA 或栈溢出）
 - **断连后设备不广播**：握手成功 → 断连 → 长时间 "Device not found"，原因待查（可能与 BLE 协议栈状态有关）
-- **滑动反向回原点不触发**：用户滑到某位置后又滑回原点，累计位移=0被过滤，不触发第二次SLIDE。实际使用中极少见
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v2代码已就绪（稳定性检查+位移阈值），需编译烧录到硬件验证实际效果
+- **滑动触摸条硬件验证**：方案B v2 + 增量触发修复，需编译烧录验证实际手感
 - **SG3259M灵敏度调优**：如抖动问题仍严重，可通过0x41~0x46寄存器降低灵敏度（CT电容调整）
+- **打包配置**：确认车机打包所需的 XML 清单文件内容

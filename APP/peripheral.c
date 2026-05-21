@@ -99,6 +99,7 @@ void WDOG_BAT_IRQHandler(void)
 #define MODEGROUP1_FANOUT_START_DELAY_MS     20u
 #define BYD_STATE2_CONNECT_SYNC_DELAY_MS     1200u
 #define BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS 300u
+#define STATE2_DEFERRED_SYNC_DELAY_MS        50u /* Batch window: merge consecutive CHAR writes within 50ms into single State2 snapshot */
 
 
 // What is the advertising interval when device is discoverable (units of 625us, 160=100ms)
@@ -228,6 +229,7 @@ static uint8_t g_modegroup1FanoutActive = 0;
 static uint8_t g_modegroup1FanoutDirty = 0;
 static uint8_t g_connectSyncSent = 0;
 static uint16_t g_connectSyncCheckCnt = 0;
+static volatile uint8_t g_state2DeferredPending = 0; /* Written in GATT callback, read in TMOS event handler - MUST be volatile */
 // GAP - SCAN RSP data (max size = 31 bytes)
 static uint8_t scanRspData[31] = {
     // complete name
@@ -1526,6 +1528,19 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
         return (events ^ BYD_STATE2_CONNECT_SYNC_EVT);
     }
 
+    if(events & STATE2_DEFERRED_SYNC_EVT)
+    {
+#if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
+        if(g_state2DeferredPending)
+        {
+            g_state2DeferredPending = 0u;
+            BYD_TLOG_STATE2("State2 deferred sync: send single snapshot for batched CHAR writes\n");
+            notify_state2_sync_snapshot(0x01);
+        }
+#endif
+        return (events ^ STATE2_DEFERRED_SYNC_EVT);
+    }
+
     /* WCH 原厂 OTA IAP：与 11 示例工程 OTA_FLASH_ERASE_EVT 逻辑一致（未完成时 return(events) 保持事件位） */
     if(events & OTA_FLASH_ERASE_EVT)
     {
@@ -2661,6 +2676,7 @@ static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len)
 
 }
 
+__attribute__((section(".highcode")))
 static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -3044,6 +3060,7 @@ static uint16_t modegroup1_build_notify_from_read_contract(uint8_t which, uint8_
     return expectedLen;
 }
 
+__attribute__((section(".highcode")))
 static bStatus_t modegroup1_notify_by_which(uint8_t which, uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -3155,6 +3172,7 @@ static void fill_state2_payload_from_runtime(uint8_t out16[16])
     out16[15] = frame.payload.grad_end_rgb[2];
 }
 
+__attribute__((section(".highcode")))
 static void notify_state2_sync_snapshot(uint8_t flag)
 {
 #if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
@@ -3595,14 +3613,14 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
          uint8_t newValue[OTA_CHAR1_LEN];
         tmos_memcpy(newValue, pValue, len);
         PRINT("MODEGROUP1 ChangeCB CHAR5 (氛囲灯模式).. \n");
-        
+
         frame.payload.run_mode = (AmbientLightMode)(newValue[0] & 0x03);
         MODEGROUP1Char5[0] = frame.payload.run_mode;
         PRINT("frame.payload.run_mode.. \n");
-        // 回复车机
         MODEGROUP1_Char5Notify(pValue, len);
         ModeControl_SaveState();
-        notify_state2_sync_snapshot(0x01);
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
         PRINT("frame.payload.run_mode:%d,MODEGROUP1Char5[0]:%d\n", frame.payload.run_mode, MODEGROUP1Char5[0]);
         break;
         }
@@ -3612,14 +3630,14 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         uint8_t newValue[OTA_CHAR1_LEN];
         tmos_memcpy(newValue, pValue, len);
         PRINT("MODEGROUP1 ChangeCB CHAR7 (光效方向).. \n");
-        
+
         frame.payload.light_dir = (uint8_t)(newValue[0] & 0x03);
 
         MODEGROUP1Char7[0] = frame.payload.light_dir;
-        // 回复车机
         MODEGROUP1_Char7Notify(pValue, len);
         ModeControl_SaveState();
-        notify_state2_sync_snapshot(0x01);
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
         break;
         }
 
@@ -3628,13 +3646,13 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 uint8_t newValue[OTA_CHAR1_LEN];
         tmos_memcpy(newValue, pValue, len);
         PRINT("MODEGROUP1 ChangeCB CHAR9 (灯效选择).. \n");
-        
+
         frame.payload.color_mode = (LightEffect)(newValue[0] & 0x07);
         MODEGROUP1Char9[0] = frame.payload.color_mode;
-        // 回复车机
         MODEGROUP1_Char9Notify(pValue, len);
         ModeControl_SaveState();
-        notify_state2_sync_snapshot(0x01);
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
         break;
 
 
@@ -3676,7 +3694,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         
         MODEGROUP1_Char11Notify(MODEGROUP1Char11, 18);
         ModeControl_SaveState();
-        notify_state2_sync_snapshot(0x01);
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
 
         break;
     }
@@ -3694,12 +3713,13 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         // 回复车机
         MODEGROUP1_Char13Notify(pValue, len);
         ModeControl_SaveState();
-        notify_state2_sync_snapshot(0x01);
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
 
         break;
 
 
-    }
+        }
 
     case MODEGROUP1_CHAR15: // 0x0014 - 亮度调整（0-100）
     {
@@ -3737,7 +3757,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         // 回复车机
         MODEGROUP1_Char15Notify(MODEGROUP1Char15, 1);
         ModeControl_SaveState();
-        notify_state2_sync_snapshot(0x01);
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
 
 
         break;

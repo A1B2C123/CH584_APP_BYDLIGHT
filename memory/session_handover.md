@@ -12,7 +12,7 @@ type: project
 
 ## 1. Project Identity
 
-BYD pickup ambient light (拾音氛围灯) firmware — CH584 RISC-V MCU, 25 WS2812 LEDs, 6-key capacitive touch bar (SG3259M), BLE 5.x.
+BYD pickup ambient light (拾音氛围灯) firmware — CH584 RISC-V MCU, 25 WS2812B RGB 灯珠, 6-key capacitive touch bar (SG3259M), BLE 5.x.
 
 Key files: `APP/touch_crypto.c`, `APP/touch_security_proto.c`, `APP/peripheral.c`, `APP/touch_proto.c`, `APP/touch_utils.c`
 Crypto library: Intel TinyCrypt at `Enc/` (ecc.c, ecc_dh.c, ecc_dsa.c, sha256.c, hmac.c, aes_encrypt.c)
