@@ -125,6 +125,7 @@ extern bStatus_t MODESTATE1_GetParameter(uint8_t param, void *value);
 extern bStatus_t MODESTATE1_Notify_CHAR1(uint16_t connHandle, attHandleValueNoti_t *pNoti);
 
 extern bStatus_t MODESTATE1_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *pNoti);
+extern uint16_t MODESTATE1_GetChar1NotifyCfg(uint16_t connHandle);
 extern uint16_t MODESTATE1_GetChar3NotifyCfg(uint16_t connHandle);
 /*********************************************************************
 *********************************************************************/

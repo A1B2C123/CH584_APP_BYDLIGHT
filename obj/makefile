@@ -54,8 +54,12 @@ BackupUpgrade_OTA.siz \
 # All Target
 all: 
 	$(MAKE) --no-print-directory main-build 
+	$(MAKE) --no-print-directory post-build 
 
 main-build: BackupUpgrade_OTA.elf secondary-outputs
+
+post-build: 
+	riscv-wch-elf-objcopy -O binary --change-addresses -0x4000 BackupUpgrade_OTA.elf BackupUpgrade_OTA.bin.tmp && dd if=/dev/zero bs=16384 count=1 of=BackupUpgrade_OTA.bin 2>/dev/null && dd if=BackupUpgrade_OTA.bin.tmp of=BackupUpgrade_OTA.bin bs=1 seek=16384 conv=notrunc 2>/dev/null && rm -f BackupUpgrade_OTA.bin.tmp
 
 # Tool invocations
 BackupUpgrade_OTA.elf: $(OBJS) $(USER_OBJS_ESCAPE)

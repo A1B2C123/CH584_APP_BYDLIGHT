@@ -6,9 +6,9 @@ type: project
 
 # Session Handover — BYD Ambient Light Crypto Protocol Debugging
 
-**Date:** 2026-05-09
-**Branch:** `11` (or current)
-**Firmware:** `1.4.3.20260505`
+**Date:** 2026-05-21
+**Branch:** `123`
+**Firmware:** `1.4.7.20260520`
 
 ## 1. Project Identity
 
@@ -317,10 +317,33 @@ Hardware/
   ble+通用加密部分协议++.pdf      — Generic encryption protocol (22 pages)
 ```
 
-## 11. Immediate Next Steps
+## 11. Recent Changes (2026-05-21)
 
-1. **Uncomment connection parameter update** in peripheral.c line 1734 — prevents SUPERVISION timeout
-2. **Re-apply bug fixes** (DER sign-bit, GCM length block) from bug list above
-3. **Test with car** sending 65B uncompressed GW pubkey, device replying 65B uncompressed DEV_EPH pubkey
-4. Verify SHARED_SECRET and k_enc match between car and device logs
-5. Once handshake works, test touch event encryption (AES-256-GCM)
+### State2 Notify 延迟批量优化
+- CHAR 写入后延迟 50ms 发送 State2 快照，连续写入合并为 1 次
+- 新增 `STATE2_DEFERRED_SYNC_EVT` 事件和 `g_state2DeferredPending` 标志（volatile）
+- 避免 notify 拥塞（原来连续写 6 个 CHAR = 12 个 notify 包，现在 = 7 个）
+
+### Notify 热路径 .highcode 优化
+- `MODESTATE1_Char3Notify`、`modegroup1_notify_by_which`、`notify_state2_sync_snapshot` 放入 RAM
+- 减少 flash 访问延迟
+
+### OTA 打包
+- 左右侧灯 BIN 打包成 zip（A/B 分区 + Config.xml）
+- ModelID: LEFT=0x780B73, RIGHT=0x167501
+- 新增 `ota-package` skill
+
+### 全局 Agent 体系
+- 5 个全局 agent：reviewer、tester、reader、helper、software-engineer
+- Agent 按需读取 skill 文件获取规则（Skill = 规则文档，Agent = 执行者）
+- c-review skill 被 reviewer agent 读取，build-verify skill 被 tester agent 读取
+
+### 术语修正
+- WS2812 → WS2812B
+- LED → RGB 灯珠
+
+## 12. Immediate Next Steps
+
+1. **滑动触摸条硬件验证**：方案B v2 + 增量触发修复，需编译烧录验证实际手感
+2. **SG3259M灵敏度调优**：如抖动问题仍严重，可通过0x41~0x46寄存器降低灵敏度
+3. **State2 notify 优化验证**：确认 50ms 延迟对车机端无感知影响

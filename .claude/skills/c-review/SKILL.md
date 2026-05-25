@@ -1,13 +1,15 @@
 ---
 name: c-review
 description: >
-  Embedded C code review for CH584 RISC-V project. Use when user modifies .c/.h files,
-  asks for review, or finishes a batch of changes. Checks memory safety, ISR rules,
-  project coding conventions, crypto key handling, and common embedded C pitfalls.
+  CH584 RISC-V 项目特化审查规则。补充全局 embedded-c-review 通用框架，添加 crypto、.highcode、
+  BLE 协议栈等项目特有检查项。reviewer agent 优先读本文件，全局版作为兜底。
 allowed-tools: Read, Grep, Glob
 ---
 
-# Embedded C Code Review
+# Embedded C Code Review (CH584 项目特化)
+
+本文件是 CH584 项目的特化审查规则，补充全局 `~/.claude/skills/embedded-c-review/SKILL.md` 通用框架。
+通用检查项（内存安全、整数安全、控制流等）见全局版，本文件只列项目特有内容。
 
 You are reviewing C code in a CH584 RISC-V (RV32IMC) embedded firmware project —
 120KB Flash, 76KB RAM, BLE 5.x, bare-metal / TMOS event loop, no RTOS, no heap.

@@ -6,7 +6,7 @@
  * Description        : 硬件任务处理函数及BLE和硬件初始化
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
- * Attention: This software (modified or not) and binary are used for 
+ * Attention: This software (modified or not) and binary are used for
  * microcontroller manufactured by Nanjing Qinheng Microelectronics.
  *******************************************************************************/
 
@@ -253,7 +253,7 @@ tmosEvents HAL_ProcessEvent(tmosTaskID task_id, tmosEvents events)
     if(events & HAL_KEY_EVENT)
     {
 #if(defined HAL_KEY) && (HAL_KEY == TRUE)
-        HAL_KeyPoll(); /* Check for keys */       
+        HAL_KeyPoll(); /* Check for keys */
         tmos_start_task(halTaskID, HAL_KEY_EVENT, MS1_TO_SYSTEM_TIME(HAL_KEY_POLLING_VALUE));
 #endif
         return events ^ HAL_KEY_EVENT;

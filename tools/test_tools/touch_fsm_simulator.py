@@ -77,6 +77,7 @@ class TouchFSM:
     lock_timer: int = 0
     cooldown: int = 0
     dclick_pending_release: int = 0
+    press_moved: int = 0   # 按压期间是否发生过位置变化（排除短滑误触双击）
 
     def process(self, kv):
         op = Op.NONE
@@ -108,6 +109,7 @@ class TouchFSM:
                     self.last_pos = pos
                     self.max_pos = pos
                     self.min_pos = pos
+                    self.press_moved = 0
                     self.timer = 0
             elif self.long_locked:
                 self.lock_timer += 1
@@ -152,6 +154,7 @@ class TouchFSM:
                             self.last_pos = pos
                             if pos > self.max_pos: self.max_pos = pos
                             if pos < self.min_pos: self.min_pos = pos
+                            if pos != self.start_pos: self.press_moved = 1
                     else:
                         self.debounce_pos = pos
                         self.debounce_cnt = 1
@@ -220,7 +223,7 @@ class TouchFSM:
                 if pos2:
                     diff = pos2 - self.start_pos
                     adiff = abs(diff)
-                    if adiff <= 4:
+                    if adiff <= 4 and not self.press_moved:
                         op = Op.DCLICK
                         self.state = ST_IDLE
                         self.dclick_pending_release = 1
@@ -351,14 +354,26 @@ def make_tests():
         []))  # 抖动被完全过滤
 
     # --- 快速双击 + 滑动混合 ---
-    tests.append(TC("T13-滑动后快速双击", "滑动完成→松手→220ms内快速双击",
+    # 滑动触发意味着 press_moved=1，不再允许双击（有位移的操作不是双击）
+    tests.append(TC("T13-滑动后不再触发双击", "滑动完成→松手→220ms内再按，因press_moved=1不触发DCLICK",
         [(10, pos_to_key(3)),
-         (15, pos_to_key(4)),   # SLIDE
+         (15, pos_to_key(4)),   # SLIDE, press_moved=1
          (3, 0),                # 松手
          (8, 0),                # RELEASE中
-         (8, pos_to_key(3)),    # 220ms内再按
+         (8, pos_to_key(3)),    # 220ms内再按，但press_moved=1阻止DCLICK
          (3, 0), (25, 0)],
-        [Op.SLIDE, Op.DCLICK]))
+        [Op.SLIDE]))
+
+    # --- 快速短滑误触双击修复 ---
+    # pos3(fine=6) → 双键中点(fine=7)：仅1半步位移，不触发SLIDE，但press_moved=1阻止DCLICK
+    tests.append(TC("T13b-快速短滑不误触双击", "快速短滑(仅1半步，不触发SLIDE)→松手→再按，press_moved=1阻止DCLICK",
+        [(5, pos_to_key(3)),     # 短按pos3，进入PRESS
+         (5, pos_to_dual_key(3,4)),  # 快速移到双键中点(1半步)，debounce_cnt=2确认，press_moved=1，但delta=1<2不触发SLIDE
+         (3, 0),                 # 松手
+         (8, 0),                 # RELEASE中
+         (8, pos_to_key(3)),     # 220ms内再按pos3
+         (3, 0), (25, 0)],
+        []))  # press_moved=1阻止DCLICK，无SLIDE（位移不足），无事件
 
     # --- 边界测试：599ms不触发长按 ---
     tests.append(TC("T14-599ms不触发长按", "差1ms不到阈值",

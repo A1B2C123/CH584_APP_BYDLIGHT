@@ -228,6 +228,7 @@ static uint8_t g_modegroup1FanoutIndex = 0;
 static uint8_t g_modegroup1FanoutActive = 0;
 static uint8_t g_modegroup1FanoutDirty = 0;
 static uint8_t g_connectSyncSent = 0;
+static uint8_t g_connectChar1SyncSent = 0;
 static uint16_t g_connectSyncCheckCnt = 0;
 static volatile uint8_t g_state2DeferredPending = 0; /* Written in GATT callback, read in TMOS event handler - MUST be volatile */
 // GAP - SCAN RSP data (max size = 31 bytes)
@@ -1502,25 +1503,50 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
     if(events & BYD_STATE2_CONNECT_SYNC_EVT)
     {
 #if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
-        if(peripheralConnList.connHandle != INVALID_CONNHANDLE && !g_connectSyncSent)
+        uint8_t needRetry = 0u;
+        if(peripheralConnList.connHandle != INVALID_CONNHANDLE)
         {
-            uint16_t cccd = MODESTATE1_GetChar3NotifyCfg(peripheralConnList.connHandle);
-            if(cccd & GATT_CLIENT_CFG_NOTIFY)
+            /* CHAR3 (State2 sync) CCCD polling */
+            if(!g_connectSyncSent)
             {
-                BYD_TLOG_STATE2("State2 connect notify: CHAR3 CCCD ready, send one full sync\n");
-                /* Connect-time requirement: only one full State2 notify (0x0018), no 6-param fanout. */
-                notify_state2_sync_snapshot(0x00);
-                g_connectSyncSent = 1u;
-            }
-            else
-            {
-                g_connectSyncCheckCnt++;
-                if((g_connectSyncCheckCnt <= 5u) || ((g_connectSyncCheckCnt % 20u) == 0u))
+                uint16_t cccd = MODESTATE1_GetChar3NotifyCfg(peripheralConnList.connHandle);
+                if(cccd & GATT_CLIENT_CFG_NOTIFY)
                 {
-                    BYD_TLOG_STATE2("State2 connect notify wait CCCD: cfg=0x%04X try=%u\n",
-                          (unsigned)cccd,
-                          (unsigned)g_connectSyncCheckCnt);
+                    BYD_TLOG_STATE2("State2 connect notify: CHAR3 CCCD ready, send one full sync\n");
+                    /* Connect-time requirement: only one full State2 notify (0x0018), no 6-param fanout. */
+                    notify_state2_sync_snapshot(0x00);
+                    g_connectSyncSent = 1u;
                 }
+                else
+                {
+                    g_connectSyncCheckCnt++;
+                    if((g_connectSyncCheckCnt <= 5u) || ((g_connectSyncCheckCnt % 20u) == 0u))
+                    {
+                        BYD_TLOG_STATE2("State2 connect notify wait CCCD: cfg=0x%04X try=%u\n",
+                              (unsigned)cccd,
+                              (unsigned)g_connectSyncCheckCnt);
+                    }
+                    needRetry = 1u;
+                }
+            }
+            /* CHAR1 (Virtual Button) CCCD polling */
+            if(!g_connectChar1SyncSent)
+            {
+                uint16_t cccd1 = MODESTATE1_GetChar1NotifyCfg(peripheralConnList.connHandle);
+                if(cccd1 & GATT_CLIENT_CFG_NOTIFY)
+                {
+                    uint8_t vb = frame.payload.sleep_switch & 0x01;
+                    MODESTATE1_Char1Notify(&vb, 1);
+                    g_connectChar1SyncSent = 1u;
+                    BYD_TLOG_STATE2("CHAR1 connect sync: CCCD ready, sent sleep_switch=%u\n", (unsigned)vb);
+                }
+                else
+                {
+                    needRetry = 1u;
+                }
+            }
+            if(needRetry)
+            {
                 tmos_start_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT, BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS);
             }
         }
@@ -1769,6 +1795,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
             refresh_state2_read_cache(0x00);
             /* 连接后等待 0x0018 CCCD 就绪，再单次发送全量同步。 */
             g_connectSyncSent = 0u;
+            g_connectChar1SyncSent = 0u;
             g_connectSyncCheckCnt = 0u;
             tmos_start_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT, BYD_STATE2_CONNECT_SYNC_DELAY_MS);
 #if (BYD_TOUCH_CRYPTO_ENABLE)
@@ -1830,6 +1857,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
              tmos_stop_task(Peripheral_TaskID, SBP_PERIODIC_EVT);
              tmos_stop_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT);
              g_connectSyncSent = 0u;
+             g_connectChar1SyncSent = 0u;
              g_connectSyncCheckCnt = 0u;
 
             PRINT("Disconnected..\n");
@@ -2670,6 +2698,7 @@ static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len)
         tmos_memcpy(noti.pValue, pValue, noti.len);
         if(MODESTATE1_Notify_CHAR1(peripheralConnList.connHandle, &noti) != SUCCESS)
         {
+            BYD_TLOG_STATE2("CHAR1 notify failed (CCCD not subscribed?)\n");
             GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
         }
     }

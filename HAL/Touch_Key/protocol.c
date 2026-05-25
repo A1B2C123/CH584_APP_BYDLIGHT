@@ -35,6 +35,7 @@ static uint8_t     slide_cooldown = 0;   /* 滑动冷却：防止抖动重复触
 static uint8_t     debounce_pos = 0;
 static uint8_t     debounce_cnt = 0;
 static uint8_t     release_cnt = 0;
+static uint8_t     press_moved = 0;   /* 按压期间是否发生过位置变化（排除短滑误触双击） */
 static uint8_t     long_locked = 0;
 static uint16_t    lock_timer  = 0;
 static uint8_t     cooldown    = 0;
@@ -186,6 +187,7 @@ uint8_t Touch_Process(uint8_t key_val)
                     last_pos      = pos;
                     max_pos       = pos;
                     min_pos       = pos;
+                    press_moved   = 0;
                     timer         = 0;
                 }
             }
@@ -268,6 +270,7 @@ uint8_t Touch_Process(uint8_t key_val)
                             last_pos = pos;
                             if(pos > max_pos) max_pos = pos;
                             if(pos < min_pos) min_pos = pos;
+                            if(pos != start_pos) press_moved = 1;
                         }
                     }
                     else
@@ -367,7 +370,7 @@ uint8_t Touch_Process(uint8_t key_val)
                     int8_t  diff  = (int8_t)pos2 - (int8_t)start_pos;
                     uint8_t adiff = (diff < 0) ? (uint8_t)(-diff) : (uint8_t)diff;
 
-                    if(adiff <= 4u)   /* 偏差≤2个物理键 */
+                    if(adiff <= 4u && !press_moved)   /* 偏差≤2个物理键 且 第一次按压无位移 */
                     {
                         op = OP_DCLICK;
                         state = ST_IDLE;

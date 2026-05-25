@@ -111,6 +111,7 @@ int main(void)
 	  //app?��?????��????擦撒擦撒吃撒擦拭
 //	  SwitchImageFlag(0xff);
     Main_Circulation();
+    
 }
 
 /******************************** endfile @ main ******************************/

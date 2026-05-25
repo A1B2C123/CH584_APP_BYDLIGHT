@@ -48,7 +48,7 @@
 
 BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812B RGB 灯珠, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.4.7.20260520`.
+Firmware version: `1.4.8.20260522`.
 
 ## Build
 
@@ -68,7 +68,7 @@ To add a new C file, register it in the corresponding `obj/<subdir>/subdir.mk`.
 cd obj && make clean && make -j$(nproc) all
 ```
 
-Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.lst` → `.siz`
+Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.bin` (post-build) → `.lst` → `.siz`
 
 ### Test tools (`tools/`)
 
@@ -85,29 +85,63 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.lst` → `.siz`
 | `utils/build_check.ps1` | PowerShell构建验证 |
 | `utils/crypto_vector_test.ps1` | 加密向量测试 |
 
-### Agents (`.claude/agents/`)
+### PDF文档读取（`Hardware/pdf_cache/`）
 
-| Agent | 职责 | 调用示例 |
-|-------|------|----------|
-| `tester` | 跑用户指定的测试 | "跑一下协议测试"、"跑全部测试" |
-| `debugger` | 调试分析（崩溃、日志、内存问题） | "分析这个core dump"、"BLE连接失败了" |
-| `reviewer` | 代码审查、验收 | "审查这个PR"、"验收这个改动" |
-| `helper` | 杂活（查资料、解释概念、格式转换） | "帮我查一下ECDH的原理"、"转换这个十六进制" |
+硬件PDF文档（原理图、协议规范、datasheet）提取后的.md缓存存放位置。
 
-**使用方式**:
+**读取流程：**
+1. 检查 `Hardware/pdf_cache/<pdf_name>.md` 是否存在
+2. 存在 → 直接读取.md（快速，不耗token）
+3. 不存在 → 用 `tools/pdf_to_images.py` 转PNG → reader agent视觉读取 → 保存到 `Hardware/pdf_cache/`
+
+**缓存文件列表：**
+
+| 缓存文件 | 原PDF | 内容 |
+|---------|-------|------|
+| `byd_ota_加水印_加水印.md` | `byd_ota_加水印_加水印.pdf` | BYD OTA下载服务规范 V2.1 |
+| `ble_通用加密部分协议.md` | `ble+通用加密部分协议++.pdf` | BLE通用加密协议（ECDH/ECDSA/HKDF/AES-GCM，含Kotlin参考代码） |
+| `BYD_RGB_MCU.md` | `BYD RGB MCU(1).pdf` | BYD RGB原理图（电源/LDO/CH584F/触摸/MIC/升压/灯珠） |
+| `SG3259M_触摸芯片.md` | `SG3259M SOP16 十键触摸芯片（多按键模式）.pdf` | SG3259M触摸芯片datasheet（I2C/灵敏度/寄存器） |
+| `5050幻彩灯珠.md` | `玖玖玖光电5050幻彩-四脚Y.pdf` | WS2812B 5050灯珠datasheet（时序GRB编码） |
+| `拾音氛围灯_BLE_协议.md` | `拾音氛围灯+BLE+协议 (1).pdf` | 拾音氛围灯完整BLE协议（GATT服务/触摸事件/加密帧） |
+
+**转图片工具：**
 ```bash
-# 调用agent
-claude agent run tester "跑触摸状态机测试"
-claude agent run debugger "分析这个崩溃日志"
-claude agent run reviewer "审查protocol.c的改动"
-claude agent run helper "解释一下AES-GCM的IV和TAG"
+python tools/pdf_to_images.py "<pdf_path>" [output_dir] [dpi]
 ```
 
-**agent特点**:
-- **tester**: 后台运行，不阻塞主流程；只跑用户指定的测试
-- **debugger**: 独立上下文，多步骤分析；查阅.map/.lst文件
-- **reviewer**: 综合判断，生成审查报告；调用c-review和build-verify skills
-- **helper**: 处理杂活，不做核心开发；查阅Hardware/目录文档
+### Agents（全局，`~/.claude/agents/`）
+
+| Agent | 职责 | 读取的 Skill |
+|-------|------|-------------|
+| `reader` | 读一切资料（外部文档 + 项目源码），输出结构化信息 | mimo-v2.5 自带视觉，直接读 PDF/图片 |
+| `software-engineer` | 读项目代码 + 出设计方案，不写实现代码 | 项目 `CLAUDE.md`（内存布局、编码约定、功能宏） |
+| `reviewer` | 代码审查 + 验收（静态分析） | 项目 `.claude/skills/c-review/SKILL.md`（优先），全局 `~/.claude/skills/embedded-c-review/SKILL.md`（兜底） |
+| `tester` | 编译 + 测试 + OTA 打包 | `.claude/skills/build-verify/SKILL.md` + `ota-package/SKILL.md` |
+| `debugger` | 运行时风险分析（动态分析） | 项目 `CLAUDE.md` + `.map` + `.lst` |
+| `helper` | 格式转换、协议帧解析、时序计算、脚本生成 | — |
+
+**架构模式**：Agent 按需读取 Skill 文件获取规则，不在 prompt 中硬编码。Skill = 规则文档，Agent = 执行者。
+**开发工作流**：见 `memory/workflow_embedded_dev.md`，8 阶段完整流程可按场景裁剪。
+
+### Skills（项目级，`.claude/skills/`）
+
+| Skill | 用途 | 被谁读取 |
+|-------|------|----------|
+| `c-review` | CH584 项目特化审查规则（crypto、.highcode、volatile） | `reviewer` agent |
+| `build-verify` | 编译验证规则（工具链查找、构建、错误解析） | `tester` agent |
+| `ota-package` | OTA 固件打包（BYD zip 格式） | `tester` agent + 主对话 |
+
+### Skills（全局，`~/.claude/skills/`）
+
+| Skill | 用途 | 说明 |
+|-------|------|------|
+| `embedded-c-review` | 通用嵌入式 C 审查框架 | 项目无 c-review 时的兜底，RTOS 相关节为可选 |
+| `init-claude-md` | 为新项目生成 CLAUDE.md | 新项目初始化时使用 |
+| `brainstorming` | 头脑风暴，将想法细化为设计 | 创意/设计阶段使用 |
+| `planning-with-files-zh` | Manus 风格文件规划 | 复杂多步骤任务规划 |
+| `goal` | 持久化长期目标 | 跨会话的长期目标跟踪 |
+| `pdf-vision-reader` | PDF 视觉分析 | 备用，reader agent 已用 mimo-v2.5 自带视觉 |
 
 ### HUD状态栏 (Claude HUD)
 
@@ -198,6 +232,7 @@ Total RAM used: ~28KB / 76KB (37%). Stack space: ~48KB.
 | `Startup/` | RISC-V startup assembly (`startup_CH585.S`) |
 | `ThirdParty/mbedtls/` | mbedTLS 3.6.6 (disabled via `BYD_TOUCH_MBEDTLS_ENABLE=0`) |
 | `Hardware/` | 参考文档：原理图、协议规范PDF、BLE连接图、芯片datasheet |
+| `Hardware/pdf_cache/` | PDF提取后的.md缓存文件，避免重复读取PDF |
 | `tools/` | PC端测试工具：BLE加密握手、协议帧生成、LED时序计算、状态机模拟 |
 
 ### Key files in APP/
@@ -216,7 +251,7 @@ Total RAM used: ~28KB / 76KB (37%). Stack space: ~48KB.
 ### BLE GATT services
 
 - **ModeGroup1** (0x3004): 20 characteristics for lighting mode/color/brightness
-- **ModeState1** (0x300B): Char3 (0x0018) = State2 sync for left-right light sync
+- **ModeState1** (0x300B): Char1 (0x0017) = Virtual Button (sleep_switch), Char3 (0x0018) = State2 sync for left-right light sync
 - **Event Service** (0x3004): Char1 (0x0021) = crypto handshake RX, Char3 (0x0022) = encrypted touch event TX
 - **OTA Service** (0x3004): Char1 (0x200C) = OTA data RX, Char2 (0x200D) = OTA response TX
 - **Device Info** (0x180A): manufacturer, model, firmware rev, serial
@@ -241,7 +276,7 @@ BYD_TOUCH_AES_GCM_ENABLE=1        (1=AES-256-GCM, 0=AES-128-ECB)
 ### Hardware feature switches
 
 ```
-BYD_AMBIENT_RIGHT_SIDE=0           (0=left/Model 0x780B73, 1=right/Model 0x167501)
+BYD_AMBIENT_RIGHT_SIDE=1           (0=left/Model 0x780B73, 1=right/Model 0x167501)
 BYD_RGB_LED_TYPE=0                 (0=WS2812B/5050, 1=SK6812/4020)
 BYD_STATE2_SYNC_NOTIFY_ENABLE=1    (connect时主动推送全状态同步)
 BYD_STATE_PERSIST_ENABLE=1         (DataFlash持久化灯光状态)
@@ -284,7 +319,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-20）
+## Current Status（截至 2026-05-22）
 
 ### 已完成
 
@@ -310,6 +345,16 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
   - 位置去抖从 2tick(20ms) 加强到 `PRESS_POS_DEBOUNCE=3tick`(30ms)
   - 修复抖动重复触发：位置边缘抖动距离 < 阈值被过滤
   - 修复步数放大：跳变只报告本次增量而非累计位移
+- **快速短滑误触双击修复**：新增 `press_moved` 标志追踪按压期间位置变化
+  - ST_PRESS 中 `last_pos != start_pos` 时置 `press_moved=1`
+  - ST_RELEASE 双击条件增加 `!press_moved`，有位移的操作不判为双击
+  - Python 模拟器 32 个测试用例全部通过（含新增 T13b 快速短滑场景）
+- **State2 notify 延迟批量优化**：CHAR 写入后延迟 50ms 发送 State2 快照，连续写入合并为 1 次，避免 notify 拥塞
+- **notify 热路径 .highcode 优化**：`MODESTATE1_Char3Notify`/`modegroup1_notify_by_which`/`notify_state2_sync_snapshot` 放入 RAM
+- **OTA 打包**：左右侧灯 BIN 打包成 zip（A/B 分区 + Config.xml），已验证
+- **全局 Agent 体系**：reviewer/tester/reader/helper/software-engineer/debugger 六个全局 agent，按需读取 skill 文件获取规则
+- **CLAUDE.md 术语修正**：WS2812 → WS2812B，LED → RGB 灯珠
+- **虚拟按键 (CHAR1) CCCD 轮询修复**：借鉴 CHAR3 的 `BYD_STATE2_CONNECT_SYNC_EVT` 轮询机制，为 CHAR1 增加 CCCD 检查 + 主动推送当前状态。新增 `MODESTATE1_GetChar1NotifyCfg` 函数，CHAR1 notify 失败加日志。手机 APP 验证 notify 回复正常
 
 ### ECC 握手性能（.highcode 优化后）
 
@@ -323,15 +368,23 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
-无。所有改动已提交到分支 `123`（`701f9c0`）。
+- `protocol.c`：新增 `press_moved` 标志修复快速短滑误触双击
+- `touch_fsm_simulator.py`：同步 press_moved 逻辑，新增 T13b 测试用例
+- `.cproject`：Post-build step 自动生成 .bin（0x4000 地址偏移）
+- `CLAUDE.md`：版本号更新、Build 输出说明
+- `.claude/skills/ota-package/SKILL.md`：打包流程更新（自动读取代码、输出路径）
+- `memory/postbuild_bin_generation.md`：post-build 配置记录
+- `Profile/modestate1_service.c`：新增 `MODESTATE1_GetChar1NotifyCfg` 函数
+- `Profile/include/modestate1_service.h`：新增 `GetChar1NotifyCfg` 声明
+- `APP/peripheral.c`：CHAR1 CCCD 轮询逻辑 + `g_connectChar1SyncSent` 变量 + CHAR1 notify 失败日志
 
 ### 已知问题
 
+- **虚拟按键 (CHAR1 0x0017) 车机 CCCD 订阅问题**：已为 CHAR1 增加连接时 CCCD 轮询机制（借鉴 CHAR3），手机 APP 验证 notify 回复正常。待车机实际验证：若车机未订阅 CHAR1 CCCD，日志会持续打印等待（类似 CHAR3 的重试日志）
 - **ECDSA 缓存偶发失效**：加 `volatile` 后待验证，如仍复现需进一步排查（可能是 BLE DMA 或栈溢出）
 - **断连后设备不广播**：握手成功 → 断连 → 长时间 "Device not found"，原因待查（可能与 BLE 协议栈状态有关）
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v2 + 增量触发修复，需编译烧录验证实际手感
+- **滑动触摸条硬件验证**：方案B v2 + press_moved 修复，需编译烧录验证实际手感
 - **SG3259M灵敏度调优**：如抖动问题仍严重，可通过0x41~0x46寄存器降低灵敏度（CT电容调整）
-- **打包配置**：确认车机打包所需的 XML 清单文件内容

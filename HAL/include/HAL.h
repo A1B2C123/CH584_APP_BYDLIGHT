@@ -6,7 +6,7 @@
  * Description        :
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
- * Attention: This software (modified or not) and binary are used for 
+ * Attention: This software (modified or not) and binary are used for
  * microcontroller manufactured by Nanjing Qinheng Microelectronics.
  *******************************************************************************/
 
@@ -34,8 +34,8 @@ typedef struct _SETRGBCOLOR_
 {
 	uint8_t		SET_R_Color;	//AudioCore????mute
 	uint8_t	 	SET_G_Color;	//Source???????step??С?????32
-	uint8_t	 	SET_B_Color;		//Sink???????step??С?????32	
-	
+	uint8_t	 	SET_B_Color;		//Sink???????step??С?????32
+
 }SETRGBCOLOR;
 
 // 周期性更新灯效

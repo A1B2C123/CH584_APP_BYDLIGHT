@@ -483,6 +483,11 @@ bStatus_t MODESTATE1_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *pNo
     return bleIncorrectMode;
 }
 
+uint16_t MODESTATE1_GetChar1NotifyCfg(uint16_t connHandle)
+{
+    return GATTServApp_ReadCharCfg(connHandle, MODESTATE1Char1Config);
+}
+
 uint16_t MODESTATE1_GetChar3NotifyCfg(uint16_t connHandle)
 {
     return GATTServApp_ReadCharCfg(connHandle, MODESTATE1Char3Config);
