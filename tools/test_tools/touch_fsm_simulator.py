@@ -183,6 +183,7 @@ class TouchFSM:
                     pass
                 elif diff != 0 and self.slide_cooldown == 0:
                     self.slide_cooldown = SLIDE_DEBOUNCE_TICKS
+                    self.press_moved = 1  # SLIDE触发即标记有位移，阻止后续DCLICK
                     if diff > 0:
                         self.slide_T = 0x01
                         self.slide_V = diff

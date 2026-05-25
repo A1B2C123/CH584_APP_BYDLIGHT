@@ -104,6 +104,7 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.bin` (post-build) → `.lst
 | `SG3259M_触摸芯片.md` | `SG3259M SOP16 十键触摸芯片（多按键模式）.pdf` | SG3259M触摸芯片datasheet（I2C/灵敏度/寄存器） |
 | `5050幻彩灯珠.md` | `玖玖玖光电5050幻彩-四脚Y.pdf` | WS2812B 5050灯珠datasheet（时序GRB编码） |
 | `拾音氛围灯_BLE_协议.md` | `拾音氛围灯+BLE+协议 (1).pdf` | 拾音氛围灯完整BLE协议（GATT服务/触摸事件/加密帧） |
+| `氛围灯同步参数定义.md` | `氛围灯同步参数定义.rtf` | 氛围灯同步参数定义（16B Payload：颜色/模式/亮度/RGB） |
 
 **转图片工具：**
 ```bash

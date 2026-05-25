@@ -299,6 +299,7 @@ uint8_t Touch_Process(uint8_t key_val)
                 {
                     slide_cooldown = SLIDE_DEBOUNCE_TICKS;
                     last_slide_pos = last_pos;  /* 更新锚点 */
+                    press_moved = 1;            /* SLIDE触发即标记有位移，阻止后续DCLICK */
 
                     if(diff > 0)
                     {
