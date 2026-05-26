@@ -1,0 +1,661 @@
+2026-05-26 19:43:44,440 Backend.test called: hello
+2026-05-26 19:44:02,925 Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\Lib\site-packages\webview\util.py", line 255, in _call
+    result = func(*func_params)
+             ^^^^^^^^^^^^^^^^^^
+  File "D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_APP_BYDLIGHT_V00_SRC\tools\test_tools\car_simulator\car_simulator.py", line 325, in scan
+    asyncio.run_coroutine_threadsafe(_scan(), self.loop)
+                                              ^^^^^^^^^
+AttributeError: 'Backend' object has no attribute 'loop'
+
+2026-05-26 19:44:27,657 Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\Lib\site-packages\webview\util.py", line 255, in _call
+    result = func(*func_params)
+             ^^^^^^^^^^^^^^^^^^
+  File "D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_APP_BYDLIGHT_V00_SRC\tools\test_tools\car_simulator\car_simulator.py", line 325, in scan
+    asyncio.run_coroutine_threadsafe(_scan(), self.loop)
+                                              ^^^^^^^^^
+AttributeError: 'Backend' object has no attribute 'loop'
+
+2026-05-26 19:44:39,959 Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\Lib\site-packages\webview\util.py", line 255, in _call
+    result = func(*func_params)
+             ^^^^^^^^^^^^^^^^^^
+  File "D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_APP_BYDLIGHT_V00_SRC\tools\test_tools\car_simulator\car_simulator.py", line 325, in scan
+    asyncio.run_coroutine_threadsafe(_scan(), self.loop)
+                                              ^^^^^^^^^
+AttributeError: 'Backend' object has no attribute 'loop'
+
+2026-05-26 19:48:40,370 Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\Lib\site-packages\webview\util.py", line 255, in _call
+    result = func(*func_params)
+             ^^^^^^^^^^^^^^^^^^
+  File "D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_APP_BYDLIGHT_V00_SRC\tools\test_tools\car_simulator\car_simulator.py", line 325, in scan
+    asyncio.run_coroutine_threadsafe(_scan(), self.loop)
+                                              ^^^^^^^^^
+AttributeError: 'Backend' object has no attribute 'loop'
+
+2026-05-26 19:51:47,551 scan(L) called
+2026-05-26 19:51:47,574 Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\Lib\site-packages\webview\util.py", line 255, in _call
+    result = func(*func_params)
+             ^^^^^^^^^^^^^^^^^^
+  File "D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_APP_BYDLIGHT_V00_SRC\tools\test_tools\car_simulator\car_simulator.py", line 329, in scan
+    asyncio.run_coroutine_threadsafe(_scan(), self.loop)
+                                              ^^^^^^^^^
+AttributeError: 'Backend' object has no attribute 'loop'
+
+2026-05-26 19:52:02,948 scan(L) called
+2026-05-26 19:52:02,950 Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python312\Lib\site-packages\webview\util.py", line 255, in _call
+    result = func(*func_params)
+             ^^^^^^^^^^^^^^^^^^
+  File "D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_APP_BYDLIGHT_V00_SRC\tools\test_tools\car_simulator\car_simulator.py", line 329, in scan
+    asyncio.run_coroutine_threadsafe(_scan(), self.loop)
+                                              ^^^^^^^^^
+AttributeError: 'Backend' object has no attribute 'loop'
+
+2026-05-26 19:55:09,039 Using proactor: IocpProactor
+2026-05-26 19:56:00,068 scan(L) called
+2026-05-26 19:56:00,072 scan(L) starting BleakScanner.discover...
+2026-05-26 19:56:00,384 Received 30:00:89:42:6B:31: ZXH_BA04_BA9B4200.
+2026-05-26 19:56:00,393 Received 0A:BB:46:CB:A1:04: .
+2026-05-26 19:56:00,393 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:56:00,393 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:56:00,494 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:56:00,499 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:56:00,513 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:56:00,616 Received 71:AB:37:36:77:F5: .
+2026-05-26 19:56:00,620 Received 71:AB:37:36:77:F5: .
+2026-05-26 19:56:00,623 Received 47:F6:B7:4C:69:AA: .
+2026-05-26 19:56:00,626 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:00,985 Received 0B:0E:CF:1E:30:B5: .
+2026-05-26 19:56:01,085 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:56:01,091 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:56:01,093 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:56:01,099 Received 0B:0E:CF:1E:30:B5: .
+2026-05-26 19:56:01,210 Received 0B:0E:CF:1E:30:B5: .
+2026-05-26 19:56:01,331 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:56:01,470 Received 34:BD:0A:81:47:F3: .
+2026-05-26 19:56:01,470 Received 10:FA:6A:AE:EA:6B: .
+2026-05-26 19:56:01,557 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:56:01,572 Received F1:22:01:10:F6:68: .
+2026-05-26 19:56:01,577 Received 16:CF:3B:8D:80:14: .
+2026-05-26 19:56:01,695 Received 4F:FF:B5:EB:6A:B1: .
+2026-05-26 19:56:01,701 Received 24:11:05:01:03:31: .
+2026-05-26 19:56:01,706 Received 24:11:05:01:03:31: XMLY Sky 5.
+2026-05-26 19:56:01,711 Received 02:44:63:65:4A:81: .
+2026-05-26 19:56:01,915 Received 02:44:63:65:4A:81: .
+2026-05-26 19:56:01,920 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:56:01,923 Received 37:35:DC:A6:1C:CF: .
+2026-05-26 19:56:02,035 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:56:02,037 Received 0A:BB:46:CB:A1:04: .
+2026-05-26 19:56:02,149 Received 0A:BB:46:CB:A1:04: .
+2026-05-26 19:56:02,165 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:56:02,170 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:02,269 Received 35:69:F9:49:30:84: .
+2026-05-26 19:56:02,274 Received 0B:0E:CF:1E:30:B5: .
+2026-05-26 19:56:02,278 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:02,281 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:56:02,288 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:56:02,294 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-26 19:56:02,384 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:02,388 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:56:02,395 Received 24:11:05:01:03:31: .
+2026-05-26 19:56:02,398 Received 24:11:05:01:03:31: XMLY Sky 5.
+2026-05-26 19:56:02,502 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:56:02,513 Received 10:FA:6A:AE:EA:6B: .
+2026-05-26 19:56:02,518 Received 02:44:63:65:4A:81: .
+2026-05-26 19:56:02,758 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:56:02,761 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:56:02,865 Received 0A:BB:46:CB:A1:04: .
+2026-05-26 19:56:02,878 Received 71:AB:37:36:77:F5: .
+2026-05-26 19:56:03,106 Received 0F:F7:E0:56:7B:DB: .
+2026-05-26 19:56:03,109 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:56:03,110 Received 0B:0E:CF:1E:30:B5: .
+2026-05-26 19:56:03,214 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:56:03,225 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:56:03,230 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:56:03,335 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:56:03,335 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:56:03,346 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:56:03,346 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:56:03,385 Received 37:35:DC:A6:1C:CF: .
+2026-05-26 19:56:03,446 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:03,455 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:56:03,455 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:56:03,566 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:56:03,569 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:56:03,586 Received 37:35:DC:A6:1C:CF: .
+2026-05-26 19:56:03,590 Received C8:24:70:D8:59:E1: .
+2026-05-26 19:56:03,593 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:56:03,684 Received 34:BD:0A:81:47:F3: .
+2026-05-26 19:56:03,688 Received 37:35:DC:A6:1C:CF: .
+2026-05-26 19:56:03,697 Received 0A:BB:46:CB:A1:04: .
+2026-05-26 19:56:03,700 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:56:03,798 Received 0A:BB:46:CB:A1:04: .
+2026-05-26 19:56:03,804 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:56:03,932 Received 02:44:63:65:4A:81: .
+2026-05-26 19:56:03,939 Received 66:55:37:3C:6E:7A: .
+2026-05-26 19:56:03,941 Received 66:55:37:3C:6E:7A: .
+2026-05-26 19:56:03,946 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:56:04,044 Received 63:D2:10:B2:1C:00: .
+2026-05-26 19:56:04,048 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:56:04,058 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:56:04,152 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:56:04,157 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:56:04,165 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:04,276 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:04,276 Received 63:D2:10:B2:1C:00: .
+2026-05-26 19:56:04,300 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-26 19:56:04,385 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:56:04,407 Received 63:D2:10:B2:1C:00: .
+2026-05-26 19:56:04,514 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:56:04,517 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:56:04,523 Received 37:35:DC:A6:1C:CF: .
+2026-05-26 19:56:04,625 Received 34:BD:0A:81:47:F3: .
+2026-05-26 19:56:04,625 Received 37:35:DC:A6:1C:CF: .
+2026-05-26 19:56:04,677 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:04,761 Received 02:44:63:65:4A:81: .
+2026-05-26 19:56:04,774 Received 63:D2:10:B2:1C:00: .
+2026-05-26 19:56:04,774 Received 63:D2:10:B2:1C:00: .
+2026-05-26 19:56:04,781 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:56:04,784 Received F8:4E:58:A3:8F:75: .
+2026-05-26 19:56:04,785 Received F8:4E:58:A3:8F:75: Samsung ZU9000 75 TV.
+2026-05-26 19:56:04,883 Received 71:AB:37:36:77:F5: .
+2026-05-26 19:56:04,886 Received 71:AB:37:36:77:F5: .
+2026-05-26 19:56:04,994 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:04,998 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:56:05,099 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:56:05,104 Received 3B:AC:21:18:1F:93: .
+2026-05-26 19:56:05,116 Received 0B:0E:CF:1E:30:B5: .
+2026-05-26 19:56:05,194 30 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-26 19:56:05,195 scan(L) found 30 devices
+2026-05-26 19:56:06,979 [L] [1] Connecting to DC:04:5A:31:59:FB...
+2026-05-26 19:56:07,042 Received 35:69:F9:49:30:84: .
+2026-05-26 19:56:07,053 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:56:07,054 2 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-26 19:56:07,054 Connecting to BLE device @ DC:04:5A:31:59:FB
+2026-05-26 19:56:07,215 getting services (service_cache_mode=None, cache_mode=None)...
+2026-05-26 19:56:07,269 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:fb, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-05-26 19:56:07,934 max_pdu_size_changed_handler: 508
+2026-05-26 19:56:08,754 DC:04:5A:31:59:FB: services changed
+2026-05-26 19:56:09,943 [L] [2] Connected! MTU=508
+2026-05-26 19:56:10,562 [L] [3] Subscribed to CHAR3 notify
+2026-05-26 19:56:11,065 [L] [4] Starting handshake...
+2026-05-26 19:56:12,610 [L] [5] Handshake complete!
+2026-05-26 19:56:13,241 [L] [6] Subscribed to State2 notify
+2026-05-26 19:56:13,819 Read Characteristic 0008 : bytearray(b'0x780B73')
+2026-05-26 19:56:13,819 [L] [7] Model ID: 0x780B73
+2026-05-26 19:56:13,822 [L] [8] Ready! Device: 0x780B73
+2026-05-26 19:56:18,168 set_run_mode(L, 1)
+2026-05-26 19:56:18,169 _write: side=L char=1c06 data=01
+2026-05-26 19:56:23,230 Backend.test called: hello
+2026-05-26 19:58:36,024 Using proactor: IocpProactor
+2026-05-26 19:58:51,693 scan(L) called
+2026-05-26 19:58:51,693 scan(L) starting BleakScanner.discover...
+2026-05-26 19:58:51,861 Received 24:11:05:01:03:31: .
+2026-05-26 19:58:51,869 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:58:51,961 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:58:51,971 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:51,975 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:52,078 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:52,081 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:58:52,083 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:52,199 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:58:52,356 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:58:52,370 Received 41:42:76:51:E4:99: .
+2026-05-26 19:58:52,447 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:58:52,456 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:58:52,460 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:58:52,554 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:58:52,567 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:58:52,579 Received 77:40:83:26:B4:80: .
+2026-05-26 19:58:52,670 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:58:52,674 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:58:52,675 Received 41:42:76:51:E4:99: .
+2026-05-26 19:58:52,679 Received 41:42:76:51:E4:99: LE-oraimo SpaceBox Max.
+2026-05-26 19:58:52,681 Received 02:76:9B:77:6C:7C: .
+2026-05-26 19:58:52,819 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:58:52,823 Received 1F:E7:77:19:6D:59: .
+2026-05-26 19:58:52,914 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:52,938 Received 24:11:05:01:03:31: .
+2026-05-26 19:58:52,940 Received 24:11:05:01:03:31: XMLY Sky 5.
+2026-05-26 19:58:53,024 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:53,029 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:58:53,049 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:58:53,059 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:53,139 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:58:53,153 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:53,171 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:58:53,259 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:58:53,276 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:58:53,279 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:58:53,393 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:58:53,500 Received F1:22:33:8F:07:35: .
+2026-05-26 19:58:53,504 Received 59:C8:2D:7D:77:D7: .
+2026-05-26 19:58:53,509 Received 59:C8:2D:7D:77:D7: .
+2026-05-26 19:58:53,647 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:58:53,654 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:53,749 Received 02:76:9B:77:6C:7C: .
+2026-05-26 19:58:53,784 Received 02:37:38:06:A4:8E: .
+2026-05-26 19:58:53,864 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:58:53,869 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:58:53,869 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:53,971 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:58:53,975 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:53,982 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:58:54,079 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:54,086 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:58:54,212 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:58:54,323 Received 24:11:05:01:03:31: .
+2026-05-26 19:58:54,324 Received 24:11:05:01:03:31: XMLY Sky 5.
+2026-05-26 19:58:54,330 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:54,334 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:58:54,566 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:58:54,687 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:58:54,689 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:58:54,692 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:58:54,697 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:54,800 Received E4:8E:DB:AE:F3:A6: .
+2026-05-26 19:58:54,803 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:58:54,806 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:54,829 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:58:54,919 Received DB:1C:A4:EC:F6:74: .
+2026-05-26 19:58:54,924 Received DB:1C:A4:EC:F6:74: Amazfit Balance.
+2026-05-26 19:58:55,030 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:58:55,166 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:58:55,268 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:58:55,274 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:58:55,284 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:55,395 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:55,399 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:58:55,630 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:58:55,634 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:58:55,634 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:58:55,745 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:58:55,873 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:58:55,997 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:58:56,215 Received 63:D2:10:B2:1C:00: .
+2026-05-26 19:58:56,227 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:58:56,230 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:58:56,330 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:58:56,354 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:58:56,450 Received 0F:F7:E0:56:7B:DB: .
+2026-05-26 19:58:56,467 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:58:56,572 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:58:56,574 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:58:56,685 Received 1F:E7:77:19:6D:59: .
+2026-05-26 19:58:56,687 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:58:56,695 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:58:56,780 24 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-26 19:58:56,780 scan(L) found 24 devices
+2026-05-26 19:59:06,742 scan(L) called
+2026-05-26 19:59:06,744 scan(L) starting BleakScanner.discover...
+2026-05-26 19:59:06,844 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:59:07,084 Received 1F:E7:77:19:6D:59: .
+2026-05-26 19:59:07,217 Received 24:11:05:01:03:31: .
+2026-05-26 19:59:07,314 Received 41:42:76:51:E4:99: .
+2026-05-26 19:59:07,316 Received 41:42:76:51:E4:99: LE-oraimo SpaceBox Max.
+2026-05-26 19:59:07,339 Received 19:08:7E:62:7F:6F: .
+2026-05-26 19:59:07,434 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:07,438 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:59:07,444 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:59:07,467 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:59:07,566 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:59:07,574 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:59:07,582 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:07,674 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:59:07,678 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:59:07,681 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:59:07,686 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:59:07,782 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:07,909 Received 24:11:05:01:03:31: .
+2026-05-26 19:59:07,914 Received 24:11:05:01:03:31: XMLY Sky 5.
+2026-05-26 19:59:08,024 Received C8:24:70:D8:59:E1: .
+2026-05-26 19:59:08,032 Received C8:24:70:D8:59:E1: EDIFIER BLE.
+2026-05-26 19:59:08,035 Received 02:37:38:06:A4:8E: .
+2026-05-26 19:59:08,162 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:59:08,167 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:59:08,262 Received 02:76:9B:77:6C:7C: .
+2026-05-26 19:59:08,266 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:59:08,273 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:59:08,276 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:08,381 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:59:08,394 Received F8:4E:58:A3:8F:75: .
+2026-05-26 19:59:08,396 Received F8:4E:58:A3:8F:75: Samsung ZU9000 75 TV.
+2026-05-26 19:59:08,406 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:59:08,412 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:59:08,414 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:59:08,414 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:59:08,414 Received 24:11:05:01:03:31: .
+2026-05-26 19:59:08,495 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:08,502 Received 0F:F7:E0:56:7B:DB: .
+2026-05-26 19:59:08,504 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:59:08,506 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:59:08,511 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:59:08,515 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:08,753 Received 02:37:38:06:A4:8E: .
+2026-05-26 19:59:08,985 Received 24:11:05:01:03:31: .
+2026-05-26 19:59:08,989 Received 24:11:05:01:03:31: XMLY Sky 5.
+2026-05-26 19:59:08,992 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:59:09,086 Received 02:76:9B:77:6C:7C: .
+2026-05-26 19:59:09,209 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-26 19:59:09,224 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:59:09,234 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:59:09,336 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 19:59:09,342 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:09,345 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:59:09,349 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:59:09,353 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:59:09,445 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:09,450 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:59:09,453 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:59:09,454 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:09,462 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:59:09,465 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:59:09,557 Received 0F:F7:E0:56:7B:DB: .
+2026-05-26 19:59:09,562 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:09,674 Received 02:37:38:06:A4:8E: .
+2026-05-26 19:59:09,684 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:59:09,795 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:59:09,816 Received 02:76:9B:77:6C:7C: .
+2026-05-26 19:59:09,915 Received 1F:E7:77:19:6D:59: .
+2026-05-26 19:59:10,032 Received 12:8C:0B:87:17:48: .
+2026-05-26 19:59:10,034 Received 12:8C:0B:87:17:48: .
+2026-05-26 19:59:10,057 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:10,162 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:59:10,198 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:59:10,287 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:59:10,287 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 19:59:10,296 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:10,384 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:59:10,394 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:59:10,504 Received 32:91:39:F0:DF:D1: .
+2026-05-26 19:59:10,504 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:10,532 Received E4:8E:DB:AE:F3:A6: .
+2026-05-26 19:59:10,534 Received E4:8E:DB:AE:F3:A6: .
+2026-05-26 19:59:10,537 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:59:10,635 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:59:10,740 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 19:59:10,874 Received 45:5D:6C:77:B2:78: .
+2026-05-26 19:59:10,876 Received 02:76:9B:77:6C:7C: .
+2026-05-26 19:59:10,978 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:59:10,986 Received F1:22:33:8F:07:35: .
+2026-05-26 19:59:11,106 Received 59:C8:2D:7D:77:D7: .
+2026-05-26 19:59:11,110 Received 59:C8:2D:7D:77:D7: .
+2026-05-26 19:59:11,113 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:59:11,217 Received 2C:05:74:EF:B3:13: .
+2026-05-26 19:59:11,217 Received DB:1C:A4:EC:F6:74: .
+2026-05-26 19:59:11,225 Received DB:1C:A4:EC:F6:74: Amazfit Balance.
+2026-05-26 19:59:11,225 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:59:11,457 Received 24:71:D2:4B:4A:62: .
+2026-05-26 19:59:11,464 Received 54:AE:BC:EB:9B:96: HALO-S1-26170016.
+2026-05-26 19:59:11,464 Received 54:AE:BC:EB:9B:96: .
+2026-05-26 19:59:11,692 Received 1F:E7:77:19:6D:59: .
+2026-05-26 19:59:11,804 28 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-26 19:59:11,805 scan(L) found 28 devices
+2026-05-26 19:59:13,542 [L] [1] Connecting to DC:04:5A:31:59:FB...
+2026-05-26 19:59:13,607 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:59:13,710 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 19:59:13,723 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:59:13,734 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-26 19:59:13,825 Received 12:8C:0B:87:17:48: .
+2026-05-26 19:59:13,828 Received 12:8C:0B:87:17:48: .
+2026-05-26 19:59:13,831 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 19:59:13,847 Received 0F:F7:E0:56:7B:DB: .
+2026-05-26 19:59:13,850 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:59:13,854 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 19:59:13,856 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:13,948 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 19:59:14,058 Received 10:74:A7:95:81:DC: .
+2026-05-26 19:59:14,176 Received F1:22:33:8F:07:35: .
+2026-05-26 19:59:14,193 Received DC:04:5A:31:59:FB: .
+2026-05-26 19:59:14,195 10 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-26 19:59:14,195 Connecting to BLE device @ DC:04:5A:31:59:FB
+2026-05-26 19:59:14,325 getting services (service_cache_mode=None, cache_mode=None)...
+2026-05-26 19:59:14,408 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:fb, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-05-26 19:59:14,997 max_pdu_size_changed_handler: 508
+2026-05-26 19:59:15,913 DC:04:5A:31:59:FB: services changed
+2026-05-26 19:59:16,590 [L] [2] Connected! MTU=508
+2026-05-26 19:59:17,114 [L] [3] Subscribed to CHAR3 notify
+2026-05-26 19:59:17,630 [L] [4] Starting handshake...
+2026-05-26 19:59:19,092 [L] [5] Handshake complete!
+2026-05-26 19:59:19,673 [L] [6] Subscribed to State2 notify
+2026-05-26 19:59:20,300 Read Characteristic 0008 : bytearray(b'0x780B73')
+2026-05-26 19:59:20,300 [L] [7] Model ID: 0x780B73
+2026-05-26 19:59:20,304 [L] [8] Ready! Device: 0x780B73
+2026-05-26 19:59:21,657 set_run_mode(L, 1)
+2026-05-26 19:59:21,657 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 19:59:21,658 _write coroutine error: 'BleakClient' object has no attribute 'connected'
+2026-05-26 19:59:23,095 set_run_mode(L, 0)
+2026-05-26 19:59:23,095 _write: side=L char=1c06 data=00 loop_running=True
+2026-05-26 19:59:23,096 _write coroutine error: 'BleakClient' object has no attribute 'connected'
+2026-05-26 20:00:31,251 Using proactor: IocpProactor
+2026-05-26 20:01:03,480 scan(L) called
+2026-05-26 20:01:03,482 scan(L) starting BleakScanner.discover...
+2026-05-26 20:01:03,643 Received 24:71:D2:4B:4A:62: .
+2026-05-26 20:01:03,650 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 20:01:03,650 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:03,655 Received DC:04:5A:31:59:FB: .
+2026-05-26 20:01:03,657 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 20:01:03,662 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 20:01:03,756 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:04,013 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:04,123 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:04,131 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:04,224 Received 41:42:76:51:E4:99: .
+2026-05-26 20:01:04,243 Received 12:B8:6E:22:4A:CF: .
+2026-05-26 20:01:04,342 Received 12:B8:6E:22:4A:CF: .
+2026-05-26 20:01:04,357 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:04,472 Received 02:76:9B:77:6C:7C: .
+2026-05-26 20:01:04,475 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 20:01:04,477 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:04,585 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-26 20:01:04,592 Received 2C:05:74:EF:B3:13: .
+2026-05-26 20:01:04,701 Received 24:71:D2:4B:4A:62: .
+2026-05-26 20:01:04,839 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:04,942 Received F8:4E:58:A3:8F:75: .
+2026-05-26 20:01:04,944 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:05,051 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:05,053 Received 45:5D:6C:77:B2:78: .
+2026-05-26 20:01:05,059 Received 45:5D:6C:77:B2:78: .
+2026-05-26 20:01:05,181 Received 12:B8:6E:22:4A:CF: .
+2026-05-26 20:01:05,290 Received F1:22:33:8F:07:35: .
+2026-05-26 20:01:05,301 Received 10:74:A7:95:81:DC: .
+2026-05-26 20:01:05,313 Received 2C:05:74:EF:B3:13: .
+2026-05-26 20:01:05,314 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:05,411 Received 10:74:A7:95:81:DC: .
+2026-05-26 20:01:05,418 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:05,536 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:05,557 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 20:01:05,651 Received F1:22:33:8F:07:35: .
+2026-05-26 20:01:05,655 Received F1:22:33:8F:07:35: AIMA-8F0735.
+2026-05-26 20:01:05,657 Received 24:71:D2:4B:4A:62: .
+2026-05-26 20:01:05,665 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 20:01:05,771 Received 12:8C:0B:87:17:48: .
+2026-05-26 20:01:05,897 Received 3B:AC:21:18:1F:93: .
+2026-05-26 20:01:05,897 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:06,001 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:06,007 Received 32:91:39:F0:DF:D1: .
+2026-05-26 20:01:06,233 Received 02:76:9B:77:6C:7C: .
+2026-05-26 20:01:06,256 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:06,356 Received 2C:05:74:EF:B3:13: .
+2026-05-26 20:01:06,358 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:06,473 Received 10:74:A7:95:81:DC: .
+2026-05-26 20:01:06,612 Received DC:04:5A:31:59:FB: .
+2026-05-26 20:01:06,615 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 20:01:06,618 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 20:01:06,621 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:06,708 Received 24:71:D2:4B:4A:62: .
+2026-05-26 20:01:06,715 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 20:01:06,760 Received 02:76:9B:77:6C:7C: .
+2026-05-26 20:01:06,831 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:06,955 Received 12:B8:6E:22:4A:CF: .
+2026-05-26 20:01:06,960 Received F8:4E:58:A3:8F:75: .
+2026-05-26 20:01:06,963 Received F8:4E:58:A3:8F:75: Samsung ZU9000 75 TV.
+2026-05-26 20:01:07,061 Received 32:91:39:F0:DF:D1: .
+2026-05-26 20:01:07,075 Received 2C:05:74:EF:B3:13: .
+2026-05-26 20:01:07,176 Received 2C:05:74:EF:B3:13: .
+2026-05-26 20:01:07,207 Received 10:74:A7:95:81:DC: .
+2026-05-26 20:01:07,322 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:07,422 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:07,424 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 20:01:07,431 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:07,534 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:07,538 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 20:01:07,543 Received C8:24:70:D8:59:E1: .
+2026-05-26 20:01:07,545 Received C8:24:70:D8:59:E1: EDIFIER BLE.
+2026-05-26 20:01:07,551 Received 24:71:D2:4B:4A:62: .
+2026-05-26 20:01:07,661 Received 24:71:D2:4B:4A:62: .
+2026-05-26 20:01:07,667 Received E4:8E:DB:AE:F3:A6: .
+2026-05-26 20:01:07,775 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 20:01:07,777 Received 05:F8:D6:CA:E8:A8: .
+2026-05-26 20:01:07,891 Received E4:8E:DB:AE:F3:A6: .
+2026-05-26 20:01:07,895 Received E4:8E:DB:AE:F3:A6: .
+2026-05-26 20:01:08,040 Received C8:24:70:D8:59:E1: .
+2026-05-26 20:01:08,043 Received C8:24:70:D8:59:E1: EDIFIER BLE.
+2026-05-26 20:01:08,043 Received 45:5D:6C:77:B2:78: .
+2026-05-26 20:01:08,043 Received 45:5D:6C:77:B2:78: .
+2026-05-26 20:01:08,043 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 20:01:08,132 Received 02:76:9B:77:6C:7C: .
+2026-05-26 20:01:08,151 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:08,153 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:08,252 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:08,254 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:08,256 Received 1C:04:D1:66:5D:1B: .
+2026-05-26 20:01:08,364 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:08,380 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 20:01:08,480 Received 24:11:05:01:03:31: .
+2026-05-26 20:01:08,484 Received 24:11:05:01:03:31: XMLY Sky 5.
+2026-05-26 20:01:08,486 Received 3B:AC:21:18:1F:93: .
+2026-05-26 20:01:08,490 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 20:01:08,493 Received 1F:E7:77:19:6D:59: .
+2026-05-26 20:01:08,498 Received DC:04:5A:31:59:FB: .
+2026-05-26 20:01:08,501 Received DC:04:5A:31:59:FB: ×ó³µÔØ·ÕÎ§µÆ.
+2026-05-26 20:01:08,597 24 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-26 20:01:08,597 scan(L) found 24 devices
+2026-05-26 20:01:09,539 [L] [1] Connecting to DC:04:5A:31:59:FB...
+2026-05-26 20:01:09,603 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:09,606 Received 2A:0C:E5:2F:C3:64: .
+2026-05-26 20:01:09,711 Received 0D:6F:54:4E:70:9F: .
+2026-05-26 20:01:09,847 Received 3B:AC:21:18:1F:93: .
+2026-05-26 20:01:09,958 Received 07:DC:43:EE:3F:1C: .
+2026-05-26 20:01:09,964 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 20:01:10,063 Received 0B:50:B1:7D:C2:C6: .
+2026-05-26 20:01:10,074 Received 45:5D:6C:77:B2:78: .
+2026-05-26 20:01:10,077 Received 45:5D:6C:77:B2:78: .
+2026-05-26 20:01:10,083 Received 1F:E7:77:19:6D:59: .
+2026-05-26 20:01:10,211 Received DC:04:5A:31:59:FB: .
+2026-05-26 20:01:10,218 8 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-26 20:01:10,218 Connecting to BLE device @ DC:04:5A:31:59:FB
+2026-05-26 20:01:10,364 getting services (service_cache_mode=None, cache_mode=None)...
+2026-05-26 20:01:10,741 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:fb, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-05-26 20:01:11,287 max_pdu_size_changed_handler: 508
+2026-05-26 20:01:12,216 DC:04:5A:31:59:FB: services changed
+2026-05-26 20:01:12,953 [L] [2] Connected! MTU=508
+2026-05-26 20:01:13,478 [L] [3] Subscribed to CHAR3 notify
+2026-05-26 20:01:13,983 [L] [4] Starting handshake...
+2026-05-26 20:01:15,486 [L] [5] Handshake complete!
+2026-05-26 20:01:16,064 [L] [6] Subscribed to State2 notify
+2026-05-26 20:01:16,753 Read Characteristic 0008 : bytearray(b'0x780B73')
+2026-05-26 20:01:16,753 [L] [7] Model ID: 0x780B73
+2026-05-26 20:01:16,756 [L] [8] Ready! Device: 0x780B73
+2026-05-26 20:01:22,108 set_run_mode(L, 1)
+2026-05-26 20:01:22,108 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:01:22,575 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:01:24,113 set_run_mode(L, 0)
+2026-05-26 20:01:24,113 _write: side=L char=1c06 data=00 loop_running=True
+2026-05-26 20:01:24,468 [L] WRITE OK: 1c06 = 00
+2026-05-26 20:01:26,723 set_run_mode(L, 1)
+2026-05-26 20:01:26,723 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:01:27,141 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:01:36,970 set_run_mode(L, 2)
+2026-05-26 20:01:36,970 _write: side=L char=1c06 data=02 loop_running=True
+2026-05-26 20:01:37,381 [L] WRITE OK: 1c06 = 02
+2026-05-26 20:01:41,018 set_run_mode(L, 1)
+2026-05-26 20:01:41,018 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:01:41,421 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:02,762 set_auto_brightness(L, 1)
+2026-05-26 20:02:02,762 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:02:03,155 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:07,620 set_auto_brightness(L, 0)
+2026-05-26 20:02:07,620 _write: side=L char=1c06 data=00 loop_running=True
+2026-05-26 20:02:08,040 [L] WRITE OK: 1c06 = 00
+2026-05-26 20:02:09,067 set_auto_brightness(L, 1)
+2026-05-26 20:02:09,067 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:02:09,511 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:10,649 set_brightness(L, 52)
+2026-05-26 20:02:10,649 _write: side=L char=1c06 data=34 loop_running=True
+2026-05-26 20:02:10,980 [L] WRITE OK: 1c06 = 34
+2026-05-26 20:02:11,847 set_brightness(L, 18)
+2026-05-26 20:02:11,847 _write: side=L char=1c06 data=12 loop_running=True
+2026-05-26 20:02:12,188 [L] WRITE OK: 1c06 = 12
+2026-05-26 20:02:13,191 set_brightness(L, 55)
+2026-05-26 20:02:13,191 _write: side=L char=1c06 data=37 loop_running=True
+2026-05-26 20:02:13,557 [L] WRITE OK: 1c06 = 37
+2026-05-26 20:02:13,727 set_virtual_button(L, 1)
+2026-05-26 20:02:13,727 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:02:14,236 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:14,378 set_virtual_button(L, 1)
+2026-05-26 20:02:14,378 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:02:14,812 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:16,370 set_sync(L, 1)
+2026-05-26 20:02:19,446 set_sync(L, 0)
+2026-05-26 20:02:21,889 set_sleep_switch(L, 0)
+2026-05-26 20:02:21,890 _write: side=L char=1c06 data=00 loop_running=True
+2026-05-26 20:02:22,371 [L] WRITE OK: 1c06 = 00
+2026-05-26 20:02:23,920 set_sleep_switch(L, 1)
+2026-05-26 20:02:23,920 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:02:24,369 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:25,728 set_run_mode(L, 2)
+2026-05-26 20:02:25,729 _write: side=L char=1c06 data=02 loop_running=True
+2026-05-26 20:02:26,154 [L] WRITE OK: 1c06 = 02
+2026-05-26 20:02:26,892 set_color_mode(L, 6)
+2026-05-26 20:02:26,892 _write: side=L char=1c06 data=06 loop_running=True
+2026-05-26 20:02:27,310 [L] WRITE OK: 1c06 = 06
+2026-05-26 20:02:29,348 set_color_mode(L, 3)
+2026-05-26 20:02:29,348 _write: side=L char=1c06 data=03 loop_running=True
+2026-05-26 20:02:29,831 [L] WRITE OK: 1c06 = 03
+2026-05-26 20:02:32,228 set_run_mode(L, 1)
+2026-05-26 20:02:32,228 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:02:32,613 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:33,497 set_run_mode(L, 0)
+2026-05-26 20:02:33,497 _write: side=L char=1c06 data=00 loop_running=True
+2026-05-26 20:02:33,820 [L] WRITE OK: 1c06 = 00
+2026-05-26 20:02:34,375 set_color_mode(L, 5)
+2026-05-26 20:02:34,375 _write: side=L char=1c06 data=05 loop_running=True
+2026-05-26 20:02:34,975 [L] WRITE OK: 1c06 = 05
+2026-05-26 20:02:35,648 set_color_mode(L, 4)
+2026-05-26 20:02:35,648 _write: side=L char=1c06 data=04 loop_running=True
+2026-05-26 20:02:36,076 [L] WRITE OK: 1c06 = 04
+2026-05-26 20:02:36,575 set_color_mode(L, 2)
+2026-05-26 20:02:36,575 _write: side=L char=1c06 data=02 loop_running=True
+2026-05-26 20:02:37,128 [L] WRITE OK: 1c06 = 02
+2026-05-26 20:02:37,369 set_color_mode(L, 3)
+2026-05-26 20:02:37,370 _write: side=L char=1c06 data=03 loop_running=True
+2026-05-26 20:02:37,810 [L] WRITE OK: 1c06 = 03
+2026-05-26 20:02:37,997 set_color_mode(L, 5)
+2026-05-26 20:02:37,997 _write: side=L char=1c06 data=05 loop_running=True
+2026-05-26 20:02:38,533 set_color_mode(L, 6)
+2026-05-26 20:02:38,533 _write: side=L char=1c06 data=06 loop_running=True
+2026-05-26 20:02:38,544 [L] WRITE OK: 1c06 = 05
+2026-05-26 20:02:38,964 [L] WRITE OK: 1c06 = 06
+2026-05-26 20:02:40,766 set_color_mode(L, 7)
+2026-05-26 20:02:40,766 _write: side=L char=1c06 data=07 loop_running=True
+2026-05-26 20:02:40,767 set_gradient_color(L, 0,0,255,0,255,0)
+2026-05-26 20:02:40,768 _write: side=L char=1c06 data=303030306666303030306666303066663030 loop_running=True
+2026-05-26 20:02:41,170 [L] WRITE OK: 1c06 = 07
+2026-05-26 20:02:41,591 [L] WRITE OK: 1c06 = 303030306666303030306666303066663030
+2026-05-26 20:02:48,109 set_gradient_color(L, 0,0,255,162,63,63)
+2026-05-26 20:02:48,110 _write: side=L char=1c06 data=303030306666303030306666613233663366 loop_running=True
+2026-05-26 20:02:48,571 [L] WRITE OK: 1c06 = 303030306666303030306666613233663366
+2026-05-26 20:02:50,289 set_run_mode(L, 1)
+2026-05-26 20:02:50,289 _write: side=L char=1c06 data=01 loop_running=True
+2026-05-26 20:02:50,672 [L] WRITE OK: 1c06 = 01
+2026-05-26 20:02:51,844 set_run_mode(L, 2)
+2026-05-26 20:02:51,844 _write: side=L char=1c06 data=02 loop_running=True
+2026-05-26 20:02:52,247 [L] WRITE OK: 1c06 = 02
+2026-05-26 20:02:53,389 set_pickup_dir(L, 3)
+2026-05-26 20:02:53,389 _write: side=L char=1c06 data=03 loop_running=True
+2026-05-26 20:02:53,716 [L] WRITE OK: 1c06 = 03

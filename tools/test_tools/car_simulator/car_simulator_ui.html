@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>BYD 车机模拟器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0a0a0f;color:#e0e0e0;min-height:100vh}
+.header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08)}
+.header h1{font-size:15px;font-weight:600;color:#fff}
+.header-right{display:flex;align-items:center;gap:10px}
+.mode-switch{display:flex;background:rgba(255,255,255,.08);border-radius:8px;overflow:hidden}
+.mode-switch button{padding:5px 12px;border:none;background:transparent;color:#888;font-size:11px;cursor:pointer;transition:all .2s}
+.mode-switch button.active{background:rgba(255,255,255,.15);color:#fff}
+.dual{display:flex;gap:8px;padding:8px;height:calc(100vh - 42px)}
+.panel{flex:1;background:rgba(255,255,255,.04);border-radius:14px;padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.panel::-webkit-scrollbar{width:3px}.panel::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
+.panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.panel-title{font-size:14px;font-weight:600;color:#fff}
+.panel-title.left{color:#60a5fa}.panel-title.right{color:#4ade80}
+.btn-scan{padding:4px 10px;border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.1);color:#4ade80;border-radius:6px;font-size:11px;cursor:pointer}
+.btn-scan:hover{background:rgba(74,222,128,.2)}
+.btn-disconnect{padding:4px 10px;border:1px solid rgba(248,113,113,.4);background:rgba(248,113,113,.1);color:#f87171;border-radius:6px;font-size:11px;cursor:pointer}
+.conn-info{font-size:11px;color:#888;margin-top:2px}
+.conn-info .model{font-weight:600}.conn-info .model.left{color:#60a5fa}.conn-info .model.right{color:#4ade80}
+.card{background:rgba(255,255,255,.06);border-radius:12px;padding:10px;border:1px solid rgba(255,255,255,.06)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between}
+.toggle-row .label{font-size:13px;font-weight:500}
+.toggle{width:42px;height:22px;background:#333;border-radius:11px;position:relative;cursor:pointer;transition:background .3s}
+.toggle.on{background:#4ade80}
+.toggle::after{content:'';position:absolute;width:18px;height:18px;background:#fff;border-radius:50%;top:2px;left:2px;transition:transform .3s}
+.toggle.on::after{transform:translateX(20px)}
+.tabs{display:flex;background:rgba(255,255,255,.06);border-radius:8px;padding:2px;margin-bottom:8px}
+.tab{flex:1;padding:6px;text-align:center;border-radius:6px;font-size:12px;cursor:pointer;transition:all .2s;color:#888}
+.tab.active{background:rgba(255,255,255,.15);color:#fff}
+.color-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.color-block{height:56px;border-radius:10px;position:relative;cursor:pointer;overflow:hidden;transition:transform .15s}
+.color-block:active{transform:scale(.96)}
+.color-block.selected{box-shadow:0 0 0 2px #fff,0 0 8px rgba(255,255,255,.3)}
+.color-block .color-label{position:absolute;top:6px;left:8px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.color-block.center{grid-column:1/-1;max-width:50%;margin:0 auto}
+.theme-forest{background:linear-gradient(135deg,#1a237e,#00c853)}.theme-ocean{background:linear-gradient(135deg,#00695c,#00bfa5)}
+.theme-rainbow{background:linear-gradient(135deg,#e91e63,#9c27b0)}.theme-aurora{background:linear-gradient(135deg,#80deea,#b39ddb)}
+.theme-sunset{background:linear-gradient(135deg,#ff6f00,#ffd54f)}
+.sub-tabs{display:flex;background:rgba(255,255,255,.04);border-radius:6px;padding:2px;margin-bottom:8px}
+.sub-tab{flex:1;padding:4px;text-align:center;border-radius:5px;font-size:11px;cursor:pointer;color:#888;transition:all .2s}
+.sub-tab.active{background:rgba(255,255,255,.12);color:#fff}
+.grad-label{font-size:10px;color:#666;margin:6px 0 3px}
+.btn-group{display:flex;gap:6px}
+.btn-group .btn{flex:1;padding:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#aaa;border-radius:8px;font-size:12px;cursor:pointer;text-align:center;transition:all .2s}
+.btn-group .btn.active{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff}
+.slider-container{display:flex;align-items:center;gap:8px}
+.slider-main{flex:1;-webkit-appearance:none;height:5px;border-radius:3px;background:linear-gradient(to right,#333,#ffd54f);outline:none}
+.slider-main::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.slider-val{min-width:32px;text-align:right;font-size:12px;color:#aaa}
+.toggle-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toggle-item{display:flex;align-items:center;justify-content:space-between;padding:7px 8px;background:rgba(255,255,255,.04);border-radius:8px}
+.toggle-item .label{font-size:12px}
+.log-card{background:rgba(255,255,255,.04);border-radius:14px;padding:10px;margin:0 8px 8px}
+.log-title{font-size:11px;color:#666;margin-bottom:4px}
+.log-area{max-height:120px;overflow-y:auto;font-family:"Cascadia Code",Consolas,monospace;font-size:11px;line-height:1.5;color:#888}
+.log-area::-webkit-scrollbar{width:3px}.log-area::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
+.log-entry{padding:1px 0}.log-entry .time{color:#444;margin-right:4px}.log-entry .evt{color:#4ade80}.log-entry .err{color:#f87171}
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:100;justify-content:center;align-items:center}
+.modal-overlay.show{display:flex}
+.modal{background:#1a1a24;border-radius:14px;width:90%;max-width:420px;max-height:60vh;display:flex;flex-direction:column;border:1px solid rgba(255,255,255,.1)}
+.modal-header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.modal-header h3{font-size:13px;color:#fff}
+.modal-close{width:24px;height:24px;border-radius:50%;border:none;background:rgba(255,255,255,.1);color:#aaa;font-size:14px;cursor:pointer}
+.device-list{overflow-y:auto;padding:6px;flex:1}
+.device-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background .15s}
+.device-item:hover{background:rgba(255,255,255,.08)}
+.device-name{font-size:12px;color:#e0e0e0}.device-addr{font-size:10px;color:#666}
+.device-rssi{font-size:10px;color:#888}
+.scanning{text-align:center;padding:16px;color:#666;font-size:12px}
+input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:transparent;padding:0}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>BYD 车机模拟器</h1>
+  <div class="header-right">
+    <button onclick="directTest()" style="padding:4px 8px;background:#f00;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer">T</button>
+    <div class="mode-switch">
+      <button id="btnEnc" class="active" onclick="setMode('encrypted')">加密</button>
+      <button id="btnPlain" onclick="setMode('plaintext')">明文</button>
+    </div>
+  </div>
+</div>
+
+<div class="dual">
+  <!-- 左灯面板 -->
+  <div class="panel" id="panel-L">
+    <div class="panel-header">
+      <span class="panel-title left">左灯</span>
+      <div>
+        <button class="btn-scan" id="L-btnScan" onclick="startScan('L')">扫描</button>
+        <button class="btn-disconnect" id="L-btnDisc" onclick="doDisconnect('L')" style="display:none">断开</button>
+      </div>
+    </div>
+    <div class="conn-info" id="L-connInfo">未连接</div>
+    <div class="card">
+      <div class="toggle-row"><span class="label">灯效开关</span><div class="toggle" id="L-sleep" onclick="toggleSleep('L')"></div></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><div class="tab active" id="L-tabTheme" onclick="switchTab('L','theme')">主题</div><div class="tab" id="L-tabCustom" onclick="switchTab('L','custom')">自定义</div></div>
+      <div id="L-themePanel"><div class="color-grid">
+        <div class="color-block theme-forest" data-side="L" data-theme="3" onclick="selectTheme(this,'L',3)"><span class="color-label">森系</span></div>
+        <div class="color-block theme-ocean" data-side="L" data-theme="5" onclick="selectTheme(this,'L',5)"><span class="color-label">海洋</span></div>
+        <div class="color-block theme-rainbow" data-side="L" data-theme="2" onclick="selectTheme(this,'L',2)"><span class="color-label">彩虹</span></div>
+        <div class="color-block theme-aurora" data-side="L" data-theme="4" onclick="selectTheme(this,'L',4)"><span class="color-label">极光</span></div>
+        <div class="color-block theme-sunset center" data-side="L" data-theme="1" onclick="selectTheme(this,'L',1)"><span class="color-label">落日</span></div>
+      </div></div>
+      <div id="L-customPanel" style="display:none">
+        <div class="sub-tabs"><div class="sub-tab active" id="L-subSolid" onclick="switchSubTab('L','solid')">单色</div><div class="sub-tab" id="L-subGrad" onclick="switchSubTab('L','gradient')">渐变色</div></div>
+        <div id="L-solidPanel"><div style="display:flex;align-items:center;gap:10px"><input type="color" id="L-colorPicker" value="#ff0000" onchange="sendSolidColor('L')"><div><div style="font-size:11px;color:#666">点击选色</div><div id="L-colorHex" style="font-size:13px;color:#fff;font-family:monospace">#FF0000</div></div></div></div>
+        <div id="L-gradPanel" style="display:none"><div style="display:flex;gap:12px;margin-bottom:8px"><div><div class="grad-label">起始</div><input type="color" id="L-gradStart" value="#0000ff" onchange="sendGradColor('L')"></div><div><div class="grad-label">结束</div><input type="color" id="L-gradEnd" value="#00ff00" onchange="sendGradColor('L')"></div></div><div id="L-gradPreview" style="height:24px;border-radius:8px;border:1px solid rgba(255,255,255,.1)"></div></div>
+      </div>
+    </div>
+    <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">模式</div><div class="btn-group">
+      <div class="btn active" data-side="L" data-mode="0" onclick="selectMode(this,'L',0)">常亮</div>
+      <div class="btn" data-side="L" data-mode="1" onclick="selectMode(this,'L',1)">呼吸</div>
+      <div class="btn" data-side="L" data-mode="2" onclick="selectMode(this,'L',2)">拾音</div>
+    </div></div>
+    <div class="card" id="L-dirCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:6px">拾音方向</div><div class="btn-group">
+      <div class="btn active" data-side="L" data-dir="1" onclick="selectDir(this,'L',1)">下→上</div>
+      <div class="btn" data-side="L" data-dir="2" onclick="selectDir(this,'L',2)">上→下</div>
+      <div class="btn" data-side="L" data-dir="3" onclick="selectDir(this,'L',3)">中→两边</div>
+      <div class="btn" data-side="L" data-dir="4" onclick="selectDir(this,'L',4)">两边→中</div>
+    </div></div>
+    <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">亮度</div>
+      <div class="btn-group" style="margin-bottom:8px">
+        <div class="btn active" data-side="L" data-bright="0" onclick="selectBrightMode(this,'L',0)">手动</div>
+        <div class="btn" data-side="L" data-bright="1" onclick="selectBrightMode(this,'L',1)">自动</div>
+      </div>
+      <div class="slider-container"><input type="range" class="slider-main" id="L-bright" min="0" max="100" value="65" oninput="previewBright('L')" onchange="sendBright('L')"><span class="slider-val" id="L-brightVal">65%</span></div>
+    </div>
+    <div class="card"><div class="toggle-grid">
+      <div class="toggle-item"><span class="label">虚拟按键</span><div class="toggle" id="L-vbtn" onclick="toggleVBtn('L')"></div></div>
+      <div class="toggle-item"><span class="label">同步</span><div class="toggle" id="L-sync" onclick="toggleSync('L')"></div></div>
+    </div></div>
+  </div>
+
+  <!-- 右灯面板 -->
+  <div class="panel" id="panel-R">
+    <div class="panel-header">
+      <span class="panel-title right">右灯</span>
+      <div>
+        <button class="btn-scan" id="R-btnScan" onclick="startScan('R')">扫描</button>
+        <button class="btn-disconnect" id="R-btnDisc" onclick="doDisconnect('R')" style="display:none">断开</button>
+      </div>
+    </div>
+    <div class="conn-info" id="R-connInfo">未连接</div>
+    <div class="card">
+      <div class="toggle-row"><span class="label">灯效开关</span><div class="toggle" id="R-sleep" onclick="toggleSleep('R')"></div></div>
+    </div>
+    <div class="card">
+      <div class="tabs"><div class="tab active" id="R-tabTheme" onclick="switchTab('R','theme')">主题</div><div class="tab" id="R-tabCustom" onclick="switchTab('R','custom')">自定义</div></div>
+      <div id="R-themePanel"><div class="color-grid">
+        <div class="color-block theme-forest" data-side="R" data-theme="3" onclick="selectTheme(this,'R',3)"><span class="color-label">森系</span></div>
+        <div class="color-block theme-ocean" data-side="R" data-theme="5" onclick="selectTheme(this,'R',5)"><span class="color-label">海洋</span></div>
+        <div class="color-block theme-rainbow" data-side="R" data-theme="2" onclick="selectTheme(this,'R',2)"><span class="color-label">彩虹</span></div>
+        <div class="color-block theme-aurora" data-side="R" data-theme="4" onclick="selectTheme(this,'R',4)"><span class="color-label">极光</span></div>
+        <div class="color-block theme-sunset center" data-side="R" data-theme="1" onclick="selectTheme(this,'R',1)"><span class="color-label">落日</span></div>
+      </div></div>
+      <div id="R-customPanel" style="display:none">
+        <div class="sub-tabs"><div class="sub-tab active" id="R-subSolid" onclick="switchSubTab('R','solid')">单色</div><div class="sub-tab" id="R-subGrad" onclick="switchSubTab('R','gradient')">渐变色</div></div>
+        <div id="R-solidPanel"><div style="display:flex;align-items:center;gap:10px"><input type="color" id="R-colorPicker" value="#ff0000" onchange="sendSolidColor('R')"><div><div style="font-size:11px;color:#666">点击选色</div><div id="R-colorHex" style="font-size:13px;color:#fff;font-family:monospace">#FF0000</div></div></div></div>
+        <div id="R-gradPanel" style="display:none"><div style="display:flex;gap:12px;margin-bottom:8px"><div><div class="grad-label">起始</div><input type="color" id="R-gradStart" value="#0000ff" onchange="sendGradColor('R')"></div><div><div class="grad-label">结束</div><input type="color" id="R-gradEnd" value="#00ff00" onchange="sendGradColor('R')"></div></div><div id="R-gradPreview" style="height:24px;border-radius:8px;border:1px solid rgba(255,255,255,.1)"></div></div>
+      </div>
+    </div>
+    <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">模式</div><div class="btn-group">
+      <div class="btn active" data-side="R" data-mode="0" onclick="selectMode(this,'R',0)">常亮</div>
+      <div class="btn" data-side="R" data-mode="1" onclick="selectMode(this,'R',1)">呼吸</div>
+      <div class="btn" data-side="R" data-mode="2" onclick="selectMode(this,'R',2)">拾音</div>
+    </div></div>
+    <div class="card" id="R-dirCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:6px">拾音方向</div><div class="btn-group">
+      <div class="btn active" data-side="R" data-dir="1" onclick="selectDir(this,'R',1)">下→上</div>
+      <div class="btn" data-side="R" data-dir="2" onclick="selectDir(this,'R',2)">上→下</div>
+      <div class="btn" data-side="R" data-dir="3" onclick="selectDir(this,'R',3)">中→两边</div>
+      <div class="btn" data-side="R" data-dir="4" onclick="selectDir(this,'R',4)">两边→中</div>
+    </div></div>
+    <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">亮度</div>
+      <div class="btn-group" style="margin-bottom:8px">
+        <div class="btn active" data-side="R" data-bright="0" onclick="selectBrightMode(this,'R',0)">手动</div>
+        <div class="btn" data-side="R" data-bright="1" onclick="selectBrightMode(this,'R',1)">自动</div>
+      </div>
+      <div class="slider-container"><input type="range" class="slider-main" id="R-bright" min="0" max="100" value="65" oninput="previewBright('R')" onchange="sendBright('R')"><span class="slider-val" id="R-brightVal">65%</span></div>
+    </div>
+    <div class="card"><div class="toggle-grid">
+      <div class="toggle-item"><span class="label">虚拟按键</span><div class="toggle" id="R-vbtn" onclick="toggleVBtn('R')"></div></div>
+      <div class="toggle-item"><span class="label">同步</span><div class="toggle" id="R-sync" onclick="toggleSync('R')"></div></div>
+    </div></div>
+  </div>
+</div>
+
+<!-- 日志 -->
+<div class="log-card">
+  <div class="log-title">事件日志</div>
+  <div class="log-area" id="logArea"></div>
+</div>
+
+<!-- 扫描弹窗 -->
+<div class="modal-overlay" id="scanModal">
+  <div class="modal">
+    <div class="modal-header"><h3 id="scanTitle">选择设备</h3><button class="modal-close" onclick="closeScan()">&times;</button></div>
+    <div class="device-list" id="deviceList"><div class="scanning">扫描中...</div></div>
+  </div>
+</div>
+
+<script>
+var scanSide = 'L';
+
+function directTest() {
+  addLog('--- DIRECT TEST ---', '');
+  try {
+    var r = window.pywebview.api.test('hello');
+    addLog('test() returned: ' + r, 'evt');
+  } catch(e) {
+    addLog('test() error: ' + e, 'err');
+  }
+}
+
+function callPython(method) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  try {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api[method]) {
+      window.pywebview.api[method].apply(window.pywebview.api, args);
+      addLog('API: ' + method + '(' + args.join(',') + ')', '');
+    } else {
+      addLog('ERR: ' + method + ' not found', 'err');
+    }
+  } catch(e) {
+    addLog('ERR: ' + method + ' - ' + e, 'err');
+  }
+}
+
+function setMode(m) {
+  document.getElementById('btnEnc').classList.toggle('active', m==='encrypted');
+  document.getElementById('btnPlain').classList.toggle('active', m==='plaintext');
+  callPython('set_mode', m);
+}
+
+// === 扫描 ===
+function startScan(side) {
+  scanSide = side;
+  document.getElementById('scanTitle').textContent = side === 'L' ? '左灯 - 选择设备' : '右灯 - 选择设备';
+  document.getElementById('deviceList').innerHTML = '<div class="scanning">扫描中...</div>';
+  document.getElementById('scanModal').classList.add('show');
+  callPython('scan', side);
+}
+function closeScan() { document.getElementById('scanModal').classList.remove('show'); }
+function onScanResult(side, devices) {
+  if (side !== scanSide) return;
+  var list = document.getElementById('deviceList');
+  if (!devices || !devices.length) { list.innerHTML = '<div class="scanning">未发现设备</div>'; return; }
+  var html = '';
+  for (var i = 0; i < devices.length; i++) {
+    var d = devices[i];
+    html += '<div class="device-item" onclick="selectDevice(\'' + side + '\',\'' + d.address + '\')">';
+    html += '<div><div class="device-name">' + (d.name||'未知') + '</div><div class="device-addr">' + d.address + '</div></div>';
+    html += '<div class="device-rssi">' + (d.rssi||'?') + ' dBm</div></div>';
+  }
+  list.innerHTML = html;
+}
+function selectDevice(side, addr) {
+  closeScan();
+  document.getElementById(side + '-connInfo').textContent = '连接中...';
+  callPython('connect_by_addr', side, addr);
+}
+
+// === 连接状态 ===
+function onConnected(side, name, modelId) {
+  document.getElementById(side + '-btnScan').style.display = 'none';
+  document.getElementById(side + '-btnDisc').style.display = '';
+  var info = document.getElementById(side + '-connInfo');
+  var modelClass = modelId === '0x780B73' ? 'left' : modelId === '0x167501' ? 'right' : '';
+  var modelLabel = modelId === '0x780B73' ? '左灯' : modelId === '0x167501' ? '右灯' : modelId;
+  info.innerHTML = '<span class="model ' + modelClass + '">' + modelLabel + '</span> ' + name;
+  addLog(side === 'L' ? '左灯' : '右灯' + ' 已连接: ' + modelLabel, 'evt');
+}
+function onDisconnected(side) {
+  document.getElementById(side + '-btnScan').style.display = '';
+  document.getElementById(side + '-btnDisc').style.display = 'none';
+  document.getElementById(side + '-connInfo').textContent = '未连接';
+  addLog((side === 'L' ? '左灯' : '右灯') + ' 已断开', 'err');
+}
+function doDisconnect(side) { callPython('disconnect', side); }
+
+// === State2 同步 → 更新 UI ===
+function onStateSync(side, p) {
+  if (p.sleep_switch !== undefined) setToggle(side + '-sleep', !!p.sleep_switch);
+  if (p.run_mode !== undefined) {
+    document.querySelectorAll('[data-side="' + side + '"][data-mode]').forEach(function(b) {
+      b.classList.toggle('active', parseInt(b.dataset.mode) === p.run_mode);
+    });
+    document.getElementById(side + '-dirCard').style.display = p.run_mode === 2 ? '' : 'none';
+  }
+  if (p.light_dir !== undefined) {
+    document.querySelectorAll('[data-side="' + side + '"][data-dir]').forEach(function(b) {
+      b.classList.toggle('active', parseInt(b.dataset.dir) === p.light_dir);
+    });
+  }
+  if (p.auto_bright_switch !== undefined) {
+    document.querySelectorAll('[data-side="' + side + '"][data-bright]').forEach(function(b) {
+      b.classList.toggle('active', parseInt(b.dataset.bright) === p.auto_bright_switch);
+    });
+  }
+  if (p.manual_bright_val !== undefined) {
+    document.getElementById(side + '-bright').value = p.manual_bright_val;
+    document.getElementById(side + '-brightVal').textContent = p.manual_bright_val + '%';
+  }
+  if (p.color_mode !== undefined) {
+    var isCustom = p.color_mode >= 6;
+    document.getElementById(side + '-tabTheme').classList.toggle('active', !isCustom);
+    document.getElementById(side + '-tabCustom').classList.toggle('active', isCustom);
+    document.getElementById(side + '-themePanel').style.display = isCustom ? 'none' : '';
+    document.getElementById(side + '-customPanel').style.display = isCustom ? '' : 'none';
+    if (!isCustom) {
+      document.querySelectorAll('#' + side + '-themePanel .color-block').forEach(function(b) {
+        b.classList.toggle('active', parseInt(b.dataset.theme) === p.color_mode);
+      });
+    }
+    if (p.color_mode === 6 && p.custom_rgb) {
+      var hex = rgbToHex(p.custom_rgb[0], p.custom_rgb[1], p.custom_rgb[2]);
+      document.getElementById(side + '-colorPicker').value = hex;
+      document.getElementById(side + '-colorHex').textContent = hex.toUpperCase();
+    }
+    if (p.color_mode === 7 && p.grad_start_rgb && p.grad_end_rgb) {
+      var sHex = rgbToHex(p.grad_start_rgb[0], p.grad_start_rgb[1], p.grad_start_rgb[2]);
+      var eHex = rgbToHex(p.grad_end_rgb[0], p.grad_end_rgb[1], p.grad_end_rgb[2]);
+      document.getElementById(side + '-gradStart').value = sHex;
+      document.getElementById(side + '-gradEnd').value = eHex;
+      document.getElementById(side + '-gradPreview').style.background = 'linear-gradient(to right,' + sHex + ',' + eHex + ')';
+    }
+  }
+  addLog((side === 'L' ? '左灯' : '右灯') + ' State2 同步', 'evt');
+}
+
+function rgbToHex(r,g,b) { return '#' + [r,g,b].map(function(x){return x.toString(16).padStart(2,'0')}).join(''); }
+function hexToRgb(h) { return {r:parseInt(h.substr(1,2),16),g:parseInt(h.substr(3,2),16),b:parseInt(h.substr(5,2),16)}; }
+function setToggle(id,on) { document.getElementById(id).classList.toggle('on',on); }
+
+// === UI 操作 → 写设备 ===
+function toggleSleep(side) {
+  var el = document.getElementById(side + '-sleep');
+  var on = !el.classList.contains('on');
+  callPython('set_sleep_switch', side, on ? 1 : 0);
+}
+function switchTab(side, tab) {
+  document.getElementById(side + '-tabTheme').classList.toggle('active', tab === 'theme');
+  document.getElementById(side + '-tabCustom').classList.toggle('active', tab === 'custom');
+  document.getElementById(side + '-themePanel').style.display = tab === 'theme' ? '' : 'none';
+  document.getElementById(side + '-customPanel').style.display = tab === 'custom' ? '' : 'none';
+  if (tab === 'custom') callPython('set_color_mode', side, 6);
+}
+function selectTheme(el, side, id) {
+  document.querySelectorAll('#' + side + '-themePanel .color-block').forEach(function(b){b.classList.remove('active')});
+  el.classList.add('active');
+  callPython('set_color_mode', side, id);
+}
+function switchSubTab(side, tab) {
+  document.getElementById(side + '-subSolid').classList.toggle('active', tab === 'solid');
+  document.getElementById(side + '-subGrad').classList.toggle('active', tab === 'gradient');
+  document.getElementById(side + '-solidPanel').style.display = tab === 'solid' ? '' : 'none';
+  document.getElementById(side + '-gradPanel').style.display = tab === 'gradient' ? '' : 'none';
+  if (tab === 'solid') { callPython('set_color_mode', side, 6); sendSolidColor(side); }
+  else { callPython('set_color_mode', side, 7); sendGradColor(side); }
+}
+function sendSolidColor(side) {
+  var hex = document.getElementById(side + '-colorPicker').value;
+  document.getElementById(side + '-colorHex').textContent = hex.toUpperCase();
+  var c = hexToRgb(hex);
+  callPython('set_custom_color', side, c.r, c.g, c.b);
+}
+function sendGradColor(side) {
+  var s = hexToRgb(document.getElementById(side + '-gradStart').value);
+  var e = hexToRgb(document.getElementById(side + '-gradEnd').value);
+  document.getElementById(side + '-gradPreview').style.background =
+    'linear-gradient(to right,' + document.getElementById(side + '-gradStart').value + ',' + document.getElementById(side + '-gradEnd').value + ')';
+  callPython('set_gradient_color', side, s.r, s.g, s.b, e.r, e.g, e.b);
+}
+function selectMode(el, side, mode) {
+  document.querySelectorAll('[data-side="' + side + '"][data-mode]').forEach(function(b){b.classList.remove('active')});
+  el.classList.add('active');
+  callPython('set_run_mode', side, mode);
+  document.getElementById(side + '-dirCard').style.display = mode === 2 ? '' : 'none';
+}
+function selectDir(el, side, dir) {
+  document.querySelectorAll('[data-side="' + side + '"][data-dir]').forEach(function(b){b.classList.remove('active')});
+  el.classList.add('active');
+  callPython('set_pickup_dir', side, dir);
+}
+function selectBrightMode(el, side, mode) {
+  document.querySelectorAll('[data-side="' + side + '"][data-bright]').forEach(function(b){b.classList.remove('active')});
+  el.classList.add('active');
+  callPython('set_auto_brightness', side, mode);
+}
+function previewBright(side) {
+  document.getElementById(side + '-brightVal').textContent = document.getElementById(side + '-bright').value + '%';
+}
+function sendBright(side) {
+  callPython('set_brightness', side, parseInt(document.getElementById(side + '-bright').value));
+}
+function toggleVBtn(side) {
+  var el = document.getElementById(side + '-vbtn');
+  callPython('set_virtual_button', side, el.classList.contains('on') ? 0 : 1);
+}
+function toggleSync(side) {
+  var el = document.getElementById(side + '-sync');
+  var on = !el.classList.contains('on');
+  setToggle(side + '-sync', on);
+  callPython('set_sync', side, on ? 1 : 0);
+  addLog((side === 'L' ? '左灯' : '右灯') + ' 同步: ' + (on ? '开' : '关'), 'evt');
+}
+
+// === 事件日志 ===
+function onDeviceEvent(side, name, val) {
+  addLog((side === 'L' ? '左灯' : '右灯') + ' ' + name + ' val=' + val, 'evt');
+}
+function addLog(msg, cls) {
+  var area = document.getElementById('logArea');
+  var t = new Date();
+  var ts = t.getHours().toString().padStart(2,'0') + ':' + t.getMinutes().toString().padStart(2,'0') + ':' + t.getSeconds().toString().padStart(2,'0');
+  var entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = '<span class="time">' + ts + '</span><span class="' + (cls||'') + '">' + msg + '</span>';
+  area.appendChild(entry);
+  area.scrollTop = area.scrollHeight;
+  while (area.children.length > 100) area.removeChild(area.firstChild);
+}
+
+window.addEventListener('pywebviewready', function() { addLog('模拟器就绪', 'evt'); });
+</script>
+</body>
+</html>

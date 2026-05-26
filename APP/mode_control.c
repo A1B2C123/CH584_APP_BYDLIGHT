@@ -33,7 +33,8 @@ extern uint32_t RGBdataArray[25];
 static void modegroup1_encode_color_hex18(const uint8_t in9[9], uint8_t out18[18]);
 
 #define BYD_STATE_STORE_MAGIC   0x42594453u  /* "BYDS" */
-#define BYD_STATE_STORE_VER     0x01u
+#define BYD_STATE_STORE_VER     0x02u
+#define CUSTOM_NAME_LEN         72
 
 typedef struct __attribute__((packed)) {
     uint32_t magic;
@@ -41,9 +42,12 @@ typedef struct __attribute__((packed)) {
     uint8_t payload_len;
     uint8_t reserved[2];
     uint8_t payload16[16];
+    uint8_t custom_name[CUSTOM_NAME_LEN];
     uint16_t crc16;
     uint8_t reserved2[2];
 } BydStateStore_t;
+
+static uint8_t g_custom_name[CUSTOM_NAME_LEN];  /* 运行时缓存 */
 
 static uint16_t state_crc16_modbus(const uint8_t *data, uint16_t len)
 {
@@ -102,6 +106,23 @@ static void state_payload_to_frame(const uint8_t in16[16])
     frame.payload.grad_end_rgb[0]    = in16[13];
     frame.payload.grad_end_rgb[1]    = in16[14];
     frame.payload.grad_end_rgb[2]    = in16[15];
+}
+
+void ModeControl_SetCustomName(const uint8_t *name, uint8_t len)
+{
+    tmos_memset(g_custom_name, 0, CUSTOM_NAME_LEN);
+    if(name != NULL && len > 0u)
+    {
+        if(len > (CUSTOM_NAME_LEN - 1u)) len = CUSTOM_NAME_LEN - 1u;  /* 留1字节给\0 */
+        tmos_memcpy(g_custom_name, name, len);
+    }
+}
+
+void ModeControl_GetCustomName(uint8_t *name, uint8_t *len)
+{
+    *len = (uint8_t)tmos_strlen((const char *)g_custom_name);
+    tmos_memcpy(name, g_custom_name, *len);
+    name[*len] = 0;
 }
 
 static void modecontrol_refresh_profile_mirror(void)
@@ -333,25 +354,50 @@ void ModeControl_LoadState(void)
 #if (BYD_STATE_PERSIST_ENABLE)
     __attribute__((aligned(4))) BydStateStore_t rec;
     uint16_t calc;
+    uint8_t valid = 0u;
 
     tmos_memset(&rec, 0, sizeof(rec));
     EEPROM_READ(BYD_STATE_STORE_ADDR, (uint32_t *)&rec, sizeof(rec));
 
-    calc = state_crc16_modbus((const uint8_t *)rec.payload16, 16u);
-    BYD_TLOG_PERSIST("Persist load: addr=0x%08lX size=%u magic=0x%08lX ver=%u len=%u crc=0x%04X calc=0x%04X\n",
+    BYD_TLOG_PERSIST("Persist load: addr=0x%08lX size=%u magic=0x%08lX ver=%u len=%u crc=0x%04X\n",
                      (unsigned long)BYD_STATE_STORE_ADDR,
                      (unsigned)sizeof(rec),
                      (unsigned long)rec.magic,
                      (unsigned)rec.version,
                      (unsigned)rec.payload_len,
-                     (unsigned)rec.crc16,
-                     (unsigned)calc);
-    if(rec.magic == BYD_STATE_STORE_MAGIC &&
-       rec.version == BYD_STATE_STORE_VER &&
-       rec.payload_len == 16u &&
-       rec.crc16 == calc)
+                     (unsigned)rec.crc16);
+
+    if(rec.magic == BYD_STATE_STORE_MAGIC && rec.payload_len == 16u)
     {
-        state_payload_to_frame(rec.payload16);
+        if(rec.version == 0x02u)
+        {
+            /* v0x02: CRC 覆盖 payload16 + custom_name */
+            calc = state_crc16_modbus((const uint8_t *)rec.payload16, 16u + CUSTOM_NAME_LEN);
+            if(rec.crc16 == calc)
+            {
+                state_payload_to_frame(rec.payload16);
+                tmos_memcpy(g_custom_name, rec.custom_name, CUSTOM_NAME_LEN);
+                valid = 1u;
+                BYD_TLOG_PERSIST("Persist v0x02 restore OK: name=%s\n", g_custom_name);
+            }
+        }
+        else if(rec.version == 0x01u)
+        {
+            /* v0x01: CRC 仅覆盖 payload16，迁移为 v0x02 */
+            calc = state_crc16_modbus((const uint8_t *)rec.payload16, 16u);
+            if(rec.crc16 == calc)
+            {
+                state_payload_to_frame(rec.payload16);
+                tmos_memset(g_custom_name, 0, CUSTOM_NAME_LEN);
+                valid = 1u;
+                BYD_TLOG_PERSIST("Persist v0x01 migrate -> v0x02\n");
+                ModeControl_SaveState();  /* 迁移写回 */
+            }
+        }
+    }
+
+    if(valid)
+    {
         if(frame.payload.color_mode < LIGHT_EFFECT_SPORTS || frame.payload.color_mode > LIGHT_EFFECT_GRADIENT)
             frame.payload.color_mode = LIGHT_EFFECT_MONOCHROME;
         if(frame.payload.run_mode > MODE_SOUND_PICKUP)
@@ -375,17 +421,13 @@ void ModeControl_LoadState(void)
         const char *reason = "unknown";
         if(rec.magic != BYD_STATE_STORE_MAGIC)
             reason = "magic_mismatch";
-        else if(rec.version != BYD_STATE_STORE_VER)
-            reason = "version_mismatch";
         else if(rec.payload_len != 16u)
             reason = "length_mismatch";
-        else if(rec.crc16 != calc)
+        else if(rec.version != 0x01u && rec.version != 0x02u)
+            reason = "version_unknown";
+        else
             reason = "crc_mismatch";
-        BYD_TLOG_PERSIST("Persist restore skip: reason=%s addr=0x%08lX magic=0x%08lX ver=%u len=%u crc=0x%04X calc=0x%04X\n",
-                         reason,
-                         (unsigned long)BYD_STATE_STORE_ADDR,
-                         (unsigned long)rec.magic, (unsigned)rec.version, (unsigned)rec.payload_len,
-                         (unsigned)rec.crc16, (unsigned)calc);
+        BYD_TLOG_PERSIST("Persist restore skip: reason=%s\n", reason);
     }
 #endif
 }
@@ -403,31 +445,21 @@ void ModeControl_SaveState(void)
     rec.version = BYD_STATE_STORE_VER;
     rec.payload_len = 16u;
     state_payload_from_frame(rec.payload16);
-    rec.crc16 = state_crc16_modbus((const uint8_t *)rec.payload16, 16u);
+    tmos_memcpy(rec.custom_name, g_custom_name, CUSTOM_NAME_LEN);
+    rec.crc16 = state_crc16_modbus((const uint8_t *)rec.payload16, 16u + CUSTOM_NAME_LEN);
 
-    BYD_TLOG_PERSIST("Persist save begin: addr=0x%08lX size=%u mode=%u color=%u dir=%u bright(M/A)=%u/%u crc=0x%04X\n",
-                     (unsigned long)BYD_STATE_STORE_ADDR,
-                     (unsigned)sizeof(rec),
+    BYD_TLOG_PERSIST("Persist save: mode=%u color=%u name=%s crc=0x%04X\n",
                      (unsigned)frame.payload.run_mode, (unsigned)frame.payload.color_mode,
-                     (unsigned)frame.payload.light_dir,
-                     (unsigned)frame.payload.manual_bright_val, (unsigned)frame.payload.auto_bright_val,
-                     (unsigned)rec.crc16);
+                     g_custom_name, (unsigned)rec.crc16);
 
     EEPROM_ERASE(BYD_STATE_STORE_ADDR, EEPROM_BLOCK_SIZE);
     EEPROM_WRITE(BYD_STATE_STORE_ADDR, (uint32_t *)&rec, sizeof(rec));
 
     EEPROM_READ(BYD_STATE_STORE_ADDR, (uint32_t *)&verify, sizeof(verify));
-    verifyCalc = state_crc16_modbus((const uint8_t *)verify.payload16, 16u);
-    BYD_TLOG_PERSIST("Persist save verify: magic=0x%08lX ver=%u len=%u crc=0x%04X calc=0x%04X match=%u\n",
-                     (unsigned long)verify.magic,
-                     (unsigned)verify.version,
-                     (unsigned)verify.payload_len,
-                     (unsigned)verify.crc16,
-                     (unsigned)verifyCalc,
-                     (unsigned)((verify.magic == BYD_STATE_STORE_MAGIC) &&
-                                (verify.version == BYD_STATE_STORE_VER) &&
-                                (verify.payload_len == 16u) &&
-                                (verify.crc16 == verifyCalc)));
+    verifyCalc = state_crc16_modbus((const uint8_t *)verify.payload16, 16u + CUSTOM_NAME_LEN);
+    BYD_TLOG_PERSIST("Persist verify: crc=0x%04X calc=0x%04X match=%u\n",
+                     (unsigned)verify.crc16, (unsigned)verifyCalc,
+                     (unsigned)(verify.crc16 == verifyCalc));
 #endif
 }
 

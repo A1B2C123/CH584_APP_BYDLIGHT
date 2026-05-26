@@ -1381,17 +1381,17 @@ void Peripheral_Init()
 
     // Set the GAP Characteristics
     GGS_SetParameter(GGS_DEVICE_NAME_ATT, GAP_DEVICE_NAME_LEN, attDeviceName);
-    
+
     // 初始化特性000D（车机自定义名称）为设备名称
     uint8_t customName[MODEGROUP1_CHAR1_LEN];
     MODEGROUP1_GetParameter(MODEGROUP1_CHAR1, customName);
-    
+
     // 如果特性000D为空，则设置为默认设备名称
     if(customName[0] == 0)
     {
         MODEGROUP1_SetParameter(MODEGROUP1_CHAR1, strlen((char *)attDeviceName), attDeviceName);
     }
-    
+
     // 同步特性000D到设备名称
     MODEGROUP1_GetParameter(MODEGROUP1_CHAR1, customName);
     GGS_SetParameter(GGS_DEVICE_NAME_ATT, strlen((char *)customName), customName);
@@ -1401,6 +1401,24 @@ void Peripheral_Init()
     /* BYD OTA: init protocol state, bind task for ERASE/PARSE events, register CHAR2 notify */
     BYD_OTA_Init();
     BYD_OTA_SetTaskId(Peripheral_TaskID);
+
+    /* 从 DataFlash 恢复自定义名称（ModeControl_Init 内部已调用 LoadState） */
+    {
+        uint8_t flashName[MODEGROUP1_CHAR1_LEN];
+        uint8_t nameLen = 0;
+        ModeControl_GetCustomName(flashName, &nameLen);
+        if(nameLen > 0u)
+        {
+            MODEGROUP1_SetParameter(MODEGROUP1_CHAR1, nameLen, flashName);
+            GGS_SetParameter(GGS_DEVICE_NAME_ATT, nameLen, flashName);
+            /* 更新扫描响应 */
+            if(nameLen > 29u) nameLen = 29u;
+            scanRspData[0] = nameLen + 1;
+            tmos_memcpy(&scanRspData[2], flashName, nameLen);
+            GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
+            PRINT("Custom name restored from flash: %s\n", flashName);
+        }
+    }
 
 //////////////////////////////////////////////////////////////////////
     OTA_RegisterAppCBs(&Peripheral_OTACBs);
@@ -3619,21 +3637,25 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         {
             PRINT("MODEGROUP1 ChangeCB CHAR1 (车机自定义名称).. \n");
             PRINT("New name: %s\n", pValue);
-            
+
             // 同步更新GATT设备名称
             GGS_SetParameter(GGS_DEVICE_NAME_ATT, len, pValue);
-            
+
             // 同步更新扫描响应数据中的设备名称
             uint8_t nameLen = len;
             if(nameLen > 29) nameLen = 29; // 扫描响应数据最大29字节
-            
+
             scanRspData[0] = nameLen + 1; // 长度字段
             tmos_memcpy(&scanRspData[2], pValue, nameLen);
-            
+
             // 更新扫描响应数据
             GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
             MODEGROUP1_Char1Notify(pValue, len);
             PRINT("Device name updated in advertisement\n");
+
+            // 持久化到 DataFlash
+            ModeControl_SetCustomName(pValue, (uint8_t)len);
+            ModeControl_SaveState();
             break;
         }
 
@@ -3680,8 +3702,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         MODEGROUP1Char9[0] = frame.payload.color_mode;
         MODEGROUP1_Char9Notify(pValue, len);
         ModeControl_SaveState();
-        g_state2DeferredPending = 1u;
-        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
+        notify_state2_sync_snapshot(0x01);
         break;
 
 
@@ -4000,6 +4021,12 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
              */
             ModeControl_SaveState();
             notify_modegroup1_sync_params_all();
+            /* CHAR1 (sleep_switch) GATT 属性更新 + notify，否则车机 UI 灯效开关不更新 */
+            {
+                uint8_t vb = frame.payload.sleep_switch & 0x01;
+                MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &vb);
+                MODESTATE1_Char1Notify(&vb, 1);
+            }
             break;
         }
 

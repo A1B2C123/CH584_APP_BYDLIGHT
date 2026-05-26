@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+BYD 车机模拟器 — 双灯并排控制
+================================
+Python 后端 (bleak BLE + crypto) + pywebview UI
+支持加密/明文双模式，左右灯独立连接，同步联动。
+
+Usage:
+  python car_simulator.py
+"""
+
+import asyncio, sys, struct, hashlib, hmac, os, threading, json
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidSignature
+from bleak import BleakClient, BleakScanner
+import webview
+
+# Debug log file
+import logging
+logging.basicConfig(filename='car_sim_debug.log', level=logging.DEBUG,
+                    format='%(asctime)s %(message)s', force=True)
+dbg = logging.getLogger('car_sim')
+
+# ============================================================
+# BLE UUIDs
+# ============================================================
+UUID_BASE = "-427d-ee7d-6974-7dc1fa381c06"
+def mg1_char(u): return f"0000{u:04x}{UUID_BASE}"
+
+CHAR1_WRITE       = mg1_char(0x0021)   # Event Service write (crypto)
+CHAR3_NOTIFY      = mg1_char(0x0022)   # Event Service notify (crypto)
+CHAR_RUN_MODE     = mg1_char(0x000F)
+CHAR_PICKUP_DIR   = mg1_char(0x0010)
+CHAR_COLOR_MODE   = mg1_char(0x0011)
+CHAR_COLOR_HEX    = mg1_char(0x0012)
+CHAR_AUTO_BRIGHT  = mg1_char(0x0013)
+CHAR_MANUAL_BRIGHT= mg1_char(0x0014)
+CHAR_SLEEP_SWITCH = mg1_char(0x0017)
+CHAR_STATE2_SYNC  = mg1_char(0x0018)
+MODEL_NUMBER_UUID = "00002a24-0000-1000-8000-00805f9b34fb"
+
+# Protocol
+FRAME_HDR = bytes([0xA9, 0xCE, 0x31])
+FRAME_TAIL = 0x4E
+OP_GW_INIT=0x2001; OP_DEV_AUTH=0x2002; OP_AUTH_RESULT=0x2006; OP_DEV_PUSH=0x2010
+FLAG_ENC=0x40
+TLV_NONCE_GW=0x01; TLV_NONCE_DEV=0x02; TLV_SN=0x03; TLV_PID=0x04
+TLV_PUB_DEV_EPH=0x06; TLV_SIG_DEV=0x07; TLV_PUB_GW_EPH=0x0D
+TLV_SUITES=0x0F; TLV_AUTH_RESULT=0x10; TLV_IV=0x23; TLV_TAG=0x24; TLV_CIPHER=0x25
+HKDF_INFO = b"veh-iot-handshake-v1"
+EVENT_NAMES={0x03:"Click",0x04:"DblClick",0x05:"LongPress",0x06:"SlideUp",0x07:"SlideDn"}
+
+# ============================================================
+# Crypto
+# ============================================================
+def crc16_modbus(d):
+    c=0xFFFF
+    for b in d:
+        c^=b
+        for _ in range(8): c=((c>>1)^0xA001) if c&1 else c>>1
+    return c
+
+def build_tlv(t,v): return bytes([t,(len(v)>>8)&0xFF,len(v)&0xFF])+v
+
+def build_frame(seq,op,flags,pay):
+    hdr=bytes([0xA9,0xCE,0x31,0x10,0x02,flags,seq])+struct.pack(">HH",op,len(pay)+2)
+    return hdr+pay+struct.pack(">H",crc16_modbus(pay))+bytes([0x4E])
+
+def parse_frame(f):
+    if len(f)<14 or f[:3]!=FRAME_HDR: return None
+    op=struct.unpack(">H",f[7:9])[0]; pl=struct.unpack(">H",f[9:11])[0]
+    tlv=f[11:11+pl-2]; tlvs={}; p=0
+    while p+3<=len(tlv):
+        t=tlv[p]; p+=1; l=struct.unpack(">H",tlv[p:p+2])[0]; p+=2
+        if p+l>len(tlv): break
+        tlvs[t]=tlv[p:p+l]; p+=l
+    return {"seq":f[6],"opcode":op,"tlvs":tlvs}
+
+def pkcs7_pad(d): p=16-len(d)%16; return d+bytes([p]*p)
+def pkcs7_unpad(d): return d[:-d[-1]]
+def ecb_enc(k,pt): return Cipher(algorithms.AES(k),modes.ECB()).encryptor().update(pkcs7_pad(pt))
+def ecb_dec(k,ct): return pkcs7_unpad(Cipher(algorithms.AES(k),modes.ECB()).decryptor().update(ct))
+def gcm_enc(k,pt,aad=b""):
+    iv=os.urandom(12); ct=AESGCM(k).encrypt(iv,pt,aad or None); return iv,ct[-16:],ct[:-16]
+def gcm_dec(k,iv,tag,ct,aad=b""): return AESGCM(k).decrypt(iv,ct+tag,aad or None)
+
+def gen_keypair():
+    priv=ec.generate_private_key(ec.SECP256R1())
+    pub=priv.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
+    return priv,pub,os.urandom(16)
+
+def verify_sig(gn,gp,dp,dn,sn,pid,sig):
+    try:
+        ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),bytes(dp)).verify(bytes(sig),gn+dn+gp+dp+sn+pid,ec.ECDSA(hashes.SHA256()))
+        return True,None
+    except Exception as e: return False,str(e)
+
+def derive_key(gp,gn,dp,dn):
+    sh=gp.exchange(ec.ECDH(),ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),bytes(dp)))
+    s=hashlib.sha256(gn+dn).digest()
+    return sh,hmac.new(hmac.new(s,sh,hashlib.sha256).digest(),HKDF_INFO+b"\x01",hashlib.sha256).digest()
+
+# ============================================================
+# Device connection
+# ============================================================
+class DeviceConn:
+    def __init__(self, side, window):
+        self.side = side
+        self.window = window
+        self.client = None
+        self.session = None
+        self.connected = False
+        self.device_name = ""
+        self.model_id = ""
+        self.sync_enabled = False
+
+    def _eval(self, code):
+        try: self.window.evaluate_js(code)
+        except: pass
+
+    def _notify(self, fn, *args):
+        a = []
+        for x in args:
+            if isinstance(x,str): a.append(json.dumps(x))
+            elif isinstance(x,bool): a.append("true" if x else "false")
+            elif isinstance(x,list): a.append(json.dumps(x))
+            else: a.append(json.dumps(x))
+        self._eval(f"{fn}({', '.join(a)})")
+
+    def _on_disconnect(self, client):
+        self.connected = False
+        self._notify("onDisconnected", self.side)
+
+    def notification_handler(self, sender, data):
+        frm = parse_frame(data)
+        if not frm: return
+        op = frm["opcode"]
+        if op == OP_DEV_AUTH:
+            self.session["_auth_resp"] = frm
+            self.session["_auth_event"].set()
+        elif op == OP_DEV_PUSH:
+            tlvs = frm["tlvs"]
+            if self.session.get("k_enc") and (data[5] if len(data)>5 else 0) & FLAG_ENC:
+                if TLV_IV in tlvs and TLV_TAG in tlvs and TLV_CIPHER in tlvs:
+                    try:
+                        pt = gcm_dec(self.session["k_enc"],tlvs[TLV_IV],tlvs[TLV_TAG],tlvs[TLV_CIPHER])
+                        self._notify("onDeviceEvent",self.side,EVENT_NAMES.get(pt[0],f"0x{pt[0]:02X}"),pt[1] if len(pt)>1 else 0)
+                    except: pass
+                elif TLV_CIPHER in tlvs:
+                    try:
+                        pt = ecb_dec(self.session["k_enc"][:16],tlvs[TLV_CIPHER])
+                        self._notify("onDeviceEvent",self.side,EVENT_NAMES.get(pt[0],f"0x{pt[0]:02X}"),pt[1] if len(pt)>1 else 0)
+                    except: pass
+
+    def _on_state2_notify(self, sender, data):
+        """Parse State2 notify (30-byte frame or 16-byte raw) and update UI."""
+        payload = None
+        if len(data) >= 30 and data[0]==0xA9 and data[1]==0xCE and data[2]==0x31:
+            payload = data[11:27]
+        elif len(data) >= 16:
+            payload = data[:16]
+        if payload:
+            p = {
+                "sleep_switch": payload[0],
+                "color_mode": payload[1],
+                "run_mode": payload[2],
+                "light_dir": payload[3],
+                "auto_bright_switch": payload[4],
+                "auto_bright_val": payload[5],
+                "manual_bright_val": payload[6],
+                "custom_rgb": list(payload[7:10]),
+                "grad_start_rgb": list(payload[10:13]),
+                "grad_end_rgb": list(payload[13:16]),
+            }
+            self._notify("onStateSync", self.side, p)
+            # Sync relay: if this side has sync enabled, write to other side
+            if self.sync_enabled and self._other_conn and self._other_conn.connected:
+                self._other_conn.write_state2_raw(data)
+
+    def write_state2_raw(self, data):
+        """Write raw State2 frame to this device's CHAR3."""
+        if self.client and self.client.is_connected:
+            asyncio.run_coroutine_threadsafe(
+                self.client.write_gatt_char(CHAR_STATE2_SYNC, data, response=True), self._loop)
+
+    async def _do_connect(self, addr, mode, loop):
+        self._loop = loop
+        self.session = {"k_enc": None, "_auth_event": asyncio.Event(), "_auth_resp": None}
+        try:
+            self._log(f"[1] Connecting to {addr}...")
+            async with BleakClient(addr, disconnected_callback=self._on_disconnect) as client:
+                self.client = client
+                self.connected = True
+                self._log(f"[2] Connected! MTU={client.mtu_size}")
+                await asyncio.sleep(0.5)
+
+                # Subscribe to Event Service CHAR3 notify (crypto events)
+                await client.start_notify(CHAR3_NOTIFY, self.notification_handler)
+                self._log(f"[3] Subscribed to CHAR3 notify")
+                await asyncio.sleep(0.5)
+
+                if mode == "encrypted":
+                    self._log(f"[4] Starting handshake...")
+                    await self._do_handshake()
+                    self._log(f"[5] Handshake complete!")
+                    await asyncio.sleep(0.5)
+
+                # Subscribe to State2 CHAR3 notify
+                try:
+                    await client.start_notify(CHAR_STATE2_SYNC, self._on_state2_notify)
+                    self._log(f"[6] Subscribed to State2 notify")
+                except Exception as e:
+                    self._log(f"[6] State2 subscribe failed: {e}")
+                await asyncio.sleep(0.5)
+
+                # Read Model ID
+                try:
+                    md = await client.read_gatt_char(MODEL_NUMBER_UUID)
+                    self.model_id = md.decode('utf-8',errors='replace').strip('\x00')
+                    self._log(f"[7] Model ID: {self.model_id}")
+                except Exception as e:
+                    self._log(f"[7] Model ID read failed: {e}")
+                    self.model_id = ""
+
+                self.device_name = self.model_id or addr
+                self._log(f"[8] Ready! Device: {self.device_name}")
+                self._notify("onConnected", self.side, self.device_name, self.model_id)
+
+                # Stay connected (same as ble_gcm_test.py)
+                while client.is_connected:
+                    await asyncio.sleep(3)
+
+            # Context manager exited = disconnected
+            self.connected = False
+            self._log("Disconnected")
+            self._notify("onDisconnected", self.side)
+
+        except Exception as e:
+            self._log(f"FAILED: {e}")
+            self.connected = False
+            self._notify("onDisconnected", self.side)
+
+    def _log(self, msg):
+        """Log to file and send to UI log."""
+        dbg.info(f"[{self.side}] {msg}")
+        self._notify("onDeviceEvent", self.side, msg, "")
+
+    async def _do_handshake(self):
+        gw_priv, gw_pub, gw_nonce = gen_keypair()
+        tlv = build_tlv(TLV_NONCE_GW, gw_nonce) + build_tlv(TLV_PUB_GW_EPH, gw_pub) + build_tlv(TLV_SUITES, bytes([0x01]))
+        await self.client.write_gatt_char(CHAR1_WRITE, build_frame(0, OP_GW_INIT, 0x00, tlv), response=True)
+        try: await asyncio.wait_for(self.session["_auth_event"].wait(), timeout=15)
+        except: raise TimeoutError("Handshake timeout")
+        frm = self.session["_auth_resp"]; tlvs = frm["tlvs"]
+        dn=tlvs.get(TLV_NONCE_DEV); dp=tlvs.get(TLV_PUB_DEV_EPH)
+        sn=tlvs.get(TLV_SN); pid=tlvs.get(TLV_PID); sig=tlvs.get(TLV_SIG_DEV)
+        if not dn or not dp: raise ValueError("Missing TLVs")
+        if sig and sn and pid: verify_sig(gw_nonce,gw_pub,dp,dn,sn,pid,sig)
+        _,k_enc = derive_key(gw_priv,gw_nonce,dp,dn)
+        self.session["k_enc"] = k_enc
+        await self.client.write_gatt_char(CHAR1_WRITE, build_frame(0, OP_AUTH_RESULT, 0x00, build_tlv(TLV_AUTH_RESULT,bytes([0x01]))), response=True)
+
+    async def _do_write(self, char_uuid, data):
+        if not self.client or not self.client.is_connected:
+            dbg.error(f"[{self.side}] WRITE FAIL: not connected")
+            return
+        try:
+            await self.client.write_gatt_char(char_uuid, data, response=True)
+            dbg.info(f"[{self.side}] WRITE OK: {char_uuid[-4:]} = {data.hex()}")
+        except Exception as e:
+            dbg.error(f"[{self.side}] WRITE ERR: {char_uuid[-4:]} - {e}")
+
+    def _write_now(self, char_uuid, data):
+        """Synchronous write for CLI mode."""
+        if self.client and self.client.is_connected:
+            import asyncio
+            loop = asyncio.get_event_loop()
+            loop.run_until_complete(self.client.write_gatt_char(char_uuid, data, response=True))
+
+    async def _do_disconnect(self):
+        try:
+            if self.client and self.client.is_connected: await self.client.disconnect()
+        except: pass
+        self.connected = False
+        self._notify("onDisconnected", self.side)
+
+# ============================================================
+# Backend
+# ============================================================
+class Backend:
+    def __init__(self, window):
+        self.window = window
+        self.loop = asyncio.new_event_loop()
+        self.mode = "encrypted"
+        self.conns = {"L": None, "R": None}
+        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+
+    def test(self, msg="hello"):
+        dbg.info(f"Backend.test called: {msg}")
+        return f"echo: {msg}"
+        self.loop = asyncio.new_event_loop()
+        self.mode = "encrypted"
+        self.conns = {"L": None, "R": None}
+        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+
+    def _get_conn(self, side):
+        return self.conns.get(side)
+
+    def set_mode(self, m): self.mode = m
+
+    def _eval(self, code):
+        try: self.window.evaluate_js(code)
+        except: pass
+
+    def scan(self, side):
+        dbg.info(f"scan({side}) called")
+        async def _scan():
+            try:
+                dbg.info(f"scan({side}) starting BleakScanner.discover...")
+                devs = await BleakScanner.discover(timeout=5, return_adv=True)
+                result = [{"name":d.name or "","address":d.address,"rssi":getattr(a,'rssi',0)} for d,a in devs.values()]
+                result.sort(key=lambda x:x.get("rssi",0), reverse=True)
+                dbg.info(f"scan({side}) found {len(result)} devices")
+                args = json.dumps(result)
+                self._eval(f"onScanResult('{side}', {args})")
+            except Exception as e:
+                dbg.error(f"scan({side}) error: {e}")
+                self._eval(f"onScanResult('{side}', [])")
+        asyncio.run_coroutine_threadsafe(_scan(), self.loop)
+
+    def connect_by_addr(self, side, addr):
+        conn = DeviceConn(side, self.window)
+        # Link L↔R for sync relay
+        other = "R" if side == "L" else "L"
+        if self.conns.get(other):
+            conn._other_conn = self.conns[other]
+            self.conns[other]._other_conn = conn
+        else:
+            conn._other_conn = None
+        self.conns[side] = conn
+        asyncio.run_coroutine_threadsafe(conn._do_connect(addr, self.mode, self.loop), self.loop)
+
+    def disconnect(self, side):
+        conn = self._get_conn(side)
+        if conn: asyncio.run_coroutine_threadsafe(conn._do_disconnect(), self.loop)
+
+    def _write(self, side, char, data):
+        conn = self._get_conn(side)
+        if not conn:
+            dbg.error(f"_write FAIL: no conn for side={side}")
+            return
+        if not conn.connected:
+            dbg.error(f"_write FAIL: not connected side={side}")
+            return
+        dbg.info(f"_write: side={side} char={char[-4:]} data={data.hex()} loop_running={self.loop.is_running()}")
+        try:
+            future = asyncio.run_coroutine_threadsafe(conn._do_write(char, data), self.loop)
+            # Check for exceptions
+            try:
+                future.result(timeout=5)
+            except Exception as e:
+                dbg.error(f"_write coroutine error: {e}")
+        except Exception as e:
+            dbg.error(f"_write EXCEPTION: {e}")
+
+    def set_sleep_switch(self, side, on):
+        dbg.info(f"set_sleep_switch({side}, {on})")
+        self._write(side, CHAR_SLEEP_SWITCH, bytes([int(on)&1]))
+    def set_color_mode(self, side, m):
+        dbg.info(f"set_color_mode({side}, {m})")
+        self._write(side, CHAR_COLOR_MODE, bytes([int(m)&7]))
+    def set_run_mode(self, side, m):
+        dbg.info(f"set_run_mode({side}, {m})")
+        self._write(side, CHAR_RUN_MODE, bytes([int(m)&3]))
+    def set_pickup_dir(self, side, d):
+        dbg.info(f"set_pickup_dir({side}, {d})")
+        self._write(side, CHAR_PICKUP_DIR, bytes([int(d)&7]))
+    def set_brightness(self, side, v):
+        dbg.info(f"set_brightness({side}, {v})")
+        self._write(side, CHAR_MANUAL_BRIGHT, bytes([min(100,max(0,int(v)))]))
+    def set_auto_brightness(self, side, on):
+        dbg.info(f"set_auto_brightness({side}, {on})")
+        self._write(side, CHAR_AUTO_BRIGHT, bytes([int(on)&1]))
+    def set_custom_color(self, side, r, g, b):
+        dbg.info(f"set_custom_color({side}, {r},{g},{b})")
+        rgb9 = bytes([int(r),int(g),int(b),0,0,0xFF,0,0xFF,0])
+        self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
+    def set_gradient_color(self, side, sr, sg, sb, er, eg, eb):
+        dbg.info(f"set_gradient_color({side}, {sr},{sg},{sb},{er},{eg},{eb})")
+        rgb9 = bytes([int(sr),int(sg),int(sb),int(sr),int(sg),int(sb),int(er),int(eg),int(eb)])
+        self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
+    def set_virtual_button(self, side, on):
+        dbg.info(f"set_virtual_button({side}, {on})")
+        self._write(side, CHAR_SLEEP_SWITCH, bytes([int(on)&1]))
+    def set_sync(self, side, on):
+        dbg.info(f"set_sync({side}, {on})")
+        conn = self._get_conn(side)
+        if conn: conn.sync_enabled = bool(int(on))
+
+# ============================================================
+# Main
+# ============================================================
+def main():
+    ui_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "car_simulator_ui.html")
+    if not os.path.exists(ui_path):
+        print(f"ERROR: {ui_path}"); sys.exit(1)
+
+    window = webview.create_window("BYD 车机模拟器", url=ui_path, width=960, height=720,
+                                    resizable=True, min_size=(700,500))
+    backend = Backend(window)
+
+    # Expose bound methods directly (same pattern as verified working version)
+    window.expose(backend.test)
+    window.expose(backend.set_mode)
+    window.expose(backend.scan)
+    window.expose(backend.connect_by_addr)
+    window.expose(backend.disconnect)
+    window.expose(backend.set_sleep_switch)
+    window.expose(backend.set_color_mode)
+    window.expose(backend.set_run_mode)
+    window.expose(backend.set_pickup_dir)
+    window.expose(backend.set_brightness)
+    window.expose(backend.set_auto_brightness)
+    window.expose(backend.set_custom_color)
+    window.expose(backend.set_gradient_color)
+    window.expose(backend.set_virtual_button)
+    window.expose(backend.set_sync)
+
+    webview.start(debug=False)
+
+# ============================================================
+# CLI test mode (no GUI)
+# ============================================================
+class DummyWindow:
+    """Mock window for CLI mode."""
+    def evaluate_js(self, code):
+        pass  # Silent in CLI mode
+
+def cli_main():
+    """CLI test mode: scan, connect, and control lights from command line."""
+    import argparse
+    parser = argparse.ArgumentParser(description="BYD Car Simulator CLI")
+    parser.add_argument("--cli", action="store_true", help="Run in CLI mode")
+    parser.add_argument("--mode", default="plaintext", choices=["encrypted","plaintext"], help="BLE mode")
+    args = parser.parse_args()
+
+    print("=" * 50)
+    print("BYD Car Simulator - CLI Mode")
+    print("=" * 50)
+
+    window = DummyWindow()
+    backend = Backend(window)
+    backend.mode = args.mode
+
+    async def run():
+        # Step 1: Scan
+        print("\n[Scanning for devices...]")
+        devs = await BleakScanner.discover(timeout=5, return_adv=True)
+        devices = []
+        for d, a in devs.values():
+            devices.append({"name": d.name or "", "address": d.address, "rssi": getattr(a, 'rssi', 0)})
+        devices.sort(key=lambda x: x.get("rssi", 0), reverse=True)
+
+        if not devices:
+            print("No devices found!")
+            return
+
+        # Show all devices
+        print(f"\nFound {len(devices)} devices:")
+        for i, d in enumerate(devices):
+            name = d['name'] or '(unknown)'
+            print(f"  [{i}] {name:30s} {d['address']:20s} RSSI={d.get('rssi','?')}")
+
+        # Filter ambient lights
+        lights = [d for d in devices if '氛围灯' in d.get('name','')]
+        if lights:
+            print(f"\nAmbient lights found: {len(lights)}")
+            for d in lights:
+                print(f"  {d['name']} @ {d['address']}")
+        else:
+            print("\nNo ambient lights found in scan results.")
+
+        # Step 2: Connect to first light found (or user selection)
+        target = lights[0] if lights else devices[0]
+        side = "L"
+        print(f"\n[Connecting to {target['name']} ({target['address']}) as {side}...]")
+
+        conn = DeviceConn(side, window)
+        backend.conns[side] = conn
+
+        # Start connection in background task
+        connect_task = asyncio.ensure_future(conn._do_connect(target['address'], args.mode, backend.loop))
+
+        # Wait for connection to be ready
+        for _ in range(50):
+            await asyncio.sleep(0.2)
+            if conn.connected and conn.model_id:
+                break
+
+        if not conn.connected:
+            print("Connection failed!")
+            return
+
+        # Step 3: Interactive commands
+        print("\n[Connected! Type 'help' for commands, 'quit' to exit]")
+        loop = asyncio.get_event_loop()
+
+        while conn.connected:
+            try:
+                cmd = await loop.run_in_executor(None, lambda: input("\n> ").strip())
+            except (EOFError, KeyboardInterrupt):
+                break
+
+            if not cmd:
+                continue
+            elif cmd == "quit" or cmd == "q":
+                break
+            elif cmd == "help" or cmd == "h":
+                print("Commands:")
+                print("  sleep <0|1>       - Set sleep switch")
+                print("  mode <0|1|2>      - Set run mode (0=const,1=breath,2=pickup)")
+                print("  color <1-7>       - Set color mode")
+                print("  bright <0-100>    - Set brightness")
+                print("  rgb <R> <G> <B>   - Set custom color")
+                print("  grad <R1 G1 B1 R2 G2 B2> - Set gradient")
+                print("  status            - Show connection status")
+                print("  quit              - Exit")
+            elif cmd == "status":
+                print(f"  Side: {side}, Connected: {conn.connected}, Model: {conn.model_id}")
+            elif cmd.startswith("sleep "):
+                try:
+                    v = int(cmd.split()[1])
+                    await conn.client.write_gatt_char(CHAR_SLEEP_SWITCH, bytes([v & 1]), response=True)
+                    print(f"  sleep_switch = {v & 1}")
+                except Exception as e: print(f"  Error: {e}")
+            elif cmd.startswith("mode "):
+                try:
+                    v = int(cmd.split()[1])
+                    await conn.client.write_gatt_char(CHAR_RUN_MODE, bytes([v & 3]), response=True)
+                    print(f"  run_mode = {v & 3}")
+                except Exception as e: print(f"  Error: {e}")
+            elif cmd.startswith("color "):
+                try:
+                    v = int(cmd.split()[1])
+                    await conn.client.write_gatt_char(CHAR_COLOR_MODE, bytes([v & 7]), response=True)
+                    print(f"  color_mode = {v & 7}")
+                except Exception as e: print(f"  Error: {e}")
+            elif cmd.startswith("bright "):
+                try:
+                    v = min(100, max(0, int(cmd.split()[1])))
+                    await conn.client.write_gatt_char(CHAR_MANUAL_BRIGHT, bytes([v]), response=True)
+                    print(f"  brightness = {v}")
+                except Exception as e: print(f"  Error: {e}")
+            elif cmd.startswith("rgb "):
+                try:
+                    parts = cmd.split()
+                    r, g, b = int(parts[1]), int(parts[2]), int(parts[3])
+                    rgb9 = bytes([r,g,b,0,0,0xFF,0,0xFF,0])
+                    await conn.client.write_gatt_char(CHAR_COLOR_HEX, rgb9.hex().encode('ascii'), response=True)
+                    print(f"  custom_color = ({r},{g},{b})")
+                except Exception as e: print(f"  Error: {e}")
+            elif cmd.startswith("grad "):
+                try:
+                    parts = cmd.split()
+                    r1,g1,b1 = int(parts[1]),int(parts[2]),int(parts[3])
+                    r2,g2,b2 = int(parts[4]),int(parts[5]),int(parts[6])
+                    rgb9 = bytes([r1,g1,b1,r1,g1,b1,r2,g2,b2])
+                    await conn.client.write_gatt_char(CHAR_COLOR_HEX, rgb9.hex().encode('ascii'), response=True)
+                    print(f"  gradient = ({r1},{g1},{b1}) → ({r2},{g2},{b2})")
+                except Exception as e: print(f"  Error: {e}")
+            else:
+                print(f"  Unknown command: {cmd}")
+
+        # Cleanup
+        connect_task.cancel()
+        try: await connect_task
+        except: pass
+        print("\nDisconnected.")
+
+    asyncio.run(run())
+
+if __name__ == "__main__":
+    import sys
+    if "--cli" in sys.argv:
+        cli_main()
+    else:
+        main()

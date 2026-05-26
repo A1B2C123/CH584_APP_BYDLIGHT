@@ -42,8 +42,8 @@
 				"stop_on_first_build_error": true,
 				"pre_script": "",
 				"pre_script_description": "",
-				"post_script": "",
-				"post_script_description": "",
+				"post_script": "riscv-wch-elf-objcopy -O binary --change-addresses -0x4000 BackupUpgrade_OTA.elf BackupUpgrade_OTA.bin.tmp && dd if=/dev/zero bs=16384 count=1 of=BackupUpgrade_OTA.bin 2>/dev/null && dd if=BackupUpgrade_OTA.bin.tmp of=BackupUpgrade_OTA.bin bs=1 seek=16384 conv=notrunc 2>/dev/null && rm -f BackupUpgrade_OTA.bin.tmp",
+				"post_script_description": "Generating BIN with 0x4000 offset...",
 				"excludeResources": [
 					"${project}/Profile/modegroup2_service.c",
 					"${project}/StdPeriphDriver/CH58x_usbdev.c",
@@ -146,7 +146,6 @@
 						"do_not_search_system_directories": false,
 						"preprocess_only": false,
 						"defined_symbols": [
-							"DEBUG=1",
 							"BLE_BUFF_MAX_LEN=512",
 							"CH58xBLE_ROM=1",
 							"LIB_FLASH_BASE_ADDRESSS=0x00040000"

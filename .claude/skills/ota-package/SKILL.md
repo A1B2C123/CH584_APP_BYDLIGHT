@@ -102,13 +102,13 @@ A 和 B 分区内容相同（同一份固件）。
 </Configure>
 ```
 
-### Step 6: 打包 zip（包含文件夹）
+### Step 6: 打包 zip（文件在根目录）
 
 ```bash
-powershell -Command "Compress-Archive -Path '$OUTPUT_DIR/$DIR_NAME' -DestinationPath '$OUTPUT_DIR/$DIR_NAME.zip' -Force"
+powershell -Command "Compress-Archive -Path '$OUTPUT_DIR/$DIR_NAME/*' -DestinationPath '$OUTPUT_DIR/$DIR_NAME.zip' -Force"
 ```
 
-**注意**: `Compress-Archive` 传入文件夹路径（不是 `/*`），zip 内会包含文件夹本身。
+**注意**: `Compress-Archive` 传入 `文件夹/*`（不是文件夹本身），zip 内不包含子目录，BIN 和 Config.xml 直接在根目录。
 
 ### Step 7: 验证并清理
 
@@ -125,10 +125,9 @@ rm -rf "$OUTPUT_DIR/_verify" "$OUTPUT_DIR/$DIR_NAME"
 ```
 D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\ota升级包\
 └── 1.4.7.20260522_LEFT.zip   # 可直接发给车机的 OTA 包
-    ├── 1.4.7.20260522_LEFT/
-    │   ├── 1.4.7.20260522_A.bin
-    │   ├── 1.4.7.20260522_B.bin
-    │   └── Config.xml
+    ├── 1.4.7.20260522_A.bin
+    ├── 1.4.7.20260522_B.bin
+    └── Config.xml
 ```
 
 ## bin 文件格式
@@ -142,7 +141,7 @@ Post-build step 中 objcopy 已处理地址偏移：
 ## 注意事项
 
 - A/B 分区固件内容相同，MD5 也相同
-- zip 内必须有版本号文件夹，不能直接放 bin 和 xml
+- zip 内 BIN 和 Config.xml 必须在根目录，不能有子目录嵌套
 - Windows 环境用 `powershell -Command "Compress-Archive"` 而非 `zip` 命令
 - **版本号和左右侧必须从代码文件读取**（`devinfo_service.c` + `CONFIG.h`），不从 CLAUDE.md、memory、文件名解析
 - **不要清理 `ota升级包` 目录下的旧文件**，每次打包直接覆盖同名 zip 即可，旧文件由用户自行管理

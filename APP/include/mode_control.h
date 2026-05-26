@@ -127,6 +127,10 @@ void ModeControl_SyncSettings(LightFrame_t *frame, uint8_t seq);
 void ModeControl_SaveState(void);
 void ModeControl_LoadState(void);
 
+// 自定义名称持久化
+void ModeControl_SetCustomName(const uint8_t *name, uint8_t len);
+void ModeControl_GetCustomName(uint8_t *name, uint8_t *len);
+
 // 处理双击/长按等用户操作（根据当前配置执行相应动作）
 void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue);
 
