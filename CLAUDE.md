@@ -48,7 +48,7 @@
 
 BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812B RGB 灯珠, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.4.8.20260522`.
+Firmware version: `1.5.3.20260525`.
 
 ## Build
 
@@ -320,7 +320,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-22）
+## Current Status（截至 2026-05-25）
 
 ### 已完成
 
@@ -338,7 +338,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
   - **稳定性检查**：`debounce_cnt < 2` 时不做滑动处理，防止手指移动中误触发多次SLIDE
   - **位移阈值**：`MIN_SLIDE_DISPLACEMENT=2`，累计位移<2个半步不触发，过滤原地抖动
   - **冷却防抖**：`SLIDE_DEBOUNCE_TICKS=5`（50ms），SLIDE后冷却期内不重复触发
-  - **增量触发**：SLIDE的V值是与上次SLIDE的增量差，支持连续滑动
+  - **增量缩放**：SLIDE的V值从半步增量缩放到1-5范围（(abs_diff+1)/2, clamp [1,5]）
   - 幽灵双击修复：dclick_pending_release阻塞残余按压
   - Python模拟器31个测试用例全部通过
 - **滑动重复触发/步数放大修复**：增量锚点 `last_slide_pos` 替代累计位移 `last_slide_step`
@@ -349,6 +349,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **快速短滑误触双击修复**：新增 `press_moved` 标志追踪按压期间位置变化
   - ST_PRESS 中 `last_pos != start_pos` 时置 `press_moved=1`
   - ST_RELEASE 双击条件增加 `!press_moved`，有位移的操作不判为双击
+  - **SLIDE 触发时无条件设 `press_moved=1`**：彻底切断滑动→双击的误判路径
   - Python 模拟器 32 个测试用例全部通过（含新增 T13b 快速短滑场景）
 - **State2 notify 延迟批量优化**：CHAR 写入后延迟 50ms 发送 State2 快照，连续写入合并为 1 次，避免 notify 拥塞
 - **notify 热路径 .highcode 优化**：`MODESTATE1_Char3Notify`/`modegroup1_notify_by_which`/`notify_state2_sync_snapshot` 放入 RAM
@@ -356,6 +357,8 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **全局 Agent 体系**：reviewer/tester/reader/helper/software-engineer/debugger 六个全局 agent，按需读取 skill 文件获取规则
 - **CLAUDE.md 术语修正**：WS2812 → WS2812B，LED → RGB 灯珠
 - **虚拟按键 (CHAR1) CCCD 轮询修复**：借鉴 CHAR3 的 `BYD_STATE2_CONNECT_SYNC_EVT` 轮询机制，为 CHAR1 增加 CCCD 检查 + 主动推送当前状态。新增 `MODESTATE1_GetChar1NotifyCfg` 函数，CHAR1 notify 失败加日志。手机 APP 验证 notify 回复正常
+- **SLIDE V 值缩放**：半步增量映射到 1-5 范围（(abs_diff+1)/2, clamp [1,5]），亮度倍率从 5%/半步调整为 10%/格
+- **硬件文档提取**：6个PDF/RTF文档提取到 `Hardware/pdf_cache/`（BLE加密协议/BYD RGB原理图/SG3259M/5050灯珠/氛围灯协议/同步参数定义）
 
 ### ECC 握手性能（.highcode 优化后）
 
@@ -369,15 +372,18 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
-- `protocol.c`：新增 `press_moved` 标志修复快速短滑误触双击
-- `touch_fsm_simulator.py`：同步 press_moved 逻辑，新增 T13b 测试用例
-- `.cproject`：Post-build step 自动生成 .bin（0x4000 地址偏移）
-- `CLAUDE.md`：版本号更新、Build 输出说明
-- `.claude/skills/ota-package/SKILL.md`：打包流程更新（自动读取代码、输出路径）
-- `memory/postbuild_bin_generation.md`：post-build 配置记录
+- `protocol.c`：SLIDE 触发时无条件设 `press_moved=1`（阻断滑动→双击误判）
+- `touch_fsm_simulator.py`：同步 SLIDE 触发 `press_moved=1` 逻辑
+- `peripheral.c`：CHAR1 CCCD 轮询逻辑 + `g_connectChar1SyncSent` 变量 + CHAR1 notify 失败日志
 - `Profile/modestate1_service.c`：新增 `MODESTATE1_GetChar1NotifyCfg` 函数
 - `Profile/include/modestate1_service.h`：新增 `GetChar1NotifyCfg` 声明
-- `APP/peripheral.c`：CHAR1 CCCD 轮询逻辑 + `g_connectChar1SyncSent` 变量 + CHAR1 notify 失败日志
+- `devinfo_service.c`：版本号 1.5.1.20260525
+- `CONFIG.h`：RIGHT_SIDE 0→1
+- `MCU.c`/`HAL.h`：尾部空格清理
+- `.cproject`：Post-build step 自动生成 .bin（0x4000 地址偏移）
+- `CLAUDE.md`：文档更新
+- `.claude/skills/ota-package/SKILL.md`：打包流程更新
+- `memory/postbuild_bin_generation.md`：post-build 配置记录
 
 ### 已知问题
 
@@ -387,5 +393,5 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v2 + press_moved 修复，需编译烧录验证实际手感
+- **滑动触摸条硬件验证**：方案B v2 + SLIDE 触发 `press_moved=1` 修复，需编译烧录验证滑动后不再误触双击
 - **SG3259M灵敏度调优**：如抖动问题仍严重，可通过0x41~0x46寄存器降低灵敏度（CT电容调整）

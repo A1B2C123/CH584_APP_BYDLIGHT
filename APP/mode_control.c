@@ -448,11 +448,11 @@ void ModeControl_SetTouchSlide(uint8_t direction, uint8_t steps)
 
     if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_MANUAL)
     {
-      newBright = frame.payload.manual_bright_val + delta * 5; // 每格调整5%
+      newBright = frame.payload.manual_bright_val + delta * 10; // 每格调整10%
     }
     else if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_AUTO)
     {
-    	newBright = frame.payload.auto_bright_val + delta * 5; // 每格调整5%
+    	newBright = frame.payload.auto_bright_val + delta * 10; // 每格调整10%
     }
 
 

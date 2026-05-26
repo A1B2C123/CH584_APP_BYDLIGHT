@@ -301,19 +301,24 @@ uint8_t Touch_Process(uint8_t key_val)
                     last_slide_pos = last_pos;  /* 更新锚点 */
                     press_moved = 1;            /* SLIDE触发即标记有位移，阻止后续DCLICK */
 
+                    {
+                        /* 缩放半步差值到 1-5 范围：(abs_diff+1)/2, clamp [1,5] */
+                        uint8_t scaled = (uint8_t)((abs_diff + 1) / 2);
+                        if(scaled > 5u) scaled = 5u;
+                        if(scaled < 1u) scaled = 1u;
+                        slide_V = scaled;
+                    }
                     if(diff > 0)
                     {
                         slide_T = 0x01;
-                        slide_V = (uint8_t)diff;
                         op = OP_SLIDE;
-                        printf("slide up pos=%d diff=%d\n", last_pos, diff);
+                        printf("slide up pos=%d diff=%d V=%d\n", last_pos, diff, slide_V);
                     }
                     else
                     {
                         slide_T = 0x00;
-                        slide_V = (uint8_t)(-diff);
                         op = OP_SLIDE;
-                        printf("slide down pos=%d diff=%d\n", last_pos, diff);
+                        printf("slide down pos=%d diff=%d V=%d\n", last_pos, diff, slide_V);
                     }
                 }
             }

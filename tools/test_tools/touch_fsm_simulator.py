@@ -184,13 +184,16 @@ class TouchFSM:
                 elif diff != 0 and self.slide_cooldown == 0:
                     self.slide_cooldown = SLIDE_DEBOUNCE_TICKS
                     self.press_moved = 1  # SLIDE触发即标记有位移，阻止后续DCLICK
+                    # 缩放半步差值到 1-5 范围：(abs_diff+1)/2, clamp [1,5]
+                    scaled = (abs_disp + 1) // 2
+                    if scaled > 5: scaled = 5
+                    if scaled < 1: scaled = 1
+                    self.slide_V = scaled
                     if diff > 0:
                         self.slide_T = 0x01
-                        self.slide_V = diff
                         op = Op.SLIDE
                     elif diff < 0:
                         self.slide_T = 0x00
-                        self.slide_V = -diff
                         op = Op.SLIDE
 
             # 长按检测
@@ -336,11 +339,11 @@ def make_tests():
          (3, 0), (30, 0)],
         [Op.SLIDE]))  # 到达pos4时触发一次，V=1
 
-    tests.append(TC("T10-大跨度快速滑动", "pos2→pos6掠过中间，diff可能>1",
+    tests.append(TC("T10-大跨度快速滑动", "pos2→pos6掠过中间，diff=4半步→缩放V=2",
         [(10, pos_to_key(2)),
-         (10, pos_to_key(6)),  # 跳4步 → SLIDE V=4
+         (10, pos_to_key(6)),  # 跳4半步 → SLIDE V=2 (缩放后)
          (3, 0), (30, 0)],
-        [Op.SLIDE]))  # 一次跳4格
+        [Op.SLIDE]))
 
     # --- 长按后冷却 ---
     tests.append(TC("T11-长按后冷却期忽略触摸", "长按→松手→冷却期内按被忽略",

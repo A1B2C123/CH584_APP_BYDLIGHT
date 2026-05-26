@@ -1220,8 +1220,8 @@ void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps)
     g_touchSlideDirection = direction;
     if(steps < 1u)
         steps = 1u;
-    else if(steps > 6u)
-        steps = 6u;
+    else if(steps > 5u)
+        steps = 5u;
     g_touchSlideSteps = steps;
 }
 
