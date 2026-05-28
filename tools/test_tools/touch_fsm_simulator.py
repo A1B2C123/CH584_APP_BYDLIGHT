@@ -18,10 +18,11 @@ class Op(IntEnum):
 
 KEY_1=0x04; KEY_2=0x02; KEY_3=0x01; KEY_4=0x08; KEY_5=0x10; KEY_6=0x20
 
-TICK_MS=10; LONG_PRESS_MS=600; DCLICK_WAIT_MS=220
-RELEASE_CONFIRM=3; LONG_LOCK_TIMEOUT=100; UNLOCK_COOLDOWN=10
+TICK_MS=10; LONG_PRESS_MS=600; DCLICK_WAIT_MS=120  # 双击窗口：120ms
+RELEASE_CONFIRM=10  # 松手确认：100ms，过滤SG3259M滑动过渡间隙
+LONG_LOCK_TIMEOUT=100; UNLOCK_COOLDOWN=10
 SLIDE_DEBOUNCE_TICKS=5  # 滑动去抖：50ms冷却，过滤5-10Hz手抖
-MIN_SLIDE_DISPLACEMENT=2  # 累计位移至少2个半步才触发滑动
+MIN_SLIDE_DISPLACEMENT=2  # 位移至少2个半步触发滑动（1太敏感，噪声误触发）
 
 # 状态常量
 ST_IDLE=0; ST_DEBOUNCE=1; ST_PRESS=2; ST_RELEASE=3; ST_LOCK=4
@@ -43,7 +44,16 @@ def key_to_pos_fine(key):
     if key == KEY_3+KEY_4: return 7
     if key == KEY_2+KEY_3: return 9
     if key == KEY_1+KEY_2: return 11
-    return 0
+    # 相邻三键：取中间键位置（SG3259M滑动过渡常见组合）
+    if key == KEY_6+KEY_5+KEY_4: return 4
+    if key == KEY_5+KEY_4+KEY_3: return 6
+    if key == KEY_4+KEY_3+KEY_2: return 8
+    if key == KEY_3+KEY_2+KEY_1: return 10
+    # 相邻四键：取中间两键中点
+    if key == KEY_6+KEY_5+KEY_4+KEY_3: return 5
+    if key == KEY_5+KEY_4+KEY_3+KEY_2: return 7
+    if key == KEY_4+KEY_3+KEY_2+KEY_1: return 9
+    return 0  # 非相邻多键组合 = 噪声
 
 
 def pos_to_key(phys_pos):
@@ -69,6 +79,7 @@ class TouchFSM:
     slide_T: int = 0
     slide_V: int = 0
     last_slide_step: int = 0
+    last_slide_pos: int = 0   # 锚点算法：上次SLIDE触发时的位置（与固件一致）
     slide_cooldown: int = 0
     debounce_pos: int = 0
     debounce_cnt: int = 0
@@ -77,6 +88,8 @@ class TouchFSM:
     lock_timer: int = 0
     cooldown: int = 0
     dclick_pending_release: int = 0
+    last_release_pos: int = 0    # 上次松手位置（跨按压SLIDE检测）
+    release_timer: int = 0       # 松手后经过的时间
     press_moved: int = 0   # 按压期间是否发生过位置变化（排除短滑误触双击）
 
     def process(self, kv):
@@ -87,6 +100,7 @@ class TouchFSM:
         if self.state == ST_IDLE:
             if self.cooldown > 0:
                 self.cooldown -= 1
+            self.release_timer += TICK_MS
 
             # 双击后阻塞残余按压
             if self.dclick_pending_release:
@@ -102,6 +116,26 @@ class TouchFSM:
             elif not self.long_locked and self.cooldown == 0:
                 pos = key_to_pos_fine(kv)
                 if pos:
+                    # 跨按压SLIDE检测：上次松手位置 → 本次按压位置
+                    # 阈值=4(2个物理键)：小位移留给双击检测，大位移才是滑动
+                    if self.last_release_pos != 0 and self.release_timer <= 300:
+                        cross_diff = pos - self.last_release_pos
+                        cross_abs = abs(cross_diff)
+                        if cross_abs >= 5 and self.slide_cooldown == 0:
+                            self.slide_cooldown = SLIDE_DEBOUNCE_TICKS
+                            self.press_moved = 1
+                            self.last_slide_pos = pos
+                            scaled = (cross_abs + 1) // 2
+                            if scaled > 5: scaled = 5
+                            if scaled < 1: scaled = 1
+                            self.slide_V = scaled
+                            if cross_diff > 0:
+                                self.slide_T = 0x01
+                                op = Op.SLIDE
+                            else:
+                                self.slide_T = 0x00
+                                op = Op.SLIDE
+
                     self.state = ST_DEBOUNCE
                     self.debounce_pos = pos
                     self.debounce_cnt = 1
@@ -109,7 +143,7 @@ class TouchFSM:
                     self.last_pos = pos
                     self.max_pos = pos
                     self.min_pos = pos
-                    self.press_moved = 0
+                    # press_moved 不在此清零：保留到 ST_RELEASE 双击窗口结束后再清
                     self.timer = 0
             elif self.long_locked:
                 self.lock_timer += 1
@@ -132,6 +166,7 @@ class TouchFSM:
                             self.max_pos = pos
                             self.min_pos = pos
                             self.last_slide_step = 0
+                            self.last_slide_pos = pos  # 锚点初始化为起始位置
                     else:
                         self.debounce_pos = pos
                         self.debounce_cnt = 1
@@ -158,34 +193,27 @@ class TouchFSM:
                     else:
                         self.debounce_pos = pos
                         self.debounce_cnt = 1
+                        # 位置变化即标记有位移（与固件同步）
+                        if pos != self.start_pos: self.press_moved = 1
 
             # 滑动冷却计数器
             if self.slide_cooldown > 0:
                 self.slide_cooldown -= 1
 
-            # 滑动检测：位置稳定后，增量触发
-            dh = self.last_pos - self.start_pos
-            ds = dh
-            ds = max(-10, min(10, ds))
+            # 滑动检测：相对于上次锚点的增量触发（与固件一致）
+            # 去抖阈值=2（20ms），快速滑动时也能触发
+            # timer < 300ms 时才检测，防止长按期间噪声触发 SLIDE
+            if self.debounce_cnt >= 2 and self.timer < 550:
+                diff = self.last_pos - self.last_slide_pos
+                abs_diff = abs(diff)
 
-            if self.debounce_cnt < 2:
-                # 手指还在移动中：不做任何处理
-                pass
-            else:
-                abs_disp = abs(ds)
-                diff = ds - self.last_slide_step
-
-                # 始终更新位置跟踪
-                self.last_slide_step = ds
-
-                if abs_disp < MIN_SLIDE_DISPLACEMENT:
-                    # 累计位移不足阈值：过滤原地抖动
-                    pass
-                elif diff != 0 and self.slide_cooldown == 0:
+                if abs_diff >= MIN_SLIDE_DISPLACEMENT and self.slide_cooldown == 0:
                     self.slide_cooldown = SLIDE_DEBOUNCE_TICKS
+                    self.last_slide_pos = self.last_pos  # 更新锚点
+                    self.timer = 0  # 重置timer，防止连续滑动时超550ms守卫
                     self.press_moved = 1  # SLIDE触发即标记有位移，阻止后续DCLICK
                     # 缩放半步差值到 1-5 范围：(abs_diff+1)/2, clamp [1,5]
-                    scaled = (abs_disp + 1) // 2
+                    scaled = (abs_diff + 1) // 2
                     if scaled > 5: scaled = 5
                     if scaled < 1: scaled = 1
                     self.slide_V = scaled
@@ -216,6 +244,9 @@ class TouchFSM:
                     self.timer = 0
                     self.release_cnt = 0
                     self.last_slide_step = 0
+                    self.last_release_pos = self.last_pos  # 记录松手位置
+                    self.release_timer = 0                  # 重置松手计时
+                    self.last_slide_pos = 0   # 复位滑动锚点
                     self.slide_cooldown = 0
             else:
                 self.release_cnt = 0
@@ -225,17 +256,46 @@ class TouchFSM:
             if kv:
                 pos2 = key_to_pos_fine(kv)
                 if pos2:
+                    # 跨按压SLIDE检测：松手位置 → 新按压位置
+                    if self.last_release_pos != 0:
+                        cross_diff = pos2 - self.last_release_pos
+                        cross_abs = abs(cross_diff)
+                        if cross_abs >= 5 and self.slide_cooldown == 0:
+                            self.slide_cooldown = SLIDE_DEBOUNCE_TICKS
+                            self.press_moved = 1
+                            self.last_slide_pos = pos2
+                            scaled = (cross_abs + 1) // 2
+                            if scaled > 5: scaled = 5
+                            if scaled < 1: scaled = 1
+                            self.slide_V = scaled
+                            if cross_diff > 0:
+                                self.slide_T = 0x01
+                                op = Op.SLIDE
+                            else:
+                                self.slide_T = 0x00
+                                op = Op.SLIDE
+                            self.state = ST_DEBOUNCE
+                            self.debounce_pos = pos2
+                            self.debounce_cnt = 1
+                            self.start_pos = pos2
+                            self.last_pos = pos2
+                            self.max_pos = pos2
+                            self.min_pos = pos2
+                            self.timer = 0
+                            return op
                     diff = pos2 - self.start_pos
                     adiff = abs(diff)
                     if adiff <= 4 and not self.press_moved:
                         op = Op.DCLICK
                         self.state = ST_IDLE
                         self.dclick_pending_release = 1
+                        self.press_moved = 0  # 双击已触发，清零
                         self.press_cnt += 1
                         return op
             if self.timer >= DCLICK_WAIT_MS:
                 self.state = ST_IDLE
                 self.press_cnt = 0
+                self.press_moved = 0  # 双击窗口过期，清零
 
         # ST_LOCK
         elif self.state == ST_LOCK:
@@ -299,12 +359,12 @@ def make_tests():
     tests.append(TC("T01-长按600ms", "单键按压61ticks触发长按",
         [(61, pos_to_key(3))], [Op.LONG]))
 
-    tests.append(TC("T02-长按先双键再稳定", "前5tick双键，后56tick单键，总时长>600ms触发长按。双键→单键仅1半步，不触发SLIDE",
+    tests.append(TC("T02-长按先双键再稳定", "前5tick双键，后56tick单键。双键→单键仅1半步，不触发SLIDE",
         [(5, pos_to_dual_key(3,4)), (56, pos_to_key(3))], [Op.LONG]))
 
     # --- 双击 ---
-    tests.append(TC("T03-标准双击", "第一次按8tick→松3tick→等15tick→再按8tick",
-        [(8, pos_to_key(3)), (3, 0), (15, 0), (8, pos_to_key(3)), (3, 0), (30, 0)],
+    tests.append(TC("T03-标准双击", "第一次按8tick→松10tick(RELEASE_CONFIRM)→等5tick→再按8tick",
+        [(8, pos_to_key(3)), (10, 0), (5, 0), (8, pos_to_key(3)), (3, 0), (30, 0)],
         [Op.DCLICK]))
 
     tests.append(TC("T04-双击偏差1个键", "pos3→pos4偏差±1键仍判双击",
@@ -315,8 +375,9 @@ def make_tests():
         [(8, pos_to_key(3)), (3, 0), (12, 0), (8, pos_to_key(5)), (3, 0), (30, 0)],
         [Op.DCLICK]))
 
-    tests.append(TC("T06-双击偏差3个键→不触发", "pos3→pos6偏差3键，不触发双击",
-        [(8, pos_to_key(3)), (3, 0), (12, 0), (8, pos_to_key(6)), (3, 0), (40, 0)], []))
+    tests.append(TC("T06-双击偏差3个键→触发跨按压SLIDE", "pos3→pos6偏差6半步(≥5)，触发跨按压SLIDE",
+        [(8, pos_to_key(3)), (3, 0), (12, 0), (8, pos_to_key(6)), (3, 0), (40, 0)],
+        [Op.SLIDE]))  # 跨按压SLIDE（diff=6 ≥ 5）
 
     # --- 实时滑动 ---
     tests.append(TC("T07-实时上滑2格", "pos3→pos4(10tick)→pos5(10tick)，每步发一次SLIDE",
@@ -332,7 +393,7 @@ def make_tests():
          (3, 0), (30, 0)],
         [Op.SLIDE]))
 
-    tests.append(TC("T09-滑动经过双键中点并到pos4", "pos3→双键中点(delta=1更新跟踪但不触发)→pos4(delta=2触发，增量V=1)",
+    tests.append(TC("T09-滑动经过双键中点并到pos4", "pos3→双键中点(delta=1不触发)→pos4(delta=2触发，增量V=1)",
         [(10, pos_to_key(3)),
          (10, pos_to_dual_key(3,4)),  # 双键中点 → delta=1, 更新last_slide_step=1但不触发
          (10, pos_to_key(4)),         # pos4 → delta=2, diff=1, SLIDE V=1
@@ -351,11 +412,11 @@ def make_tests():
         [Op.LONG]))
 
     # --- 原地抖动 → 位移<2不触发SLIDE ---
-    tests.append(TC("T12-原地抖动不触发SLIDE", "pos3↔pos3+4来回抖动，累计位移始终<2，被MIN_SLIDE_DISPLACEMENT过滤",
+    tests.append(TC("T12-原地抖动不触发SLIDE", "pos3↔双键中点抖动，位移1半步<阈值2，不触发SLIDE",
         [(10, pos_to_key(3)), (5, pos_to_dual_key(3,4)),
          (8, pos_to_key(3)), (5, pos_to_dual_key(3,4)),
          (3, 0), (30, 0)],
-        []))  # 抖动被完全过滤
+        []))  # 位移不足，被过滤
 
     # --- 快速双击 + 滑动混合 ---
     # 滑动触发意味着 press_moved=1，不再允许双击（有位移的操作不是双击）
@@ -372,12 +433,12 @@ def make_tests():
     # pos3(fine=6) → 双键中点(fine=7)：仅1半步位移，不触发SLIDE，但press_moved=1阻止DCLICK
     tests.append(TC("T13b-快速短滑不误触双击", "快速短滑(仅1半步，不触发SLIDE)→松手→再按，press_moved=1阻止DCLICK",
         [(5, pos_to_key(3)),     # 短按pos3，进入PRESS
-         (5, pos_to_dual_key(3,4)),  # 快速移到双键中点(1半步)，debounce_cnt=2确认，press_moved=1，但delta=1<2不触发SLIDE
+         (5, pos_to_dual_key(3,4)),  # 快速移到双键中点(1半步)，press_moved=1，但delta=1<2不触发SLIDE
          (3, 0),                 # 松手
          (8, 0),                 # RELEASE中
          (8, pos_to_key(3)),     # 220ms内再按pos3
          (3, 0), (25, 0)],
-        []))  # press_moved=1阻止DCLICK，无SLIDE（位移不足），无事件
+        []))  # press_moved=1阻止DCLICK，无SLIDE（位移不足）
 
     # --- 边界测试：599ms不触发长按 ---
     tests.append(TC("T14-599ms不触发长按", "差1ms不到阈值",
@@ -409,14 +470,13 @@ def make_tests():
         [Op.DCLICK]))
 
     # --- 滑动反向但回到原点 ---
-    # 从start_pos看，用户回到原位(ds=0)，被MIN_SLIDE_DISPLACEMENT过滤
-    # 这是设计限制：累计位移=0不触发SLIDE
-    tests.append(TC("T18-滑动反向回原点不触发第二次", "pos3→pos4(SLIDE)→回pos3(回到原点，ds=0被过滤)",
+    # 锚点算法：pos3→pos4(SLIDE UP, anchor=pos4)→回pos3(diff=-2, SLIDE DOWN, anchor=pos3)
+    tests.append(TC("T18-滑动反向回原点触发两次SLIDE", "pos3→pos4(SLIDE UP)→回pos3(SLIDE DOWN)",
         [(10, pos_to_key(3)),
-         (15, pos_to_key(4)),   # SLIDE UP
-         (10, pos_to_key(3)),   # 回到原位，ds=0，被过滤
+         (15, pos_to_key(4)),   # SLIDE UP, anchor=pos4
+         (10, pos_to_key(3)),   # diff=-2 from anchor, SLIDE DOWN, anchor=pos3
          (3, 0), (30, 0)],
-        [Op.SLIDE]))  # 只有第一次SLIDE
+        [Op.SLIDE, Op.SLIDE]))  # 锚点算法：两次SLIDE
 
     # ============================================================
     # 真实用户场景测试
@@ -434,16 +494,16 @@ def make_tests():
         [Op.SLIDE]*5))
 
     # --- 场景2：快速轻触（双击切换模式）---
-    tests.append(TC("S02-快速双击切换", "pos3快速连按两次（各50ms），间隔80ms",
+    tests.append(TC("S02-快速双击切换", "pos3快速连按两次，松手确认后30ms内再按",
         [(5, pos_to_key(3)),
-         (3, 0), (5, 0),
+         (10, 0), (3, 0),   # 100ms release + 30ms wait = 30ms in ST_RELEASE < 80ms
          (5, pos_to_key(3)),
          (3, 0), (25, 0)],
         [Op.DCLICK]))
 
     # --- 场景3：按住微抖（手指疲劳时的自然抖动） ---
     # 新逻辑：抖动位移<2被过滤，不产生SLIDE，只触发长按
-    tests.append(TC("S03-按住时微抖不触发SLIDE只触发LONG", "pos3↔pos3+4双键微抖600ms+，位移<2被过滤",
+    tests.append(TC("S03-按住时微抖不触发SLIDE只触发LONG", "pos3↔双键中点微抖600ms+，位移<2被过滤",
         [(10, pos_to_key(3)),
          (5, pos_to_dual_key(3,4)),
          (8, pos_to_key(3)),
@@ -473,15 +533,15 @@ def make_tests():
         [Op.SLIDE, Op.SLIDE]))
 
     # --- 场景6：缓慢精细调节 ---
-    # 新逻辑：半步(delta=1)不触发SLIDE，需要整步(delta=2)才触发
-    tests.append(TC("S06-慢速精确调节", "pos3→双键中点(delta=1不触发)→pos4(delta=2触发)→双键中点(delta=3触发)→pos5(delta=4触发)",
+    # 锚点算法：SLIDE后锚点更新，半步(距锚点=1)不触发，整步(距锚点=2)才触发
+    tests.append(TC("S06-慢速精确调节", "pos3→双键中点(距锚点1不触发)→pos4(距锚点2触发)→双键4.5(距锚点1不触发)→pos5(距锚点2触发)",
         [(5, pos_to_key(3)),
-         (20, pos_to_dual_key(3,4)),  # 半步，delta=1 < MIN_SLIDE_DISPLACEMENT
-         (20, pos_to_key(4)),         # delta=2，触发SLIDE
-         (20, pos_to_dual_key(4,5)),  # delta=3，触发SLIDE
-         (20, pos_to_key(5)),         # delta=4，触发SLIDE
+         (20, pos_to_dual_key(3,4)),  # 距锚点pos3=1 < 2，不触发
+         (20, pos_to_key(4)),         # 距锚点pos3=2，触发SLIDE，锚点=pos4
+         (20, pos_to_dual_key(4,5)),  # 距锚点pos4=1 < 2，不触发
+         (20, pos_to_key(5)),         # 距锚点pos4=2，触发SLIDE，锚点=pos5
          (3, 0), (30, 0)],
-        [Op.SLIDE, Op.SLIDE, Op.SLIDE]))  # 3次滑动（半步被过滤）
+        [Op.SLIDE, Op.SLIDE]))  # 2次滑动（半步被过滤）
 
     # --- 场景7：按下后反悔松手（极短按） ---
     tests.append(TC("S07-短按松手无操作", "快速按一下（30ms）松手",
@@ -543,6 +603,92 @@ def make_tests():
         [(8, pos_to_key(3)), (3, 0), (10, 0), (8, pos_to_key(3)),
          (3, 0), (30, 0)],
         [Op.DCLICK]))
+
+    # --- 快速连续滑动不触发双击（核心 bug 修复验证）---
+    # 模拟用户快速滑过多个位置，debounce_cnt 始终到不了阈值，
+    # 但 press_moved 应在 debounce 重置时被设置（pos != start_pos）
+    tests.append(TC("T19-快速连续滑动不误触双击", "pos3→4→5→6快速滑过(每tick变一次)→松手→再按pos3",
+        [(5, pos_to_key(3)),           # 进入 DEBOUNCE→PRESS (start=6)
+         (1, pos_to_key(4)),           # 快速移到pos4，debounce重置，press_moved=1
+         (1, pos_to_key(5)),           # 快速移到pos5
+         (1, pos_to_key(6)),           # 快速移到pos6
+         (3, 0),                       # 松手
+         (8, 0),                       # RELEASE中
+         (8, pos_to_key(3)),           # 220ms内再按pos3
+         (3, 0), (25, 0)],
+        []))  # press_moved=1 阻止 DCLICK，无事件
+
+    # --- 快速往返滑动不触发双击 ---
+    tests.append(TC("T20-快速往返滑动不误触双击", "pos3→4→3→4快速往返→松手→再按",
+        [(5, pos_to_key(3)),           # PRESS (start=6)
+         (1, pos_to_key(4)),           # 快速移到pos4，press_moved=1
+         (1, pos_to_key(3)),           # 快速回到pos3
+         (1, pos_to_key(4)),           # 再到pos4
+         (3, 0),                       # 松手
+         (8, 0),
+         (8, pos_to_key(3)),           # 再按
+         (3, 0), (25, 0)],
+        []))  # press_moved=1，无双击
+
+    # --- 滑动后跨按压双击误触（硬件实测场景）---
+    # 用户滑动(pos3→pos5触发SLIDE)→松手→快速按pos3→再按pos2
+    # 旧逻辑：第二次按压press_moved=0，adiff=|pos2-pos3|=1≤4，误触DCLICK
+    # 新逻辑：press_moved跨按压保留（上一次有SLIDE），阻止DCLICK
+    tests.append(TC("T21-滑动后跨按压不误触双击", "pos3→pos6(SLIDE)→release→快速按pos3→pos2，press_moved阻止DCLICK",
+        [(10, pos_to_key(3)),
+         (15, pos_to_key(6)),   # SLIDE UP (diff=6)
+         (11, 0),               # release confirmed (110ms > 100ms)
+         (8, pos_to_key(3)),    # 新按压pos3 (cross-press SLIDE diff=6)
+         (3, 0),                # release
+         (11, 0),               # release confirmed
+         (8, pos_to_key(2)),    # 快速按pos2，在双击窗口内
+         (3, 0), (25, 0)],
+        [Op.SLIDE, Op.SLIDE]))  # 2次SLIDE，DCLICK被press_moved阻止
+
+    # --- 正常双击仍然工作（无滑动时press_moved=0）---
+    tests.append(TC("T22-无滑动时双击正常", "pos3按→release→快速按pos3→release，正常DCLICK",
+        [(8, pos_to_key(3)),
+         (3, 0), (10, 0),       # release, 等100ms
+         (8, pos_to_key(3)),    # 220ms内再按
+         (3, 0), (30, 0)],
+        [Op.DCLICK]))
+
+    # --- 跨按压SLIDE：快速来回滑动 ---
+    # 用户在 pos3(6) 和 pos5(10) 之间快速来回，每次松手→按到新位置 = 一次SLIDE
+    tests.append(TC("T23-跨按压来回滑动", "pos3→release→pos6(SLIDE diff=6)→release→pos3(SLIDE diff=6)",
+        [(10, pos_to_key(3)),     # press at pos3
+         (11, 0),                 # release (110ms > RELEASE_CONFIRM=100ms)
+         (10, pos_to_key(6)),     # press at pos6, cross-press SLIDE (diff=6 ≥ 5)
+         (11, 0),                 # release
+         (10, pos_to_key(3)),     # press at pos3, cross-press SLIDE (diff=6)
+         (3, 0), (25, 0)],
+        [Op.SLIDE, Op.SLIDE]))
+
+    # --- 跨按压+双击窗口内SLIDE ---
+    # 松手后220ms内按到不同位置 = SLIDE（不是DCLICK）
+    tests.append(TC("T24-双击窗口内跨按压SLIDE", "pos3→release→100ms内按pos6，触发SLIDE而非DCLICK",
+        [(10, pos_to_key(3)),
+         (11, 0),                 # release
+         (5, 0),                  # 等50ms（在双击窗口内）
+         (10, pos_to_key(6)),     # press pos6, cross-press SLIDE (diff=6)
+         (3, 0), (25, 0)],
+        [Op.SLIDE]))
+
+    # --- SG3259M真实过渡行为：多键组合 → 0x00 → 多键组合 ---
+    # 模拟手指从pos3滑到pos5，中间经过三键/四键过渡组合
+    T3 = KEY_3  # 0x01
+    T4 = KEY_4  # 0x08
+    T5 = KEY_5  # 0x10
+    T6 = KEY_6  # 0x20
+    # SG3259M过渡：三键/四键映射到中间位置，与锚点差值累积后触发SLIDE
+    tests.append(TC("T25-SG3259M过渡多键组合不中断SLIDE", "pos3→三键→四键→pos2，累积位移触发SLIDE",
+        [(10, T3+T4),                # 双键fine=7, anchor=7
+         (3, T3+T4+T5),             # 三键fine=6, diff=1 < 2, 不触发
+         (3, T3+T4+T5),             # debounce_cnt=2, last_pos=6, diff=1 < 2
+         (3, T4+T5+T6),             # 三键fine=4, diff=4-7=-3, |3|≥2 → SLIDE! anchor=4
+         (3, T5+T6),                # 双键fine=3, diff=3-4=-1 < 2
+         (3, 0), (25, 0)],
+        [Op.SLIDE]))  # 位移累积到阈值时触发1次SLIDE
 
     return tests
 

@@ -117,6 +117,7 @@ class DeviceConn:
         self.device_name = ""
         self.model_id = ""
         self.sync_enabled = False
+        self.last_forwarded = None  # Last payload forwarded TO the other side (prevents loop)
 
     def _eval(self, code):
         try: self.window.evaluate_js(code)
@@ -177,9 +178,15 @@ class DeviceConn:
                 "grad_end_rgb": list(payload[13:16]),
             }
             self._notify("onStateSync", self.side, p)
-            # Sync relay: if this side has sync enabled, write to other side
+            # Sync relay: forward State2 to the other lamp.
+            # Only forward if payload differs from what we last sent:
+            # ✅ Different payload → new state change → forward
+            # ❌ Same payload → Right's response or rapid same-color click → skip
             if self.sync_enabled and self._other_conn and self._other_conn.connected:
-                self._other_conn.write_state2_raw(data)
+                other = self._other_conn
+                if other.last_forwarded != payload:
+                    other.last_forwarded = payload
+                    other.write_state2_raw(data)
 
     def write_state2_raw(self, data):
         """Write raw State2 frame to this device's CHAR3."""
@@ -387,10 +394,12 @@ class Backend:
         self._write(side, CHAR_AUTO_BRIGHT, bytes([int(on)&1]))
     def set_custom_color(self, side, r, g, b):
         dbg.info(f"set_custom_color({side}, {r},{g},{b})")
-        rgb9 = bytes([int(r),int(g),int(b),0,0,0xFF,0,0xFF,0])
+        self.set_color_mode(side, 6)
+        rgb9 = bytes([int(r),int(g),int(b),int(r),int(g),int(b),int(r),int(g),int(b)])
         self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
     def set_gradient_color(self, side, sr, sg, sb, er, eg, eb):
         dbg.info(f"set_gradient_color({side}, {sr},{sg},{sb},{er},{eg},{eb})")
+        self.set_color_mode(side, 7)
         rgb9 = bytes([int(sr),int(sg),int(sb),int(sr),int(sg),int(sb),int(er),int(eg),int(eb)])
         self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
     def set_virtual_button(self, side, on):
@@ -559,15 +568,17 @@ def cli_main():
                 try:
                     parts = cmd.split()
                     r, g, b = int(parts[1]), int(parts[2]), int(parts[3])
-                    rgb9 = bytes([r,g,b,0,0,0xFF,0,0xFF,0])
+                    await conn.client.write_gatt_char(CHAR_COLOR_MODE, bytes([6]), response=True)
+                    rgb9 = bytes([r,g,b,r,g,b,r,g,b])
                     await conn.client.write_gatt_char(CHAR_COLOR_HEX, rgb9.hex().encode('ascii'), response=True)
-                    print(f"  custom_color = ({r},{g},{b})")
+                    print(f"  custom_color = ({r},{g},{b}), mode=6")
                 except Exception as e: print(f"  Error: {e}")
             elif cmd.startswith("grad "):
                 try:
                     parts = cmd.split()
                     r1,g1,b1 = int(parts[1]),int(parts[2]),int(parts[3])
                     r2,g2,b2 = int(parts[4]),int(parts[5]),int(parts[6])
+                    await conn.client.write_gatt_char(CHAR_COLOR_MODE, bytes([7]), response=True)
                     rgb9 = bytes([r1,g1,b1,r1,g1,b1,r2,g2,b2])
                     await conn.client.write_gatt_char(CHAR_COLOR_HEX, rgb9.hex().encode('ascii'), response=True)
                     print(f"  gradient = ({r1},{g1},{b1}) → ({r2},{g2},{b2})")

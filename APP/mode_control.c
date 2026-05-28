@@ -24,7 +24,7 @@ extern uint8_t MODEGROUP1Char7[MODEGROUP1_CHAR7_LEN];
  extern uint8_t MODEGROUP1Char17[MODEGROUP1_CHAR17_LEN];
   extern uint8_t MODEGROUP1Char19[MODEGROUP1_CHAR19_LEN];
 
-LightFrame_t frame;
+LightFrame_t volatile frame;
 TouchFrame_t Tframe;
 // 引用 LED 驱动中的全局变量
 extern float RGB_Brightness;
@@ -204,29 +204,11 @@ void RGB_Effects_Update(void)
     	RGB_Brightness = (float)frame.payload.auto_bright_val / 100.0f;
     }
 
-    // 颜色选择 - 统一使用渐变色效果
+    // 颜色选择 - 主题模式使用波纹效果
     if (frame.payload.color_mode >= LIGHT_EFFECT_SPORTS &&
-        frame.payload.color_mode <= LIGHT_EFFECT_FANTASY)     //主题颜色
+        frame.payload.color_mode <= LIGHT_EFFECT_FANTASY)
     {
-        // 预设效果：使用渐变色（与拾音模式一致）
-        uint8_t sr=0, sg=0, sb=0, er=0, eg=0, eb=0;
-        switch(frame.payload.color_mode)
-        {
-            case LIGHT_EFFECT_SPORTS:     sr = 0xFF; sg = 0x00; sb = 0x00; er = 0x00; eg = 0x00; eb = 0xFF; break;
-            case LIGHT_EFFECT_ROMANTIC:   sr = 0xFF; sg = 0x00; sb = 0x80; er = 0x00; eg = 0xFF; eb = 0xFF; break;
-            case LIGHT_EFFECT_MEDITATION: sr = 0x00; sg = 0x00; sb = 0xFF; er = 0xFF; eg = 0xFF; eb = 0x00; break;
-            case LIGHT_EFFECT_FOREST:     sr = 0x00; sg = 0xFF; sb = 0x00; er = 0xFF; eg = 0x00; eb = 0xFF; break;
-            case LIGHT_EFFECT_FANTASY:    sr = 0x00; sg = 0xFF; sb = 0xFF; er = 0xFF; eg = 0x80; eb = 0x00; break;
-            default:                      sr = 0x30; sg = 0x30; sb = 0x30; er = 0xC0; eg = 0xC0; eb = 0xC0; break;
-        }
-        for(uint8_t ii=0; ii<25; ii++)
-        {
-            float ratio = (float)ii / 24.0f;
-            unsigned char r = sr + (er - sr) * ratio;
-            unsigned char g = sg + (eg - sg) * ratio;
-            unsigned char b = sb + (eb - sb) * ratio;
-            RGBdataArray[ii] = (r<<16)|(g<<8)|(b<<0);
-        }
+        Effect_Wave();
     }
     else       //自定义颜色
     {
@@ -435,6 +417,8 @@ void ModeControl_LoadState(void)
 void ModeControl_SaveState(void)
 {
 #if (BYD_STATE_PERSIST_ENABLE)
+    PRINT("[SAVE] ModeControl_SaveState: ENTER, color=%u run=%u bright=%u\n",
+          (unsigned)frame.payload.color_mode, (unsigned)frame.payload.run_mode, (unsigned)frame.payload.manual_bright_val);
     __attribute__((aligned(4))) BydStateStore_t rec;
     __attribute__((aligned(4))) BydStateStore_t verify;
     uint16_t verifyCalc;
@@ -460,6 +444,9 @@ void ModeControl_SaveState(void)
     BYD_TLOG_PERSIST("Persist verify: crc=0x%04X calc=0x%04X match=%u\n",
                      (unsigned)verify.crc16, (unsigned)verifyCalc,
                      (unsigned)(verify.crc16 == verifyCalc));
+    PRINT("[SAVE] ModeControl_SaveState: DONE, verify crc=0x%04X calc=0x%04X match=%u\n",
+          (unsigned)verify.crc16, (unsigned)verifyCalc,
+          (unsigned)(verify.crc16 == verifyCalc));
 #endif
 }
 
@@ -501,7 +488,7 @@ void ModeControl_SetTouchSlide(uint8_t direction, uint8_t steps)
      	frame.payload.auto_bright_val=newBright;
     	RGB_Brightness = (float)frame.payload.auto_bright_val / 100.0f;
     }
-    printf("ModeControl_SetTouchSlide: direction=%d, steps=%d, newBright=%d\n", direction, steps, newBright);
+    PRINT("ModeControl_SetTouchSlide: direction=%d, steps=%d, newBright=%d\n", direction, steps, newBright);
     ModeControl_SaveState();
 }
 

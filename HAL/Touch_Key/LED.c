@@ -24,7 +24,7 @@ float RGB_Brightness = 1.0f;     //????
 uint8_t rgb_color_mode_index = 6;     //audio
 uint32_t RGBdataArray[25]={0};
 void adc_val_to_rgb_mode(void);
-extern LightFrame_t frame;
+extern LightFrame_t volatile frame;
 
 /* JJJ-P2-50505V12MA25-Y010 datasheet:
  * Trst (reset low) minimum is 80us.
@@ -460,6 +460,72 @@ void Effect_Breath(void)
 
        RGB_Brightness = gamma_out;
    }
+}
+
+/* ---- Theme multi-color static gradient ---- */
+
+typedef struct { uint8_t r, g, b; } ColorStop_t;
+
+/* 运动赛场: red → yellow → white → light blue → deep blue */
+static const ColorStop_t g_sports[] = {
+    {0xF2,0x0D,0x28}, {0xFF,0xFF,0x00}, {0xFF,0xFF,0xFF}, {0x4E,0xC0,0xFB}, {0x15,0x52,0xF4}
+};
+/* 浪漫节日: gold → pink → purple → blue-purple → deep indigo */
+static const ColorStop_t g_romantic[] = {
+    {0xFF,0xDE,0x76}, {0xF2,0x99,0xEF}, {0xD5,0x72,0xED}, {0x76,0x71,0xDB}, {0x34,0x45,0xAD}
+};
+/* 冥想山林: cream → ice blue → teal → light green */
+static const ColorStop_t g_meditation[] = {
+    {0xF2,0xE4,0xAA}, {0xDF,0xF8,0xFD}, {0x71,0xCC,0xB6}, {0x88,0xDD,0x92}
+};
+/* 奇幻绮梦: light purple → cyan → blue-purple → deep blue */
+static const ColorStop_t g_fantasy[] = {
+    {0xE0,0xA2,0xEF}, {0x3F,0xFA,0xDE}, {0x5C,0x3E,0xF9}, {0x13,0x4E,0xEB}
+};
+/* 自然森林: orange → gold → green */
+static const ColorStop_t g_forest[] = {
+    {0xE2,0x66,0x30}, {0xEC,0xC2,0x41}, {0x25,0xB7,0x51}
+};
+
+static const ColorStop_t * const g_theme_stops[5] = {
+    g_sports, g_romantic, g_meditation, g_forest, g_fantasy
+};
+static const uint8_t g_theme_count[5] = { 5, 5, 4, 3, 4 };
+
+__attribute__((section(".highcode")))
+void Effect_Wave(void)
+{
+    const ColorStop_t *stops;
+    uint8_t nstops;
+    uint8_t i;
+
+    if(frame.payload.color_mode < LIGHT_EFFECT_SPORTS ||
+       frame.payload.color_mode > LIGHT_EFFECT_FANTASY)
+        return;
+
+    stops = g_theme_stops[frame.payload.color_mode - LIGHT_EFFECT_SPORTS];
+    nstops = g_theme_count[frame.payload.color_mode - LIGHT_EFFECT_SPORTS];
+
+    for(i = 0; i < 25u; i++)
+    {
+        uint16_t pos = (uint16_t)i * 255u / 24u;
+        uint16_t seg_len = 255u / (nstops - 1u);
+        uint8_t seg = (uint8_t)(pos / seg_len);
+        uint16_t frac;
+        uint8_t r, g, b;
+
+        if(seg >= nstops - 1u) {
+            seg = nstops - 2u;
+            frac = 255u;
+        } else {
+            frac = (pos - (uint16_t)seg * seg_len) * 256u / seg_len;
+        }
+
+        r = stops[seg].r + (int16_t)(stops[seg+1].r - stops[seg].r) * (int16_t)frac / 256;
+        g = stops[seg].g + (int16_t)(stops[seg+1].g - stops[seg].g) * (int16_t)frac / 256;
+        b = stops[seg].b + (int16_t)(stops[seg+1].b - stops[seg].b) * (int16_t)frac / 256;
+        RGBdataArray[i] = ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+    }
 }
 
 __attribute__((section(".highcode")))

@@ -124,10 +124,10 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       <div class="btn" data-side="L" data-mode="2" onclick="selectMode(this,'L',2)">拾音</div>
     </div></div>
     <div class="card" id="L-dirCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:6px">拾音方向</div><div class="btn-group">
-      <div class="btn active" data-side="L" data-dir="1" onclick="selectDir(this,'L',1)">下→上</div>
-      <div class="btn" data-side="L" data-dir="2" onclick="selectDir(this,'L',2)">上→下</div>
-      <div class="btn" data-side="L" data-dir="3" onclick="selectDir(this,'L',3)">中→两边</div>
-      <div class="btn" data-side="L" data-dir="4" onclick="selectDir(this,'L',4)">两边→中</div>
+      <div class="btn active" data-side="L" data-dir="0" onclick="selectDir(this,'L',0)">下→上</div>
+      <div class="btn" data-side="L" data-dir="1" onclick="selectDir(this,'L',1)">上→下</div>
+      <div class="btn" data-side="L" data-dir="2" onclick="selectDir(this,'L',2)">中→两边</div>
+      <div class="btn" data-side="L" data-dir="3" onclick="selectDir(this,'L',3)">两边→中</div>
     </div></div>
     <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">亮度</div>
       <div class="btn-group" style="margin-bottom:8px">
@@ -176,10 +176,10 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       <div class="btn" data-side="R" data-mode="2" onclick="selectMode(this,'R',2)">拾音</div>
     </div></div>
     <div class="card" id="R-dirCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:6px">拾音方向</div><div class="btn-group">
-      <div class="btn active" data-side="R" data-dir="1" onclick="selectDir(this,'R',1)">下→上</div>
-      <div class="btn" data-side="R" data-dir="2" onclick="selectDir(this,'R',2)">上→下</div>
-      <div class="btn" data-side="R" data-dir="3" onclick="selectDir(this,'R',3)">中→两边</div>
-      <div class="btn" data-side="R" data-dir="4" onclick="selectDir(this,'R',4)">两边→中</div>
+      <div class="btn active" data-side="R" data-dir="0" onclick="selectDir(this,'R',0)">下→上</div>
+      <div class="btn" data-side="R" data-dir="1" onclick="selectDir(this,'R',1)">上→下</div>
+      <div class="btn" data-side="R" data-dir="2" onclick="selectDir(this,'R',2)">中→两边</div>
+      <div class="btn" data-side="R" data-dir="3" onclick="selectDir(this,'R',3)">两边→中</div>
     </div></div>
     <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">亮度</div>
       <div class="btn-group" style="margin-bottom:8px">
@@ -288,6 +288,15 @@ function onDisconnected(side) {
 }
 function doDisconnect(side) { callPython('disconnect', side); }
 
+// === 防止 State2 覆盖用户主动切换 ===
+var _pendingColorMode = {};  // {side: expected_mode}
+var _pendingTimer = {};      // {side: timeout_id}
+function _guardColorMode(side, expectedMode) {
+  _pendingColorMode[side] = expectedMode;
+  if (_pendingTimer[side]) clearTimeout(_pendingTimer[side]);
+  _pendingTimer[side] = setTimeout(function() { delete _pendingColorMode[side]; }, 3000);
+}
+
 // === State2 同步 → 更新 UI ===
 function onStateSync(side, p) {
   if (p.sleep_switch !== undefined) setToggle(side + '-sleep', !!p.sleep_switch);
@@ -312,6 +321,15 @@ function onStateSync(side, p) {
     document.getElementById(side + '-brightVal').textContent = p.manual_bright_val + '%';
   }
   if (p.color_mode !== undefined) {
+    /* 守卫：用户主动切换 tab/theme 后，忽略不匹配的 State2 */
+    if (_pendingColorMode[side] !== undefined && p.color_mode !== _pendingColorMode[side]) {
+      addLog((side === 'L' ? '左灯' : '右灯') + ' State2 color_mode=' + p.color_mode + ' 被守卫忽略(期望=' + _pendingColorMode[side] + ')', 'evt');
+      return;
+    }
+    if (_pendingColorMode[side] !== undefined && p.color_mode === _pendingColorMode[side]) {
+      delete _pendingColorMode[side];
+      if (_pendingTimer[side]) { clearTimeout(_pendingTimer[side]); delete _pendingTimer[side]; }
+    }
     var isCustom = p.color_mode >= 6;
     document.getElementById(side + '-tabTheme').classList.toggle('active', !isCustom);
     document.getElementById(side + '-tabCustom').classList.toggle('active', isCustom);
@@ -321,6 +339,14 @@ function onStateSync(side, p) {
       document.querySelectorAll('#' + side + '-themePanel .color-block').forEach(function(b) {
         b.classList.toggle('active', parseInt(b.dataset.theme) === p.color_mode);
       });
+    }
+    /* 切换单色/渐变色子标签 */
+    if (isCustom) {
+      var isGrad = (p.color_mode === 7);
+      document.getElementById(side + '-subSolid').classList.toggle('active', !isGrad);
+      document.getElementById(side + '-subGrad').classList.toggle('active', isGrad);
+      document.getElementById(side + '-solidPanel').style.display = isGrad ? 'none' : '';
+      document.getElementById(side + '-gradPanel').style.display = isGrad ? '' : 'none';
     }
     if (p.color_mode === 6 && p.custom_rgb) {
       var hex = rgbToHex(p.custom_rgb[0], p.custom_rgb[1], p.custom_rgb[2]);
@@ -353,11 +379,21 @@ function switchTab(side, tab) {
   document.getElementById(side + '-tabCustom').classList.toggle('active', tab === 'custom');
   document.getElementById(side + '-themePanel').style.display = tab === 'theme' ? '' : 'none';
   document.getElementById(side + '-customPanel').style.display = tab === 'custom' ? '' : 'none';
-  if (tab === 'custom') callPython('set_color_mode', side, 6);
+  if (tab === 'custom') {
+    _guardColorMode(side, 6);
+    callPython('set_color_mode', side, 6);
+  } else {
+    /* 切换到主题时，发送当前选中的主题（默认落日=1） */
+    var active = document.querySelector('#' + side + '-themePanel .color-block.active');
+    var themeId = active ? parseInt(active.dataset.theme) : 1;
+    _guardColorMode(side, themeId);
+    callPython('set_color_mode', side, themeId);
+  }
 }
 function selectTheme(el, side, id) {
   document.querySelectorAll('#' + side + '-themePanel .color-block').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
+  _guardColorMode(side, id);
   callPython('set_color_mode', side, id);
 }
 function switchSubTab(side, tab) {
@@ -365,8 +401,8 @@ function switchSubTab(side, tab) {
   document.getElementById(side + '-subGrad').classList.toggle('active', tab === 'gradient');
   document.getElementById(side + '-solidPanel').style.display = tab === 'solid' ? '' : 'none';
   document.getElementById(side + '-gradPanel').style.display = tab === 'gradient' ? '' : 'none';
-  if (tab === 'solid') { callPython('set_color_mode', side, 6); sendSolidColor(side); }
-  else { callPython('set_color_mode', side, 7); sendGradColor(side); }
+  if (tab === 'solid') { _guardColorMode(side, 6); callPython('set_color_mode', side, 6); sendSolidColor(side); }
+  else { _guardColorMode(side, 7); callPython('set_color_mode', side, 7); sendGradColor(side); }
 }
 function sendSolidColor(side) {
   var hex = document.getElementById(side + '-colorPicker').value;
@@ -413,6 +449,14 @@ function toggleSync(side) {
   setToggle(side + '-sync', on);
   callPython('set_sync', side, on ? 1 : 0);
   addLog((side === 'L' ? '左灯' : '右灯') + ' 同步: ' + (on ? '开' : '关'), 'evt');
+  /* Sync is one-directional: only one side can be master at a time.
+   * Turning ON one side turns OFF the other to prevent bidirectional relay. */
+  if (on) {
+    var other = (side === 'L' ? 'R' : 'L');
+    setToggle(other + '-sync', false);
+    callPython('set_sync', other, 0);
+    addLog((other === 'L' ? '左灯' : '右灯') + ' 同步: 关 (互斥)', 'evt');
+  }
 }
 
 // === 事件日志 ===

@@ -48,7 +48,7 @@
 
 BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812B RGB 灯珠, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.5.3.20260525`.
+Firmware version: `1.5.3.20260528`.
 
 ## Build
 
@@ -320,7 +320,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-25）
+## Current Status（截至 2026-05-28 晚间）
 
 ### 已完成
 
@@ -359,6 +359,31 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **虚拟按键 (CHAR1) CCCD 轮询修复**：借鉴 CHAR3 的 `BYD_STATE2_CONNECT_SYNC_EVT` 轮询机制，为 CHAR1 增加 CCCD 检查 + 主动推送当前状态。新增 `MODESTATE1_GetChar1NotifyCfg` 函数，CHAR1 notify 失败加日志。手机 APP 验证 notify 回复正常
 - **SLIDE V 值缩放**：半步增量映射到 1-5 范围（(abs_diff+1)/2, clamp [1,5]），亮度倍率从 5%/半步调整为 10%/格
 - **硬件文档提取**：6个PDF/RTF文档提取到 `Hardware/pdf_cache/`（BLE加密协议/BYD RGB原理图/SG3259M/5050灯珠/氛围灯协议/同步参数定义）
+- **自定义名称 DataFlash 持久化**：扩展 `BydStateStore_t` 结构体，版本 0x01→0x02，新增 `custom_name[72]` 字段。v0x01 自动迁移（恢复灯光+名称置空+写回 v0x02）。新增 `ModeControl_SetCustomName`/`ModeControl_GetCustomName` 接口
+- **CHAR3 同步后补发 CHAR1 notify**：车机全量同步（CHAR3 写入）后，补发 `MODESTATE1_Char1Notify` + 更新 GATT 属性，解决车机 UI 灯效开关按钮不更新
+- **CHAR9 State2 同步发送**：灯效切换时 State2 从 50ms 延迟改为同步发送，消除车机 UI 选中框闪跳
+- **CHAR11 冷却重置 + 渐变色调色同步修复**：CHAR11 写颜色时重置 State2 冷却（同 CHAR9），保证颜色变化不被前序冷却合并吞掉。**根因**：APP 只发 CHAR11 不发 CHAR9 切 mode，firmware 卡在单色模式。车机模拟器已补发 CHAR9（`set_custom_color/set_gradient_color`），手机 APP 需同样处理
+- **车机模拟器同步互斥+转发去重**：`car_simulator.py`
+- **车机模拟器**：`tools/test_tools/car_simulator/` 双灯并排控制工具（Python+pywebview, 加密/明文双模式, CLI测试模式）
+- **CHAR9 deferred echo**：notify从GATT callback移出，通过TMOS 0-delay事件发送（`CHAR_ECHO_DEFERRED_EVT`），消除blePending
+- **CHAR统一deferred echo**：所有ChangeCB的notify改为统一`schedule_char_echo`机制
+- **State2 250ms冷却合并**：连续修改合并为一次State2发送
+- **SaveState 250ms冷却合并**：DataFlash写入冷却，防CPU阻塞
+- **CHAR3 memcmp回路切断**：`memcmp(syncPayload, oldPayload, 16)`判断状态变化，防双灯同步回路
+- **`frame`/`g_charEchoDeferred`加volatile**：跨中断访问安全
+- **车机模拟器APP修复**：同步互斥+转发去重
+- **CHAR9/CHAR11 State2冷却合并修复**：CHAR9/CHAR11 ChangeCB不再重置冷却状态，让250ms冷却机制正常工作。快速操作时多个CHAR9/CHAR11写入被合并为一次State2发送，消除UI回弹
+- **State2 冷却机制重写（时间戳）**：`g_state2CoolingActive` flag→`g_state2LastSendTick` 时间戳，修正 TMOS 625μs tick 单位（`MS1_TO_SYSTEM_TIME`），解决 flag 死锁和 tick/ms 单位不匹配问题
+- **BLE 交互审查 4 项修复**：
+  1. 事件位碰撞清理：删除 6 个废弃事件宏，`STATE_SAVE_DEFERRED_EVT(0x0008)` 独占
+  2. CHAR9 值变化检查：save+state2 仅在 `newColorMode != old` 时触发，echo 仍每次发送
+  3. `schedule_deferred_save()` 提取：9 处 5 行重复模式→1 个 .highcode 函数
+  4. CHAR3 notify 改 deferred：`CHAR_ECHO_MAX_LEN` 20→32，echo handler 加 `MODESTATE1_CHAR3` 分支
+- **所有 CHAR State2 值变化检查**：CHAR5/7/9/11/13/15 的 State2 + Save 全部移入 `if(changed)` 守卫，echo 仍在外面。同值写入不发 State2，减少 BLE 流量
+- **车机模拟器UI拾音方向修复**：`data-dir`从1,2,3,4改为0,1,2,3，与固件枚举值对齐
+- **车机模拟器UI子标签切换**：`onStateSync`收到`color_mode`变化时自动切换单色/渐变色子标签页
+- **主题模式多色静态渐变**：5个主题从静态2色渐变替换为设计图多色渐变（运动5色/浪漫5色/冥想4色/森林3色/奇幻4色），颜色值来自 `Hardware/预设颜色的效果图/`。`Effect_Wave()` 重写为纯整数多段线性插值
+- **车机模拟器 UI 回弹修复**：快速切换主题后点自定义会闪回主题。根因：BLE 写入队列竞态 + `onStateSync` 无条件覆盖 UI。方案：`_guardColorMode` 守卫机制，用户切换 tab/theme 后阻断不匹配的 State2 color_mode 更新，3秒超时自动清除
 
 ### ECC 握手性能（.highcode 优化后）
 
@@ -372,26 +397,34 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
-- `protocol.c`：SLIDE 触发时无条件设 `press_moved=1`（阻断滑动→双击误判）
-- `touch_fsm_simulator.py`：同步 SLIDE 触发 `press_moved=1` 逻辑
-- `peripheral.c`：CHAR1 CCCD 轮询逻辑 + `g_connectChar1SyncSent` 变量 + CHAR1 notify 失败日志
-- `Profile/modestate1_service.c`：新增 `MODESTATE1_GetChar1NotifyCfg` 函数
-- `Profile/include/modestate1_service.h`：新增 `GetChar1NotifyCfg` 声明
-- `devinfo_service.c`：版本号 1.5.1.20260525
-- `CONFIG.h`：RIGHT_SIDE 0→1
-- `MCU.c`/`HAL.h`：尾部空格清理
-- `.cproject`：Post-build step 自动生成 .bin（0x4000 地址偏移）
+- `APP/peripheral.c`：
+  - State2 冷却机制重写：flag→时间戳（`g_state2LastSendTick`），TMOS 625μs tick 单位修正（`MS1_TO_SYSTEM_TIME`）
+  - 所有 CHAR State2 值变化检查：CHAR5/7/9/11/13/15 的 State2+Save 移入 `if(changed)`，echo 保持在外
+  - `schedule_deferred_save()` 提取：9 处 5 行重复模式→1 个 .highcode 函数
+  - CHAR3 notify 改 deferred：`CHAR_ECHO_MAX_LEN` 20→32，echo handler 加 CHAR3 分支
+  - echo 限频已移除（车机依赖每次 echo 确认，限频导致回弹）
+  - CHAR deferred echo + State2冷却 + SaveState冷却 + CHAR3 memcmp + volatile + 调试日志
+- `APP/include/peripheral.h`：
+  - 清理 6 个废弃事件宏（SBP_PERIODIC_EVT/SBP_PARAM_UPDATE_EVT/OTA_FLASH_CRC_EVT/OTA_STATUS_REPORT_EVT/BRIGHTNESS_REPORT_EVT/TOUCH_SLIDE_REPORT_EVT），修复 0x0008 位碰撞
+- `APP/mode_control.c`：`frame`加volatile + debug PRINT + 主题模式静态渐变替换为 `Effect_Wave()` 调用
+- `HAL/include/CONFIG.h`：RIGHT_SIDE 0→1, STATE_PERSIST_ENABLE 0→1
+- `HAL/Touch_Key/LED.c`：`extern frame`加volatile + 新增 `Effect_Wave()` 多色静态渐变（5主题配色表+多段线性插值）
+- `tools/test_tools/car_simulator/`：同步互斥+转发去重 + set_custom_color/set_gradient_color/cli补充CHAR9模式切换 + 拾音方向修复 + onStateSync子标签切换 + `_guardColorMode` 回弹修复
+- `tools/test_tools/ble_notify_flow_test.py`：更新为新逻辑测试
 - `CLAUDE.md`：文档更新
-- `.claude/skills/ota-package/SKILL.md`：打包流程更新
-- `memory/postbuild_bin_generation.md`：post-build 配置记录
 
 ### 已知问题
 
-- **虚拟按键 (CHAR1 0x0017) 车机 CCCD 订阅问题**：已为 CHAR1 增加连接时 CCCD 轮询机制（借鉴 CHAR3），手机 APP 验证 notify 回复正常。待车机实际验证：若车机未订阅 CHAR1 CCCD，日志会持续打印等待（类似 CHAR3 的重试日志）
-- **ECDSA 缓存偶发失效**：加 `volatile` 后待验证，如仍复现需进一步排查（可能是 BLE DMA 或栈溢出）
-- **断连后设备不广播**：握手成功 → 断连 → 长时间 "Device not found"，原因待查（可能与 BLE 协议栈状态有关）
+- ~~**渐变色调色同步**：自定义渐变色（CHAR11）修改后右灯不更新。→ **已定位根因：APP只发CHAR11不发CHAR9设mode，firmware mode卡在单色导致。车机模拟器已修复 set_custom_color/set_gradient_color 补发CHAR9，手机APP需同样处理。**~~
+- ~~**快速点击同步偶发漏同步**：快速连点时右灯可能漏掉一次颜色更新（与State2冷却合并有关）→ **已修复：CHAR9/CHAR11不再重置冷却状态，让250ms冷却机制正常工作**~~
+- ~~**State2 同步失效**：冷却期间 CHAR 写入不调度 STATE2 事件，coalesced 数据丢失。→ **已修复：时间戳替代 flag + CHAR9 值变化检查**~~
+- ~~**CHAR9 回弹**：同值重复写入无条件发 State2，车机 UI 回刷。→ **已修复：State2 仅在值变化时发送**~~
+- ~~**快速点击断连**（reason 0x28）：20+ echo notify/s 淹没 BLE 栈。→ **已修复：State2 只在值变化时发送，大幅减少 BLE 流量**~~
+- ~~**车机模拟器 UI 回弹**：快速切换主题后点自定义闪回主题。→ **已修复：`_guardColorMode` 守卫机制阻断不匹配的 State2 更新**~~
+- **断连后设备不广播**：握手成功 → 断连 → 长时间 "Device not found"，原因待查
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v2 + SLIDE 触发 `press_moved=1` 修复，需编译烧录验证滑动后不再误触双击
-- **SG3259M灵敏度调优**：如抖动问题仍严重，可通过0x41~0x46寄存器降低灵敏度（CT电容调整）
+- **滑动触摸条硬件验证**：方案B v2 + SLIDE 触发 `press_moved=1` 修复，需编译烧录验证
+- **断连压力测试**：快速点击 20+ 次确认不再断连
+- **主题渐变效果硬件验证**：编译烧录确认 5 主题多色渐变显示正确

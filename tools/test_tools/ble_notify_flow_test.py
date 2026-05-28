@@ -130,35 +130,30 @@ class FirmwareState:
     def MODESTATE1_Char1Notify(self, data: bytes):
         self.ble.notify("CHAR1_sleep_switch", data)
 
-    # ---- CHAR9 写回调（修复后：同步发 State2） ----
+    # ---- CHAR9 写回调（当前固件：值检查 + deferred echo + deferred State2） ----
     def handle_char9_write(self, value: int):
         """车机写 CHAR9（灯效选择）"""
-        self.color_mode = value & 0x07
-        self.MODEGROUP1Char9[0] = self.color_mode
-        self.MODEGROUP1_Char9Notify(bytes([value]))
-        # 修复后：同步发 State2，不走延迟
-        self.notify_state2_sync_snapshot(0x01)
-
-    # ---- CHAR9 写回调（修复前：延迟发 State2） ----
-    def handle_char9_write_old(self, value: int):
-        """旧逻辑：CHAR9 写回调 + 延迟 50ms State2"""
-        self.color_mode = value & 0x07
-        self.MODEGROUP1Char9[0] = self.color_mode
-        self.MODEGROUP1_Char9Notify(bytes([value]))
-        self.g_state2DeferredPending = 1
-        self.ble.schedule_task(
-            self.STATE2_DEFERRED_SYNC_DELAY_MS,
-            self._deferred_state2_handler
-        )
+        new_color = value & 0x07
+        if new_color != self.color_mode:  # 值变化检查
+            self.color_mode = new_color
+            self.MODEGROUP1Char9[0] = self.color_mode
+            # Deferred echo (0ms → next tick)
+            self.ble.schedule_task(0, lambda: self.MODEGROUP1_Char9Notify(bytes([value])))
+            # Deferred State2 (50ms)
+            self.g_state2DeferredPending = 1
+            self.ble.schedule_task(50, self._deferred_state2_handler)
 
     def _deferred_state2_handler(self):
         if self.g_state2DeferredPending:
             self.g_state2DeferredPending = 0
             self.notify_state2_sync_snapshot(0x01)
 
-    # ---- CHAR3 写回调（接收端同步） ----
+    # ---- CHAR3 写回调（当前固件：memcmp检查 + 条件回复） ----
     def handle_char3_sync(self, sync_payload: bytes):
         """车机写 CHAR3 全量同步"""
+        old_payload = self.build_state2_payload()
+
+        # 应用新状态
         self.sleep_switch = sync_payload[0]
         self.color_mode = sync_payload[1]
         self.run_mode = sync_payload[2]
@@ -174,14 +169,15 @@ class FirmwareState:
         self.MODEGROUP1Char13[0] = self.auto_bright_switch
         self.MODEGROUP1Char15[0] = self.manual_bright_val
 
-        # 回包 + fanout
-        self.notify_state2_sync_snapshot(0x01)
-        self.notify_modegroup1_sync_params_all()
-
-        # 修复后：补 CHAR1 notify + 更新 GATT 属性
-        vb = self.sleep_switch & 0x01
-        self.MODESTATE1Char1[0] = vb
-        self.MODESTATE1_Char1Notify(bytes([vb]))
+        # memcmp 检查：状态没变就不发任何包
+        if sync_payload != old_payload:
+            # 回包 + fanout
+            self.notify_state2_sync_snapshot(0x01)
+            self.notify_modegroup1_sync_params_all()
+            # 补 CHAR1 notify
+            vb = self.sleep_switch & 0x01
+            self.MODESTATE1Char1[0] = vb
+            self.MODESTATE1_Char1Notify(bytes([vb]))
 
 
 # ============================================================
@@ -219,55 +215,56 @@ def main():
     results = []
 
     # ============================================================
-    # 测试1: CHAR9 写回调 - 修复后（同步 State2）
+    # 测试1: CHAR9 写回调 - deferred echo + deferred State2
     # ============================================================
     ble = MockBLE()
     fw = FirmwareState(ble)
     fw.handle_char9_write(6)  # 切换到自定义颜色
+    # 0ms deferred echo 会在下一 tick 发出
+    ble.advance_time(0)
+    events_after_echo = ble.get_event_sequence()
+    # 50ms deferred State2
+    ble.advance_time(50)
+    events_after_state2 = ble.get_event_sequence()
+
+    tests.append(TestCase(
+        "T01-CHAR9 deferred echo + State2",
+        "车机写CHAR9(color_mode=6)，0ms后echo，50ms后State2",
+        ["T+0ms CHAR9_echo", "T+50ms CHAR3_State2"]
+    ))
+    results.append(run_test(tests[-1], ble, events_after_state2))
+    # 确认 T+0ms 时只有 echo
+    echo_only = len([e for e in events_after_echo if "State2" in e]) == 0
+    print(f"  {'PASS' if echo_only else 'FAIL'} T+0ms时State2未发出: {events_after_echo}")
+    results.append(echo_only)
+
+    # ============================================================
+    # 测试2: CHAR9 值变化检查 - 相同值不处理
+    # ============================================================
+    ble = MockBLE()
+    fw = FirmwareState(ble)
+    fw.color_mode = 3  # 当前颜色=3
+    fw.handle_char9_write(3)  # 写入相同颜色
+    ble.advance_time(100)  # 推进100ms
     events = ble.get_event_sequence()
 
     tests.append(TestCase(
-        "T01-CHAR9同步State2",
-        "车机写CHAR9(color_mode=6)，CHAR9 echo和State2应同时发出（T+0ms）",
-        ["T+0ms CHAR9_echo", "T+0ms CHAR3_State2"]
+        "T02-CHAR9值变化检查",
+        "写相同颜色(color_mode=3)，值没变应跳过所有处理",
+        []  # 没有任何 notify
     ))
     results.append(run_test(tests[-1], ble, events))
 
     # ============================================================
-    # 测试2: CHAR9 写回调 - 修复前（延迟 State2）
-    # 对比：旧逻辑有 50ms 间隔
+    # 测试3: CHAR3 同步 - 状态改变了发全部
     # ============================================================
     ble = MockBLE()
     fw = FirmwareState(ble)
-    fw.handle_char9_write_old(6)  # 旧逻辑
-    ble.advance_time(1)  # T+1ms
-    # 此时只有 CHAR9 echo，State2 还没发
-    events_at_1ms = ble.get_event_sequence()
-    ble.advance_time(50)  # T+51ms，State2 应该发了
-    events_at_51ms = ble.get_event_sequence()
-
-    tests.append(TestCase(
-        "T02-CHAR9旧逻辑延迟对比",
-        "旧逻辑：CHAR9在T+0ms，State2在T+51ms（50ms延迟+1ms精度），有间隔",
-        ["T+0ms CHAR9_echo", "T+51ms CHAR3_State2"]
-    ))
-    results.append(run_test(tests[-1], ble, events_at_51ms))
-
-    # 验证 T+1ms 时还没有 State2
-    state2_at_1ms = [e for e in events_at_1ms if "State2" in e]
-    t02_sub = len(state2_at_1ms) == 0
-    print(f"  {'PASS' if t02_sub else 'FAIL'} T+1ms时State2未发出: {events_at_1ms}")
-    results.append(t02_sub)
-
-    # ============================================================
-    # 测试3: CHAR3 同步后补 CHAR1 notify
-    # ============================================================
-    ble = MockBLE()
-    fw = FirmwareState(ble)
+    fw.color_mode = 0  # 初始状态
     sync_payload = bytes([
-        1,    # sleep_switch=1 (开)
-        6,    # color_mode=6 (自定义)
-        1,    # run_mode=1 (拾音)
+        1,    # sleep_switch=1
+        6,    # color_mode=6 (变化!)
+        1,    # run_mode=1
         2,    # light_dir=2
         0,    # auto_bright_switch=0
         65,   # auto_bright_val
@@ -280,8 +277,8 @@ def main():
     events = ble.get_event_sequence()
 
     tests.append(TestCase(
-        "T03-CHAR3同步补CHAR1",
-        "车机写CHAR3全量同步，应发State2+6参数fanout+CHAR1 notify",
+        "T03-CHAR3状态改变->发全部",
+        "状态变化了，应发State2回包+6参数fanout+CHAR1",
         [
             "T+0ms CHAR3_State2",
             "T+0ms CHAR5_run_mode",
@@ -293,66 +290,84 @@ def main():
         ]
     ))
     results.append(run_test(tests[-1], ble, events))
-
-    # 验证 CHAR1 GATT 属性已更新
     char1_ok = fw.MODESTATE1Char1[0] == 1
     print(f"  {'PASS' if char1_ok else 'FAIL'} MODESTATE1Char1[0]={fw.MODESTATE1Char1[0]} (expect 1)")
     results.append(char1_ok)
 
     # ============================================================
-    # 测试4: CHAR3 同步 sleep_switch=0
+    # 测试4: CHAR3 同步 - 回路切断！状态相同不发任何包
     # ============================================================
     ble = MockBLE()
     fw = FirmwareState(ble)
-    sync_payload2 = bytes([
-        0,    # sleep_switch=0 (关)
-        3,    # color_mode=3 (浪漫)
-        0,    # run_mode=0 (常亮)
-        1,    # light_dir=1
-        1,    # auto_bright_switch=1
-        70,   # auto_bright_val
-        50,   # manual_bright_val
-        0, 0, 0, 0, 0, 0, 0, 0, 0,
+    # 设置初始状态
+    fw.sleep_switch = 1
+    fw.color_mode = 6
+    fw.run_mode = 1
+    fw.light_dir = 2
+    fw.auto_bright_switch = 0
+    fw.auto_bright_val = 65
+    fw.manual_bright_val = 80
+    fw.custom_rgb = bytearray([0xFF, 0x00, 0x00])
+    fw.grad_start_rgb = bytearray([0x00, 0xFF, 0x00])
+    fw.grad_end_rgb = bytearray([0x00, 0x00, 0xFF])
+
+    # 写入完全相同的状态（模拟双灯回路）
+    same_payload = bytes([
+        1, 6, 1, 2, 0, 65, 80,
+        0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x00, 0x00, 0xFF,
     ])
-    fw.handle_char3_sync(sync_payload2)
+    fw.handle_char3_sync(same_payload)
     events = ble.get_event_sequence()
 
-    # 检查 CHAR1 notify 的数据是 0x00
-    char1_events = ble.get_char_events("CHAR1_sleep_switch")
-    char1_data_ok = len(char1_events) == 1 and char1_events[0].data == b'\x00'
-    print(f"\n{'='*60}")
-    print(f"{'PASS' if char1_data_ok else 'FAIL'} T04-CHAR3同步sleep_switch=0")
-    print(f"  CHAR1 notify data: {char1_events[0].data.hex() if char1_events else 'NONE'} (expect 00)")
-    results.append(char1_data_ok)
-
-    # 验证 GATT 属性
-    char1_gatt_ok = fw.MODESTATE1Char1[0] == 0
-    print(f"  {'PASS' if char1_gatt_ok else 'FAIL'} MODESTATE1Char1[0]={fw.MODESTATE1Char1[0]} (expect 0)")
-    results.append(char1_gatt_ok)
+    tests.append(TestCase(
+        "T04-回路切断-相同状态不发包",
+        "CHAR3收到相同状态，memcmp==0 → 不发任何notify",
+        []  # 什么也不发！
+    ))
+    results.append(run_test(tests[-1], ble, events))
 
     # ============================================================
-    # 测试5: CHAR9 切换灯效（从主题到自定义）
+    # 测试5: 双灯回路模拟 - 完整一轮同步后停止
     # ============================================================
     ble = MockBLE()
-    fw = FirmwareState(ble)
-    fw.color_mode = 1  # 初始：运动主题
-    fw.handle_char9_write(6)  # 切换到自定义
+    fw_a = FirmwareState(ble)  # 灯A
+    fw_b = FirmwareState(ble)  # 灯B
+
+    # 用户点颜色6
+    fw_a.handle_char9_write(6)
+    ble.advance_time(0)  # echo
+    ble.advance_time(50)  # State2
+
+    # 车机转发State2给灯B
+    state2_from_a = fw_a.build_state2_payload()  # color_mode=6
+    fw_b.handle_char3_sync(state2_from_a)  # 灯B状态变化 → 应发包
+
+    # 车机转发灯B的回包给灯A（回路！）
+    state2_from_b = fw_b.build_state2_payload()  # 也是color_mode=6
+    fw_a.handle_char3_sync(state2_from_b)  # 灯A已经是6 → memcmp==0 → 不发包
+
     events = ble.get_event_sequence()
 
-    # 确认 CHAR9 echo 和 State2 同时发出
-    char9_time = None
-    state2_time = None
-    for e in ble.events:
-        if e.char == "CHAR9_echo":
-            char9_time = e.timestamp_ms
-        if e.char == "CHAR3_State2":
-            state2_time = e.timestamp_ms
+    # 从事件序列中提取关键事件
+    events_str = '\n'.join([f"    {e}" for e in events])
 
-    same_time = char9_time == state2_time
-    print(f"\n{'='*60}")
-    print(f"{'PASS' if same_time else 'FAIL'} T05-CHAR9和State2同时发出")
-    print(f"  CHAR9_echo at T+{char9_time}ms, State2 at T+{state2_time}ms")
-    results.append(same_time)
+    tests.append(TestCase(
+        "T05-双灯回路模拟",
+        "灯A颜色变化→State2→灯B同步→State2回传→灯A收到相同状态→不发包",
+        [
+            "T+0ms CHAR9_echo",       # 灯A echo
+            "T+50ms CHAR3_State2",    # 灯A State2
+            "T+50ms CHAR3_State2",    # 灯B回包（状态变化）
+            "T+50ms CHAR5_run_mode",  # 灯B fanout
+            "T+50ms CHAR7_light_dir",
+            "T+50ms CHAR9_color_mode",
+            "T+50ms CHAR13_auto_bright",
+            "T+50ms CHAR15_manual_bright",
+            "T+50ms CHAR1_sleep_switch",
+            # ← 灯A收到相同状态 → 无任何notify！回路切断
+        ]
+    ))
+    results.append(run_test(tests[-1], ble, events))
 
     # ============================================================
     # 汇总

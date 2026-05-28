@@ -261,15 +261,16 @@ uint8_t Touch_Process(uint8_t key_val)
                 uint8_t pos = KeyToPosFine(key_val);
                 if(pos != 0)
                 {
-                    /* 位置去抖：连续2tick相同才确认变化 */
+                    last_pos = pos;  /* 立即更新，slide检测需要实时位置 */
+                    if(pos > max_pos) max_pos = pos;
+                    if(pos < min_pos) min_pos = pos;
+
+                    /* 位置去抖：连续3tick相同才确认press_moved */
                     if(pos == debounce_pos)
                     {
                         debounce_cnt++;
                         if(debounce_cnt >= PRESS_POS_DEBOUNCE)
                         {
-                            last_pos = pos;
-                            if(pos > max_pos) max_pos = pos;
-                            if(pos < min_pos) min_pos = pos;
                             if(pos != start_pos) press_moved = 1;
                         }
                     }
@@ -288,8 +289,7 @@ uint8_t Touch_Process(uint8_t key_val)
             }
 
             /* --- 滑动检测：相对于上次锚点的增量触发 --- */
-            /* 位置稳定（debounce_cnt >= PRESS_POS_DEBOUNCE）时才检测 */
-            if(debounce_cnt >= PRESS_POS_DEBOUNCE)
+            /* slide_cooldown(50ms) + MIN_SLIDE_DISPLACEMENT(2) 已提供足够过滤 */
             {
                 int8_t diff = (int8_t)last_pos - (int8_t)last_slide_pos;
                 int8_t abs_diff = (diff >= 0) ? diff : (int8_t)(-diff);
@@ -376,7 +376,7 @@ uint8_t Touch_Process(uint8_t key_val)
                     int8_t  diff  = (int8_t)pos2 - (int8_t)start_pos;
                     uint8_t adiff = (diff < 0) ? (uint8_t)(-diff) : (uint8_t)diff;
 
-                    if(adiff <= 4u && !press_moved)   /* 偏差≤2个物理键 且 第一次按压无位移 */
+                    if(adiff <= 1u && !press_moved)   /* 偏差≤1个半步（同键区域） 且 第一次按压无位移 */
                     {
                         op = OP_DCLICK;
                         state = ST_IDLE;

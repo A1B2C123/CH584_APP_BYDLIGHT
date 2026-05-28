@@ -24,13 +24,8 @@ extern "C"
 */
 // Peripheral Task Events
 #define SBP_START_DEVICE_EVT                              0x0001
-#define SBP_PERIODIC_EVT        													0x0002
 #define OTA_FLASH_ERASE_EVT                               0x0004
-#define SBP_PARAM_UPDATE_EVT                              0x0008
-#define OTA_FLASH_CRC_EVT                              		0x0010
-#define OTA_STATUS_REPORT_EVT                             0x0020
-#define BRIGHTNESS_REPORT_EVT                             0x0040
-#define TOUCH_SLIDE_REPORT_EVT                            0x0080
+#define STATE_SAVE_DEFERRED_EVT                           0x0008 /* Deferred DataFlash save: batch consecutive CHAR writes into single EEPROM cycle */
 #define BYD_OTA_ERASE_EVT                                 0x0100 /* BYD OTA: async erase of target bank (BYD_OTA_ProcessEraseEvent) */
 #define BYD_OTA_PARSE_EVT                                 0x0200 /* BYD OTA: frame parse/CRC/flash-write/reply in task context */
 #define MODEGROUP1_FANOUT_NOTIFY_EVT                      0x0400 /* State2 fanout notify: queued send with retry */
@@ -38,6 +33,7 @@ extern "C"
 #define TOUCH_CRYPTO_HANDSHAKE_EVT                        0x1000 /* Async crypto handshake (ECDH+ECDSA+HKDF, defer from GATT callback) */
 #define TOUCH_GCM_TEST_EVT                                0x2000 /* GCM test: auto-trigger 3 encrypted slide events after handshake */
 #define STATE2_DEFERRED_SYNC_EVT                          0x4000 /* Deferred State2 sync notify: batch consecutive CHAR writes into single snapshot */
+#define CHAR_ECHO_DEFERRED_EVT                            0x8000 /* Deferred CHAR echo: send notify outside GATT callback to avoid blePending */
 
 // 触摸事件类型定义（文档 5.3：TV 格式，大端）
 // - 单击/双击/长按：仅上报 1 字节 [T]
