@@ -1,3 +1,9 @@
+/*
+ * AES-256/AES-128 block cipher implementation (ECB/CBC/PKCS7).
+ *
+ * 独立于 Enc/ 的 TinyCrypt AES，专用于触摸事件加密通道。
+ * 被 gcm.c（AES-256-GCM）和 protocol.c（AES-CBC）调用。
+ */
 #include "aes256.h"
 
 static const uint8_t sbox[256] = {

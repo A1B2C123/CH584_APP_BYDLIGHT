@@ -313,10 +313,6 @@ typedef  enum{
 #define BYD_FEATURE_MIC_ENABLE              1
 #endif
 
-#ifndef BYD_FEATURE_TEMP_DETECT_ENABLE
-#define BYD_FEATURE_TEMP_DETECT_ENABLE      1
-#endif
-
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
  * 0 = left:  Model ID 0x780B73, manufacturer UTF-8 "左拾音氛围灯"
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
@@ -394,7 +390,7 @@ typedef  enum{
 
 /* 原厂加密库（WCH TinyCrypt + P256_ECDH_RISCV）：
  * 1 = 使用原厂提供的加密库（Enc目录下的TinyCrypt + P256优化实现）
- * 0 = 禁用（保留mbedtls兼容路径）
+ * 0 = 禁用
  */
 #ifndef BYD_TOUCH_WCH_CRYPTO_ENABLE
 #define BYD_TOUCH_WCH_CRYPTO_ENABLE         1
@@ -421,24 +417,14 @@ typedef  enum{
 #define BYD_TOUCH_ECDSA_DER_FORMAT          1  /* ★ 生产固件必须为 1 (DER) ★ */
 #endif
 
-/* mbedTLS-based handshake and key derivation (已废弃，将被移除)：
- * 0 = 禁用mbedtls，使用原厂加密库
- * 1 = enable mbedTLS ECDH/ECDSA/HKDF flow for Event security protocol
- */
-#ifndef BYD_TOUCH_MBEDTLS_ENABLE
-#define BYD_TOUCH_MBEDTLS_ENABLE            0
-#endif
 
 /* 触摸事件上报加密（Event Response1 / 0x00000022） */
 #ifndef BYD_TOUCH_EVENT_ENCRYPT_ENABLE
 #define BYD_TOUCH_EVENT_ENCRYPT_ENABLE      1
 #endif
 
-/* AES加密算法选择：
- * 1 = AES-256-GCM（协议规范要求，认证加密，12B IV + 16B TAG）
- * 0 = AES-128-ECB（旧版，仅调试兼容用）
- */
-/* 强制启用 AES-256-GCM（覆盖 MRS 预处理宏） */
+/* AES-256-GCM 加密（协议规范要求，认证加密，12B IV + 16B TAG）
+ * 已强制启用，#undef 覆盖 MRS 预处理宏，不可关闭。 */
 #undef  BYD_TOUCH_AES_GCM_ENABLE
 #define BYD_TOUCH_AES_GCM_ENABLE            1
 
@@ -469,68 +455,9 @@ typedef  enum{
 #define BYD_OTA_REPORT_TRIGGER_REBOOT       1
 #endif
 
-/* 调试会话密钥（32B，AES-256-GCM）。
- *
- * ⚠️⚠️⚠️ 生产环境安全警告 ⚠️⚠️⚠️
- *
- * 【生产模式】（当前配置 - 安全）
- *   此值必须为全零 (0x00*32)。
- *   实际加密密钥 k_enc 由 ECDH+HKDF 握手动态派生，
- *   在握手成功后写入 g_touchEncKey[]。
- *
- * 【开发/测试模式】（不安全，仅限调试）
- *   如需使用固定测试密钥，请取消下方注释并修改值。
- *   警告：使用硬编码密钥会导致所有设备共享同一密钥！
- */
-#ifndef BYD_TOUCH_EVENT_AES256_KEY
-#define BYD_TOUCH_EVENT_AES256_KEY          \
-{                                           \
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,\
-    0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00 \
-}
-/* [开发用] 测试密钥（取消注释以启用，生产固件严禁使用！）:
-#define BYD_TOUCH_EVENT_AES256_KEY          \
-{                                           \
-    0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,\
-    0x88,0x99,0xAA,0xBB,0xCC,0xDD,0xEE,0xFF,\
-    0x10,0x21,0x32,0x43,0x54,0x65,0x76,0x87,\
-    0x98,0xA9,0xBA,0xCB,0xDC,0xED,0xFE,0x0F \
-}
-*/
-#endif
-
-/* 生产固件密钥存在模式：
- *
- * ⚠️⚠️⚠️ 生产环境必须设为 0 ⚠️⚠️⚠️
- *
- * 0 = 【生产模式】密钥在首次握手时由 ECDH+HKDF 动态派生（安全）
- *     - 每次连接生成唯一会话密钥
- *     - 具备前向安全性(PFS)
- *     - 所有设备不共享相同密钥
- *
- * 1 = 【测试模式】使用编译时硬编码密钥 BYD_TOUCH_EVENT_AES256_KEY（不安全）
- *     - 所有设备共享同一固定密钥
- *     - 无前向安全性
- *     - 仅限开发调试使用！
- */
-#ifndef BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY
-#define BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY   0  /* ★ 生产固件必须为 0 ★ */
-#endif
-
 /* Event security capability suite (fixed by protocol examples). */
 #ifndef BYD_TOUCH_CRYPTO_SUITE
 #define BYD_TOUCH_CRYPTO_SUITE              0x01u
-#endif
-
-/* [已废弃] 自动触发加密握手测试（无车机环境用手机App测试）
- * 原功能: 连接建立后自动触发一次测试握手
- * 当前状态: 此宏已不再使用，相关逻辑已移除
- * 保留此定义仅为向后兼容，实际无效
- * 如需测试握手，请使用 touch_trigger_test_handshake() 手动触发 */
-#ifndef BYD_TOUCH_CRYPTO_TEST_AUTO_TRIGGER
-#define BYD_TOUCH_CRYPTO_TEST_AUTO_TRIGGER   0  /* 已禁用 - 功能已移除 */
 #endif
 
 /* 开机加密自测（AES-256-GCM + ECDSA sign+verify）：
@@ -548,30 +475,14 @@ typedef  enum{
 #define BYD_TOUCH_DEV_SN                    "CH584-DEV-0001"
 #endif
 
-/* Device long-term identity private key (P-256) for DEV_AUTH_RESP signature.
+/* 【已废弃】Device long-term identity private key (P-256)。
  *
- * ⚠️⚠️⚠️ 致命安全警告 ⚠️⚠️⚠️
+ * 当前协议 v1.0 已确认：
+ *   - 签名使用临时私钥 (dev_eph_priv)，不使用长期私钥
+ *   - PUB_DEV (长期公钥) 已废弃不发送，车机侧不校验
+ *   - 本宏及 g_touchDevLtskD 仅用于启动时公钥推导（冗余），不影响握手安全性
  *
- * 【当前值】NIST P-256 标准测试向量（公开已知，仅用于开发验证）
- *   d = C49F53960F52D0C2B8E929A8D4F7F54E9F95D79A0AFEB34E82BF27B0F8E6EB9
- *
- * ⚠️ 此密钥已在公开文档中发布，任何人都可推导对应公钥并伪造签名！
- *
- * 【生产环境要求】
- *   ✅ 必须使用安全烧录方式注入唯一私钥：
- *     - 方案A: JTAG-lock + eFuse/OTP 一次性编程
- *     - 方案B: 安全启动 + 加密Flash分区
- *     - 方案C: 生产线烧录工具动态写入（不编译进固件）
- *
- *   ❌ 绝对禁止：
- *     - 将真实私钥硬编码在源码中
- *     - 在版本控制系统中提交私钥
- *     - 多个设备共享同一私钥
- *
- *   ✅ 出厂前必须完成：
- *     - 将对应公钥(PUB_DEV)注册到网关后端系统
- *     - 建立设备SN与公钥的绑定关系
- *     - 测试签名验证流程
+ * 保留此定义仅为向后兼容，后续版本可安全移除。
  */
 #ifndef BYD_TOUCH_DEV_LTSK_D
 #define BYD_TOUCH_DEV_LTSK_D                \
@@ -581,7 +492,6 @@ typedef  enum{
     0x9F,0x95,0xD7,0x9A,0x0A,0xFE,0xB3,0x4E,\
     0x82,0xBF,0x27,0xB0,0xF8,0xE6,0xEB,0x99 \
 }
-/* ★★★ 生产固件部署前必须替换为真实设备唯一私钥！★★★ */
 #endif
 
 /* 麦克风拾音灵敏度（软件增益）：
@@ -627,7 +537,7 @@ typedef  enum{
  * 当温度高于上限或低于下限时触发关机动作。
  */
 #ifndef BYD_TEMP_PROTECT_ENABLE
-#define BYD_TEMP_PROTECT_ENABLE             BYD_FEATURE_TEMP_DETECT_ENABLE
+#define BYD_TEMP_PROTECT_ENABLE             1
 #endif
 #ifndef BYD_TEMP_PROTECT_SHUTDOWN_ENABLE
 #define BYD_TEMP_PROTECT_SHUTDOWN_ENABLE    1

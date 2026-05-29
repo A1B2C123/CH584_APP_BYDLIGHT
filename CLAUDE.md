@@ -48,7 +48,7 @@
 
 BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812B RGB 灯珠, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.5.3.20260528`.
+Firmware version: `1.5.7.20260529`.
 
 ## Build
 
@@ -332,17 +332,19 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **LED驱动编译错误修复**：`__nop__` → `__nop()`，删除重复文件 LED_new.c / LED_temp.c，subdir.mk 已清理
 - **5050/4020 LED双封装支持**：`BYD_RGB_LED_TYPE` 宏切换（0=WS2812B, 1=SK6812），CONFIG.h 含时序参数
 - **移除握手后 ecc_precompute_kG**：避免设备停止广播，启动时预计算足够
-- **滑动触摸条优化（方案B v3）**：半步精度 + 5%步进 + 稳定性防抖 + 位移阈值
+- **滑动触摸条优化（方案B v4）**：半步精度 + 5%步进 + 稳定性防抖 + 位移阈值
   - 5状态机：ST_IDLE → ST_DEBOUNCE → ST_PRESS → ST_RELEASE → ST_LOCK
   - 11级fine_pos (2-12)，偶数=单键，奇数=双键中点
-  - **SLIDE debounce守卫**：`debounce_cnt >= 2` 连续2tick确认的位置才触发SLIDE，防止SG3259M双键噪声误触发
+  - **last_pos立即更新**：每tick更新，slide检测无需debounce前置条件，`slide_cooldown(50ms)` + `MIN_SLIDE_DISPLACEMENT(2)` 已足够过滤
+  - **press_moved立即设置**：`pos != start_pos` 即标记，不等debounce，快速滑动也能阻止双击
   - **位移阈值**：`MIN_SLIDE_DISPLACEMENT=2`，累计位移<2个半步不触发，过滤原地抖动
   - **冷却防抖**：`SLIDE_DEBOUNCE_TICKS=5`（50ms），SLIDE后冷却期内不重复触发
   - **增量缩放**：SLIDE的V值从半步增量缩放到1-5范围（(abs_diff+1)/2, clamp [1,5]）
-  - **cross-slide跨按压滑动**：ST_RELEASE中松手后300ms内按到远处(>=5半步)触发SLIDE，支持连续跨按压滑动
+  - **cross-slide跨按压滑动**：ST_RELEASE中松手后300ms内按到远处(>=5半步)触发SLIDE，`prev_had_slide` 阻止连续滑动间的误触发
+  - **双击阈值收紧**：`adiff <= 1u`（同键区域），防止不同位置误判双击
+  - **SLIDE方向修正**：diff>0→slide_T=0x01(UP), diff<0→slide_T=0x00(DOWN)
   - **timer溢出保护**：uint16_t上限clamp到65000，防止回绕误判
   - 幽灵双击修复：dclick_pending_release阻塞残余按压
-  - Python模拟器39个测试用例全部通过
 - **滑动重复触发/步数放大修复**：增量锚点 `last_slide_pos` 替代累计位移 `last_slide_step`
   - 每次触发 SLIDE 后更新锚点，后续只计算与锚点的增量
   - 位置去抖从 2tick(20ms) 加强到 `PRESS_POS_DEBOUNCE=3tick`(30ms)
@@ -399,6 +401,9 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
+- `HAL/Touch_Key/protocol.c`：滑动触摸条方案B v4（last_pos立即更新 + press_moved立即设置 + cross-slide prev_had_slide + 双击阈值收紧 + SLIDE方向修正）
+- `HAL/include/CONFIG.h`：RIGHT_SIDE 0→1→0（左灯）
+- `Profile/devinfo_service.c`：版本号 1.5.7.20260529
 - IDE/构建产物：`.cproject`、`BackupUpgrade_OTA.wvproj`、`.mrs/`、`obj/`、`car_sim_debug.log`
 - 规划文件：`task_plan.md`、`findings.md`、`progress.md`
 - `APP/peripheral.c.tmp`：临时文件
@@ -416,6 +421,6 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v3（SLIDE debounce + cross-slide + timer溢出），需编译烧录验证
+- **滑动触摸条硬件验证**：方案B v4（last_pos立即更新 + prev_had_slide + 双击阈值收紧），需编译烧录验证
 - **断连压力测试**：快速点击 20+ 次确认不再断连
 - **主题渐变效果硬件验证**：编译烧录确认 5 主题多色渐变显示正确

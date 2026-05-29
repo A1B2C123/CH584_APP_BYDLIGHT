@@ -1,4 +1,10 @@
-#include "aes256.h"   /* includes gcm.h at the end, AES256_CTX already defined */
+/*
+ * AES-256-GCM authenticated encryption (NIST SP 800-38D).
+ *
+ * 基于 aes256.c 的 AES-256 block encrypt 实现 GCM 模式，
+ * 用于触摸事件加密（IV 12B + TAG 16B + CIPHER）。
+ */
+#include "aes256.h"
 
 /*
  * GF(2^128) carry-less multiplication, NIST SP 800-38D Section 6.3.

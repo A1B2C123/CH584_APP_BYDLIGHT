@@ -35,11 +35,9 @@
 #include "ota_service.h"
 #include "event_service.h"
 #include "modegroup1_service.h"
-// #include "modegroup2_service.h"
 #include "modestate1_service.h"
 #include "mode_control.h"
 #include "byd_ota.h"
-#include "devinfo_service.h"
 
 #if (BYD_TOUCH_CRYPTO_ENABLE) && !(BYD_TOUCH_AES_GCM_ENABLE)
 typedef struct {
@@ -60,11 +58,6 @@ extern uint32_t aes128_ecb_decrypt(AES128_CTX *ctx, const uint8_t *in, uint32_t 
 #include "ecc.h"
 #include "ecc_dsa.h"
 #include "sha256.h"
-#elif (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_MBEDTLS_ENABLE)
-/* Only used by touch_crypto_selftest() here. Core handshake lives in touch_crypto.c. */
-#include "mbedtls/ecdsa.h"
-#include "mbedtls/sha256.h"
-#include "mbedtls/gcm.h"
 #endif
 
 /*********************************************************************
@@ -191,7 +184,7 @@ static uint8_t g_touchEncKey[16] = {0};
 #if (BYD_TOUCH_GCM_TEST_TRIGGER)
 static uint8_t g_gcmTestCount = 0;  /* 剩余测试事件数 */
 #endif
-static uint8_t g_touchDevLtskD[32] = BYD_TOUCH_DEV_LTSK_D;
+static uint8_t g_touchDevLtskD[32] = BYD_TOUCH_DEV_LTSK_D;  /* 【已废弃】PUB_DEV 不再发送，仅启动时冗余推导 */
 static uint8_t g_touchNonceGw[16];
 static uint8_t g_touchNonceDev[16];
 static uint8_t g_touchPubGwEph[65];
@@ -355,8 +348,6 @@ void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps);
 void Peripheral_SetBrightness(uint8_t brightness);
 void Peripheral_SetOTAStatus(uint8_t status);
 static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEvent_t *pEvent);
-static void performPeriodicTask(void);
-static void simpleProfileChangeCB(uint8_t paramID);
 void        OTA_IAPReadDataComplete(unsigned char index);
 void        OTA_IAPWriteData(unsigned char index, unsigned char *p_data, unsigned char w_len);
 void        Rec_OTA_IAP_DataDeal(void);
@@ -365,7 +356,6 @@ void        OTA_IAP_SendCMDDealSta(uint8_t deal_status);
 static void OTAChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
 static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
 static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
-static void MODEGROUP2ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
 static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
 static void OTA_Char2Notify(uint8_t *pValue, uint16_t len);
 static void OTA_Char3Notify(uint8_t *pValue, uint16_t len);
@@ -382,16 +372,6 @@ static void MODEGROUP1_Char15Notify(uint8_t *pValue, uint16_t len);
 static void MODEGROUP1_Char17Notify(uint8_t *pValue, uint16_t len);
 static void MODEGROUP1_Char19Notify(uint8_t *pValue, uint16_t len);
 static void MODEGROUP1_Char20Notify(uint8_t *pValue, uint16_t len);
-
-// static void MODEGROUP2_Char1Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char3Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char5Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char7Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char9Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char11Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char13Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char15Notify(uint8_t *pValue, uint16_t len);
-// static void MODEGROUP2_Char16Notify(uint8_t *pValue, uint16_t len);
 static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len);
 static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len);
 static void fill_state2_payload_from_runtime(uint8_t out16[16]);
@@ -528,38 +508,6 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
     g_touchAesInited = 0u;
     g_touchSigDevLen = sig_len;
     PRINT("TOUCH AUTH LOCAL: success sig_len=%u\n", (unsigned)sig_len);
-    return sig_len;
-#elif (BYD_TOUCH_MBEDTLS_ENABLE)
-    uint8_t pid[3];
-    uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
-    uint8_t sig_len = 0u;
-    uint8_t k_enc[32];
-    touch_fill_pid(pid);
-    PRINT("TOUCH AUTH LOCAL: start sn_len=%u (mbedtls)\n", (unsigned)sn_len);
-    if(touch_crypto_generate_auth_material(&g_touchCrypto,
-                                          g_touchDevLtskD,
-                                          g_touchNonceGw,
-                                          g_touchPubGwEph, g_touchPubGwEphLen,
-                                          BYD_TOUCH_DEV_SN, sn_len,
-                                          pid,
-                                          g_touchNonceDev,
-                                          g_touchPubDevId,
-                                          g_touchPubDevEph,
-                                          g_touchSigDev, (uint8_t)sizeof(g_touchSigDev),
-                                          &sig_len,
-                                          k_enc) == 0u)
-    {
-        PRINT("TOUCH AUTH LOCAL: generate_auth_material failed (mbedtls)\n");
-        return 0u;
-    }
-    #if (BYD_TOUCH_AES_GCM_ENABLE)
-    tmos_memcpy(g_touchEncKey, k_enc, 32u);
-#else
-    tmos_memcpy(g_touchEncKey, k_enc, 16u);
-#endif
-    g_touchAesInited = 0u;
-    g_touchSigDevLen = sig_len;
-    PRINT("TOUCH AUTH LOCAL: success sig_len=%u (mbedtls)\n", (unsigned)sig_len);
     return sig_len;
 #else
     touch_rng_fill(g_touchNonceDev, sizeof(g_touchNonceDev));
@@ -995,98 +943,6 @@ static void touch_crypto_selftest(void)
         }
     }
 }
-#elif (BYD_TOUCH_MBEDTLS_ENABLE)
-static void touch_crypto_selftest(void)
-{
-    static uint8_t ran = 0u;
-    if(ran)
-        return;
-    ran = 1u;
-
-    /* AES-128-ECB selftest:
-     * 1) Raw AES-128 block encrypt against NIST FIPS-197 test vector
-     * 2) PKCS7 pad + ECB encrypt + decrypt roundtrip */
-    {
-        static const uint8_t key[16] = {
-            0x2B,0x7E,0x15,0x16,0x28,0xAE,0xD2,0xA6,
-            0xAB,0xF7,0x15,0x88,0x09,0xCF,0x4F,0x3C
-        };
-        static const uint8_t pt_ref[16] = {
-            0x6B,0xC1,0xBE,0xE2,0x2E,0x40,0x9F,0x96,
-            0xE9,0x3D,0x7E,0x11,0x73,0x93,0x17,0x2A
-        };
-        static const uint8_t ct_ref[16] = {
-            0x3A,0xD7,0x7B,0xB4,0x0D,0x7A,0x36,0x60,
-            0xA8,0x9E,0xCA,0xF3,0x24,0x66,0xEF,0x97
-        };
-        uint8_t ct[32], pt2[16], block_out[16];
-        uint16_t ct_len, pt_len;
-        uint16_t i;
-        uint8_t ok;
-
-        tmos_memcpy(g_touchEncKey, key, 16);
-        g_touchAesInited = 0u;
-
-        /* Part 1: raw AES-128 block encrypt against NIST vector */
-        aes128_init(&g_touchAesCtx, g_touchEncKey);
-        g_touchAesInited = 1;
-        aes128_encrypt_block(&g_touchAesCtx, pt_ref, block_out);
-        ok = 1u;
-        for(i = 0u; i < 16u; i++) {
-            if(block_out[i] != ct_ref[i]) ok = 0u;
-        }
-
-        /* Part 2: PKCS7 pad + ECB roundtrip */
-        ct_len = touch_event_encrypt_ecb(pt_ref, 16u, ct);
-        pt_len = touch_event_decrypt_ecb(ct, ct_len, pt2);
-        if(ct_len != 32u) ok = 0u;
-        if(pt_len != 16u) ok = 0u;
-        for(i = 0u; i < 16u; i++) {
-            if(pt2[i] != pt_ref[i]) ok = 0u;
-        }
-
-        PRINT("TOUCH CRYPTO SELFTEST: AES-128-ECB ok=%u (NIST_block + PKCS7_roundtrip)\n",
-              (unsigned)ok);
-    }
-
-    /* ECDSA sign+verify sanity test (uses BYD_TOUCH_DEV_LTSK_D) */
-    {
-        int ret;
-        mbedtls_ecp_keypair kp;
-        mbedtls_ecdsa_context ecdsa;
-        uint8_t hash[32];
-        uint8_t sig[80];
-        size_t sig_len = 0u;
-        const uint8_t msg[] = { 'B','Y','D','_','T','O','U','C','H' };
-
-        (void)touch_crypto_prepare_session(&g_touchCrypto);
-        mbedtls_ecp_keypair_init(&kp);
-        mbedtls_ecdsa_init(&ecdsa);
-
-        ret = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_SECP256R1, &kp, g_touchDevLtskD, 32);
-        if(ret == 0)
-            ret = mbedtls_ecdsa_from_keypair(&ecdsa, &kp);
-        if(ret == 0)
-        {
-            mbedtls_sha256_context sha;
-            mbedtls_sha256_init(&sha);
-            (void)mbedtls_sha256_starts(&sha, 0);
-            (void)mbedtls_sha256_update(&sha, msg, sizeof(msg));
-            (void)mbedtls_sha256_finish(&sha, hash);
-            mbedtls_sha256_free(&sha);
-        }
-        if(ret == 0)
-            ret = mbedtls_ecdsa_write_signature(&ecdsa, MBEDTLS_MD_SHA256, hash, 32,
-                                                sig, sizeof(sig), &sig_len,
-                                                mbedtls_ctr_drbg_random, &g_touchCrypto.ctr_drbg);
-        if(ret == 0)
-            ret = mbedtls_ecdsa_read_signature(&ecdsa, hash, 32, sig, sig_len);
-
-        PRINT("TOUCH CRYPTO SELFTEST: ECDSA sign+verify ret=%d sig_len=%u\n", ret, (unsigned)sig_len);
-        mbedtls_ecdsa_free(&ecdsa);
-        mbedtls_ecp_keypair_free(&kp);
-    }
-}
 #else
 static void touch_crypto_selftest(void) { }
 #endif
@@ -1253,11 +1109,6 @@ static gapBondCBs_t Peripheral_BondMgrCBs = {
     NULL  // Pairing / Bonding state Callback (not used by application)
 };
 
-// // Simple GATT Profile Callbacks
-// static simpleProfileCBs_t Peripheral_SimpleProfileCBs = {
-//     simpleProfileChangeCB // Charactersitic value change callback
-// };
-
 // Simple GATT Profile Callbacks
 static OTAProfileCBs_t Peripheral_OTA_IAPProfileCBs = {
     OTA_IAPReadDataComplete, // Charactersitic value change callback
@@ -1282,10 +1133,6 @@ static EVENTCBs_t Peripheral_EVENTCBs = {
 static MODEGROUP1CBs_t Peripheral_MODEGROUP1CBs = {
        MODEGROUP1ChangeCB // Characteristic value change callback
 };
-
-// static MODEGROUP2CBs_t Peripheral_MODEGROUP2CBs = {
-//        MODEGROUP2ChangeCB // Characteristic value change callback
-// };
 
 static MODESTATE1CBs_t Peripheral_MODESTATE1CBs = {
        MODESTATE1ChangeCB // Characteristic value change callback
@@ -1323,7 +1170,7 @@ void Peripheral_Init()
 #if (BYD_TOUCH_CRYPTO_SELFTEST_ENABLE)
     touch_crypto_selftest();
 #endif
-#if (BYD_TOUCH_WCH_CRYPTO_ENABLE) || (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
     if(touch_crypto_precompute_ephemeral(&g_touchCrypto))
     {
         PRINT("TOUCH CRYPTO: ephemeral keypair pre-generated at boot\n");
@@ -1906,7 +1753,7 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
             tmos_start_task(Peripheral_TaskID, BYD_STATE2_CONNECT_SYNC_EVT, BYD_STATE2_CONNECT_SYNC_DELAY_MS);
 #if (BYD_TOUCH_CRYPTO_ENABLE)
             touch_reset_handshake_state();
-#if (BYD_TOUCH_WCH_CRYPTO_ENABLE) || (BYD_TOUCH_MBEDTLS_ENABLE)
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
             if(g_ephemeralPrecomputed)
                 PRINT("TOUCH CRYPTO: ephemeral keypair ready\n");
             else
@@ -1991,77 +1838,6 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
             break;
 
         default:
-            break;
-    }
-}
-
-/*********************************************************************
- * @fn      performPeriodicTask
- *
- * @brief   Perform a periodic application task. This function gets
- *          called every five seconds as a result of the SBP_PERIODIC_EVT
- *          TMOS event. In this example, the value of the third
- *          characteristic in the SimpleGATTProfile service is retrieved
- *          from the profile, and then copied into the value of the
- *          the fourth characteristic.
- *
- * @param   none
- *
- * @return  none
- */
-static void performPeriodicTask(void)
-{
-    uint8_t test_char[1] = {0x55};
-    OTA_Char2Notify(test_char, 1);
-    OTA_Char3Notify(test_char, 1);
-    OTA_Char4Notify(test_char, 1);
-    EVENT_Char3Notify(test_char, 1);
-    MODEGROUP1_Char1Notify(test_char, 1);
-    MODEGROUP1_Char5Notify(test_char, 1);
-    MODEGROUP1_Char7Notify(test_char, 1);
-    MODEGROUP1_Char9Notify(test_char, 1);
-    {
-        uint8_t test_char11[18] = "FFFFFF0000FFFFFF00";
-        MODEGROUP1_Char11Notify(test_char11, 18);
-    }
-    MODEGROUP1_Char13Notify(test_char, 1);
-    MODEGROUP1_Char15Notify(test_char, 1);
-    MODEGROUP1_Char17Notify(test_char, 1);
-    MODEGROUP1_Char19Notify(test_char, 1);
-    MODEGROUP1_Char20Notify(test_char, 1);
-    MODESTATE1_Char1Notify(test_char, 1);
-    MODESTATE1_Char3Notify(test_char, 1);
-}
-
-
-
-/*********************************************************************
- * @fn      simpleProfileChangeCB
- *
- * @brief   Callback from Profile indicating a value change
- *
- * @param   paramID - parameter ID of the value that was changed.
- *
- * @return  none
- */
-static void simpleProfileChangeCB(uint8_t paramID)
-{
-    uint8_t newValue;
-
-    switch(paramID)
-    {
-        case SIMPLEPROFILE_CHAR1:
-            PRINT("profile ChangeCB CHAR1..\n");
-            SimpleProfile_GetParameter(SIMPLEPROFILE_CHAR1, &newValue);
-            break;
-
-        case SIMPLEPROFILE_CHAR3:
-            PRINT("profile ChangeCB CHAR3..\n");
-            SimpleProfile_GetParameter(SIMPLEPROFILE_CHAR3, &newValue);
-            break;
-
-        default:
-            // should not reach here!
             break;
     }
 }
@@ -2401,26 +2177,6 @@ static void OTA_Char4Notify(uint8_t *pValue, uint16_t len)
     {
         tmos_memcpy(noti.pValue, pValue, noti.len);
         if(OTA_Notify_CHAR4(peripheralConnList.connHandle, &noti) != SUCCESS)
-        {
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
-    }
-}
-
-static void EVENT_Char2Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if(len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        if(EVENT_Notify_CHAR2(peripheralConnList.connHandle, &noti) != SUCCESS)
         {
             GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
         }

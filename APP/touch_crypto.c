@@ -27,22 +27,12 @@ static inline uint32_t SysTick_GetTick(void) { return SysTick->CNTL; }
 #if (BYD_TOUCH_CRYPTO_ENABLE)
 
 static touch_keepalive_fn s_keepalive_cb = NULL;
-static uint32_t s_keepalive_call_cnt = 0u;
 static uint32_t __attribute__((aligned(16))) p256_ecdh_mem[333]; /* P256 HW work buffer */
 
 void touch_crypto_set_keepalive_callback(touch_keepalive_fn fn)
 {
     s_keepalive_cb = fn;
     PRINT("CRYPTO KEEPALIVE: callback %s\n", (fn != NULL) ? "set" : "cleared");
-}
-
-static void touch_crypto_keepalive(void)
-{
-    s_keepalive_call_cnt++;
-    if(s_keepalive_call_cnt % 10 == 0)
-        PRINT("CRYPTO KEEPALIVE: trigger #%lu\n", (unsigned long)s_keepalive_call_cnt);
-    if(s_keepalive_cb)
-        s_keepalive_cb();
 }
 
 static void touch_fill_pid_default(uint8_t pid[3])

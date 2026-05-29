@@ -24,10 +24,6 @@
 #include "sha256.h"
 #include "hmac.h"
 #include "aes.h"
-#elif (BYD_TOUCH_MBEDTLS_ENABLE)
-#include "mbedtls/ecp.h"
-#include "mbedtls/ctr_drbg.h"
-#include "mbedtls/entropy.h"
 #endif
 
 /* Keepalive callback type for long crypto operations.
@@ -39,20 +35,14 @@ typedef struct
 {
     uint8_t inited;
     uint8_t local_offer_ready;
-    uint8_t ltsk_pub_cached;
+    uint8_t ltsk_pub_cached;               /* 【已废弃】长期公钥缓存标志，PUB_DEV 不再发送 */
 #if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
     /* WCH TinyCrypt + P256_ECDH 上下文 */
-    uint8_t dev_eph_priv[32];          /* 设备临时私钥 (32B) */
+    uint8_t dev_eph_priv[32];          /* 设备临时私钥 (32B) — 实际签名用此密钥 */
     uint8_t dev_eph_pub[64];           /* 设备临时公钥 (未压缩, 64B) */
-    uint8_t dev_ltsk[32];              /* 设备长期私钥 (32B) */
-    uint8_t ltsk_pub_q[64];            /* 长期公钥缓存 (未压缩, 64B) */
+    uint8_t dev_ltsk[32];              /* 【已废弃】设备长期私钥，PUB_DEV 不再发送 */
+    uint8_t ltsk_pub_q[64];            /* 【已废弃】长期公钥缓存，PUB_DEV 不再发送 */
     uint8_t rng_state[32];             /* RNG状态 */
-#elif (BYD_TOUCH_MBEDTLS_ENABLE)
-    mbedtls_ecp_keypair dev_eph;
-    mbedtls_ecp_keypair dev_ltsk;
-    mbedtls_ecp_point ltsk_pub_q;
-    mbedtls_ctr_drbg_context ctr_drbg;
-    mbedtls_entropy_context entropy;
 #endif
 } touch_crypto_session_t;
 
@@ -76,7 +66,7 @@ void touch_crypto_inject_ble_entropy(void);
  * - k_enc (32B) derived via ECDH+HKDF(SHA256) per protocol spec
  *
  * Inputs:
- * - device LTSK (32B big-endian)
+ * - device LTSK (32B big-endian, 【已废弃】仅用于冗余公钥推导，签名使用临时私钥)
  * - gateway Nonce_GW (16B)
  * - gateway ephemeral pubkey (65B uncompressed: 0x04+X+Y)
  * - SN string + len
@@ -103,9 +93,9 @@ uint8_t touch_crypto_generate_auth_material(touch_crypto_session_t *s,
  * Returns 1 on success, 0 on failure. */
 uint8_t touch_crypto_precompute_ephemeral(touch_crypto_session_t *s);
 
-/* Pre-compute device long-term public key PUB_DEV from LTSK.
- * Call once at boot to avoid ~1.7s on first handshake (supervision timeout=5s).
- * Idempotent: returns immediately if already cached. */
+/* 【已废弃】Pre-compute device long-term public key PUB_DEV from LTSK.
+ * 协议 v1.0 已确认 PUB_DEV 不再发送，此函数保留仅为向后兼容。
+ * 调用无副作用但也不产生有效输出。 */
 uint8_t touch_crypto_cache_ltsk_pubkey(touch_crypto_session_t *s,
                                         const uint8_t dev_ltsk_d[32]);
 

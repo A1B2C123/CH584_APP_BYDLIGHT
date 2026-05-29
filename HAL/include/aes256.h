@@ -1,3 +1,8 @@
+/*
+ * AES-256/AES-128 block cipher + GCM + PKCS7 interface.
+ *
+ * 项目自实现，独立于 Enc/TinyCrypt 的 AES（那套给 BLE SM 配对用）。
+ */
 #ifndef AES256_H
 #define AES256_H
 
