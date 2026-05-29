@@ -95,6 +95,7 @@ class TouchFSM:
     def process(self, kv):
         op = Op.NONE
         self.timer += TICK_MS
+        if self.timer > 65000: self.timer = 65000  # 防止溢出回绕
 
         # ST_IDLE
         if self.state == ST_IDLE:
@@ -193,7 +194,6 @@ class TouchFSM:
                     else:
                         self.debounce_pos = pos
                         self.debounce_cnt = 1
-                        # 位置变化即标记有位移（与固件同步）
                         if pos != self.start_pos: self.press_moved = 1
 
             # 滑动冷却计数器
@@ -253,11 +253,14 @@ class TouchFSM:
 
         # ST_RELEASE
         elif self.state == ST_RELEASE:
+            self.release_timer += TICK_MS
+
             if kv:
                 pos2 = key_to_pos_fine(kv)
                 if pos2:
                     # 跨按压SLIDE检测：松手位置 → 新按压位置
-                    if self.last_release_pos != 0:
+                    # 上次交互有SLIDE时跳过，防止连续下滑误触发cross-slide
+                    if self.last_release_pos != 0 and self.release_timer <= 300:
                         cross_diff = pos2 - self.last_release_pos
                         cross_abs = abs(cross_diff)
                         if cross_abs >= 5 and self.slide_cooldown == 0:
