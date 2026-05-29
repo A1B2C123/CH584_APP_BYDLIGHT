@@ -70211,3 +70211,999 @@ AttributeError: 'Backend' object has no attribute 'loop'
 2026-05-29 10:32:36,770 Disconnecting from BLE device...
 2026-05-29 10:32:36,770 already disconnected
 2026-05-29 10:32:36,770 [R] Disconnected
+2026-05-29 11:00:34,610 set_color_mode(L, 5)
+2026-05-29 11:00:34,611 _write FAIL: not connected side=L
+2026-05-29 11:00:35,401 set_color_mode(R, 5)
+2026-05-29 11:00:35,402 _write FAIL: not connected side=R
+2026-05-29 11:01:46,536 set_color_mode(R, 3)
+2026-05-29 11:01:46,536 _write FAIL: not connected side=R
+2026-05-29 11:01:46,690 set_color_mode(R, 3)
+2026-05-29 11:01:46,690 _write FAIL: not connected side=R
+2026-05-29 11:01:46,827 set_color_mode(R, 3)
+2026-05-29 11:01:46,827 _write FAIL: not connected side=R
+2026-05-29 11:01:46,976 set_color_mode(R, 3)
+2026-05-29 11:01:46,976 _write FAIL: not connected side=R
+2026-05-29 11:01:47,138 set_color_mode(R, 3)
+2026-05-29 11:01:47,139 _write FAIL: not connected side=R
+2026-05-29 11:01:47,299 set_color_mode(R, 3)
+2026-05-29 11:01:47,299 _write FAIL: not connected side=R
+2026-05-29 11:01:47,453 set_color_mode(R, 3)
+2026-05-29 11:01:47,454 _write FAIL: not connected side=R
+2026-05-29 11:01:47,598 set_color_mode(R, 3)
+2026-05-29 11:01:47,598 _write FAIL: not connected side=R
+2026-05-29 11:01:47,752 set_color_mode(R, 3)
+2026-05-29 11:01:47,752 _write FAIL: not connected side=R
+2026-05-29 11:01:47,906 set_color_mode(R, 3)
+2026-05-29 11:01:47,906 _write FAIL: not connected side=R
+2026-05-29 11:01:48,041 set_color_mode(R, 3)
+2026-05-29 11:01:48,041 _write FAIL: not connected side=R
+2026-05-29 11:01:48,355 set_color_mode(R, 6)
+2026-05-29 11:01:48,356 _write FAIL: not connected side=R
+2026-05-29 11:01:49,283 set_color_mode(R, 3)
+2026-05-29 11:01:49,283 _write FAIL: not connected side=R
+2026-05-29 11:01:49,638 set_color_mode(R, 5)
+2026-05-29 11:01:49,639 _write FAIL: not connected side=R
+2026-05-29 11:01:49,797 set_color_mode(R, 5)
+2026-05-29 11:01:49,797 _write FAIL: not connected side=R
+2026-05-29 11:01:49,956 set_color_mode(R, 5)
+2026-05-29 11:01:49,958 _write FAIL: not connected side=R
+2026-05-29 11:01:50,292 set_color_mode(R, 2)
+2026-05-29 11:01:50,292 _write FAIL: not connected side=R
+2026-05-29 11:01:50,456 set_color_mode(R, 2)
+2026-05-29 11:01:50,456 _write FAIL: not connected side=R
+2026-05-29 11:01:50,638 set_color_mode(R, 4)
+2026-05-29 11:01:50,639 _write FAIL: not connected side=R
+2026-05-29 11:01:51,530 set_color_mode(R, 5)
+2026-05-29 11:01:51,530 _write FAIL: not connected side=R
+2026-05-29 11:01:52,573 set_color_mode(R, 3)
+2026-05-29 11:01:52,573 _write FAIL: not connected side=R
+2026-05-29 11:01:52,752 set_color_mode(R, 5)
+2026-05-29 11:01:52,752 _write FAIL: not connected side=R
+2026-05-29 11:01:54,367 set_color_mode(R, 6)
+2026-05-29 11:01:54,367 _write FAIL: not connected side=R
+2026-05-29 11:01:57,264 scan(R) called
+2026-05-29 11:01:57,266 scan(R) starting BleakScanner.discover...
+2026-05-29 11:01:57,382 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:01:57,392 Received 11:02:B4:24:74:65: .
+2026-05-29 11:01:57,485 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:01:57,501 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:01:57,503 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:01:57,609 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:01:57,614 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:01:57,618 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:01:57,619 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:01:57,723 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:01:57,726 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:01:57,729 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:01:57,757 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:01:57,768 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:01:57,839 Received 1E:27:86:64:A6:05: .
+2026-05-29 11:01:57,851 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:01:57,855 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:01:57,857 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:01:57,862 Received 2B:00:1D:DD:42:F8: ZXH_BA04V01_08F81D42.
+2026-05-29 11:01:57,957 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:01:57,986 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:01:58,094 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:01:58,201 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:01:58,207 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:01:58,211 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:01:58,309 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:01:58,314 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:01:58,432 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:01:58,556 Received F8:4E:58:A3:8F:75: .
+2026-05-29 11:01:58,682 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:01:58,682 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:01:58,695 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:01:58,701 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:01:58,786 Received 56:7E:EA:60:80:74: .
+2026-05-29 11:01:58,794 Received 08:12:E7:DD:DE:F0: .
+2026-05-29 11:01:58,910 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:01:58,914 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:01:59,037 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:01:59,042 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:01:59,045 Received 11:02:B4:24:74:65: .
+2026-05-29 11:01:59,063 Received F8:4E:58:A3:8F:75: .
+2026-05-29 11:01:59,066 Received F8:4E:58:A3:8F:75: Samsung ZU9000 75 TV.
+2026-05-29 11:01:59,069 Received 1C:77:D7:9F:F8:78: .
+2026-05-29 11:01:59,153 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:01:59,255 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:01:59,259 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:01:59,276 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:01:59,379 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:01:59,382 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:01:59,383 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:01:59,403 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:01:59,498 Received 1E:27:86:64:A6:05: .
+2026-05-29 11:01:59,501 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:01:59,511 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:01:59,514 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:01:59,521 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:01:59,521 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:01:59,615 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:01:59,617 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:01:59,623 Received F1:22:33:8F:07:35: .
+2026-05-29 11:01:59,623 Received 4A:97:0A:30:8A:60: .
+2026-05-29 11:01:59,631 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:01:59,673 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:01:59,738 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:01:59,741 Received 1A:06:17:BD:00:D8: .
+2026-05-29 11:01:59,744 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:01:59,852 Received 1A:06:17:BD:00:D8: .
+2026-05-29 11:01:59,856 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:01:59,864 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:01:59,868 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:01:59,971 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:01:59,987 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:01:59,987 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:01:59,991 Received 11:02:B4:24:74:65: .
+2026-05-29 11:02:00,090 Received 6A:4B:4B:34:D0:02: .
+2026-05-29 11:02:00,094 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:00,096 Received 11:02:B4:24:74:65: .
+2026-05-29 11:02:00,097 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:00,104 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:00,203 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:00,206 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:00,224 Received 04:64:77:FE:F8:CA: .
+2026-05-29 11:02:00,331 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:02:00,332 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:00,337 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:00,341 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:00,354 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:00,438 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:00,441 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:00,450 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:00,562 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:00,562 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:00,575 Received 1A:06:17:BD:00:D8: .
+2026-05-29 11:02:00,580 Received D8:EF:42:DE:E0:DE: .
+2026-05-29 11:02:00,688 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:00,694 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:02:00,698 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:00,701 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:00,793 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:02:00,796 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:00,800 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:00,804 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:00,811 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:00,814 Received DB:1C:A4:EC:F6:74: .
+2026-05-29 11:02:00,834 Received 41:42:9B:86:D9:5A: .
+2026-05-29 11:02:00,835 Received 41:42:9B:86:D9:5A: LE-oraimo SpaceBox Max.
+2026-05-29 11:02:00,955 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:00,959 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:01,044 Received 11:02:B4:24:74:65: .
+2026-05-29 11:02:01,153 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,161 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:01,165 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:01,167 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:01,171 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:01,171 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:01,268 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,270 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,271 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:01,275 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:01,278 Received 1E:27:86:64:A6:05: .
+2026-05-29 11:02:01,281 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:01,283 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:01,384 Received 04:64:77:FE:F8:CA: .
+2026-05-29 11:02:01,390 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:01,399 Received D8:EF:42:DE:E0:DE: .
+2026-05-29 11:02:01,401 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:01,504 Received 23:C6:86:55:85:99: .
+2026-05-29 11:02:01,504 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:01,514 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,621 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:01,621 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:01,630 Received 1A:06:17:BD:00:D8: .
+2026-05-29 11:02:01,632 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:01,637 Received 08:98:72:DF:59:05: KeepB4-05.
+2026-05-29 11:02:01,640 Received 08:98:72:DF:59:05: .
+2026-05-29 11:02:01,641 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,641 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,646 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:01,738 Received F1:22:33:30:20:C3: .
+2026-05-29 11:02:01,753 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:01,763 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,765 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:01,771 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:01,772 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:01,784 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-29 11:02:01,853 Received 20:BE:93:9A:E6:83: .
+2026-05-29 11:02:01,857 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:01,868 Received 11:02:B4:24:74:65: .
+2026-05-29 11:02:01,874 Received 08:12:E7:DD:DE:F0: .
+2026-05-29 11:02:01,882 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:01,996 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:02,001 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:02,102 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:02,107 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:02,115 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:02,237 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:02,268 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:02,271 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:02,314 40 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-29 11:02:02,317 scan(R) found 40 devices
+2026-05-29 11:02:13,800 scan(R) called
+2026-05-29 11:02:13,801 scan(R) starting BleakScanner.discover...
+2026-05-29 11:02:13,904 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:13,914 Received A1:4A:00:13:88:D6: .
+2026-05-29 11:02:13,915 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:14,019 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:14,028 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:14,141 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:14,144 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:14,271 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:14,274 Received 08:12:E7:DD:DE:F0: .
+2026-05-29 11:02:14,277 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:14,405 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:14,412 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:14,415 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:14,417 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:14,481 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:14,491 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:14,501 Received 1C:77:D7:9F:F8:78: .
+2026-05-29 11:02:14,508 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:14,511 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:02:14,518 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:14,621 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:14,730 Received F8:4E:58:A3:8F:75: .
+2026-05-29 11:02:14,741 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:14,844 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:02:14,849 Received F1:22:33:62:0B:0D: AIMA-620B0D.
+2026-05-29 11:02:14,852 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:14,853 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:14,855 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:14,862 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:14,868 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:14,958 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:14,966 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:14,968 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:15,080 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:15,193 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:15,199 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:15,203 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:15,312 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:15,315 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:15,318 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:15,445 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:15,562 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:15,688 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:15,787 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:15,803 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:15,922 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:15,925 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:15,928 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:15,931 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:02:16,036 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:02:16,041 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:16,042 Received D8:EF:42:DE:E0:DE: .
+2026-05-29 11:02:16,045 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:16,145 Received 56:7E:EA:60:80:74: .
+2026-05-29 11:02:16,148 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:16,153 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:16,163 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:16,265 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:16,267 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:16,278 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:16,316 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:16,321 Received D8:EF:42:DE:E0:DE: .
+2026-05-29 11:02:16,324 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:16,327 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:16,388 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:16,495 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:16,620 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:16,624 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:16,629 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:16,634 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:16,641 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-29 11:02:16,645 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:16,647 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:16,651 Received 30:00:89:42:6B:31: ZXH_BA04_BA9B4200.
+2026-05-29 11:02:16,733 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:16,869 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-05-29 11:02:16,976 Received 23:C6:86:55:85:99: .
+2026-05-29 11:02:16,981 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:16,992 Received 30:00:89:42:6B:31: ZXH_BA04_BA9B4200.
+2026-05-29 11:02:16,994 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:17,087 Received 13:00:89:49:DC:8B: .
+2026-05-29 11:02:17,091 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:17,093 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:17,093 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:17,097 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:17,099 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:17,106 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:17,114 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:17,224 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:17,326 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:17,340 Received 08:12:E7:DD:DE:F0: .
+2026-05-29 11:02:17,347 Received 30:00:89:42:6B:31: ZXH_BA04_BA9B4200.
+2026-05-29 11:02:17,354 Received 1C:77:D7:9F:F8:78: .
+2026-05-29 11:02:17,359 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:17,361 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:17,364 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:17,454 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:17,458 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:17,461 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:17,465 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:17,469 Received 1A:06:17:BD:00:D8: .
+2026-05-29 11:02:17,562 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:17,603 Received 41:42:9B:86:D9:5A: .
+2026-05-29 11:02:17,681 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:17,681 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:17,706 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:17,709 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:17,812 Received 56:7E:EA:60:80:74: .
+2026-05-29 11:02:17,816 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:17,819 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:17,942 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:17,942 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:18,038 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:18,041 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:18,164 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:18,168 Received 1E:27:86:64:A6:05: .
+2026-05-29 11:02:18,268 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:18,300 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:18,407 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:18,411 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:18,421 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:18,422 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:18,508 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:18,511 Received 1A:06:17:BD:00:D8: .
+2026-05-29 11:02:18,515 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:18,517 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:18,529 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:18,531 Received 4A:44:C0:9D:F7:8F: .
+2026-05-29 11:02:18,532 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:18,537 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:18,622 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:18,641 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:18,746 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:18,753 Received 23:C6:86:55:85:99: .
+2026-05-29 11:02:18,759 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:18,854 34 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-29 11:02:18,854 scan(R) found 34 devices
+2026-05-29 11:02:34,537 scan(R) called
+2026-05-29 11:02:34,539 scan(R) starting BleakScanner.discover...
+2026-05-29 11:02:34,651 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:34,655 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:34,664 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:34,668 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:34,671 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:34,768 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:34,884 Received F8:4E:58:A3:8F:75: .
+2026-05-29 11:02:34,889 Received F8:4E:58:A3:8F:75: Samsung ZU9000 75 TV.
+2026-05-29 11:02:34,892 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:34,896 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:34,899 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:34,903 Received 29:FB:C4:64:0E:7A: .
+2026-05-29 11:02:35,003 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:35,018 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:35,023 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:35,122 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:35,126 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:35,130 Received 20:99:16:6A:0A:3E: .
+2026-05-29 11:02:35,135 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:35,230 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:35,236 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:35,238 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:35,353 Received E5:04:0C:30:4D:46: .
+2026-05-29 11:02:35,356 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:35,466 Received 19:1E:34:8C:74:6B: .
+2026-05-29 11:02:35,471 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:35,476 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:35,480 Received 08:12:E7:DD:DE:F0: .
+2026-05-29 11:02:35,483 Received 56:7E:EA:60:80:74: .
+2026-05-29 11:02:35,485 Received 6E:A6:1E:61:F2:23: .
+2026-05-29 11:02:35,581 Received F1:22:33:62:0B:0D: .
+2026-05-29 11:02:35,586 Received F1:22:33:62:0B:0D: AIMA-620B0D.
+2026-05-29 11:02:35,588 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:35,590 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:35,596 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:35,599 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:35,601 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:35,704 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:35,731 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:35,736 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:35,741 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:35,848 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:35,934 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:35,946 Received 20:BE:93:9A:E6:83: .
+2026-05-29 11:02:35,949 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:35,966 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:36,068 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:36,168 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:36,288 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:02:36,299 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:36,305 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:36,310 Received 1C:77:D7:9F:F8:78: .
+2026-05-29 11:02:36,407 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:36,412 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:36,419 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:36,530 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:36,530 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:36,808 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:36,812 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:36,819 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:36,899 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:37,000 Received 29:FB:C4:64:0E:7A: .
+2026-05-29 11:02:37,004 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:37,008 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:37,008 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:37,014 Received 0B:A2:CE:1B:E4:46: .
+2026-05-29 11:02:37,022 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:37,111 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:37,130 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:37,238 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:37,351 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:37,358 Received E5:04:0C:30:4D:46: .
+2026-05-29 11:02:37,365 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:37,368 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:37,370 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:37,372 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:37,375 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:37,491 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:37,491 Received 48:1D:E2:16:AD:15: .
+2026-05-29 11:02:37,495 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:37,591 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:37,594 Received 08:12:E7:DD:DE:F0: .
+2026-05-29 11:02:37,600 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:37,603 Received 6A:4B:4B:34:D0:02: .
+2026-05-29 11:02:37,708 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:37,728 Received 41:42:9B:86:D9:5A: .
+2026-05-29 11:02:37,849 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:37,946 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:37,948 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:37,953 Received 2E:D4:43:6C:F1:D0: .
+2026-05-29 11:02:37,967 Received 19:1E:34:8C:74:6B: .
+2026-05-29 11:02:38,082 Received 56:7E:EA:60:80:74: .
+2026-05-29 11:02:38,099 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:38,186 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:38,190 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:38,198 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:38,198 Received 20:BE:93:9A:E6:83: .
+2026-05-29 11:02:38,298 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:38,305 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:38,308 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:38,313 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:38,426 Received F8:4E:58:A3:8F:75: .
+2026-05-29 11:02:38,428 Received F8:4E:58:A3:8F:75: Samsung ZU9000 75 TV.
+2026-05-29 11:02:38,434 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:38,436 Received 08:12:E7:DD:DE:F0: .
+2026-05-29 11:02:38,439 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:38,534 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:38,537 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:38,538 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:38,651 Received 56:7E:EA:60:80:74: .
+2026-05-29 11:02:38,679 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:38,780 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:38,788 Received 01:90:B6:EE:2F:7B: .
+2026-05-29 11:02:38,885 Received 3E:A2:2A:7C:A0:E5: .
+2026-05-29 11:02:38,887 Received 3C:91:91:B3:FC:5C: .
+2026-05-29 11:02:38,898 Received 2A:78:6F:D2:75:FD: .
+2026-05-29 11:02:38,901 Received 1A:06:17:BD:00:D8: .
+2026-05-29 11:02:39,021 Received 56:7E:EA:60:80:74: .
+2026-05-29 11:02:39,028 Received 1C:18:DB:53:A2:2E: .
+2026-05-29 11:02:39,029 Received 04:64:77:FE:F8:CA: .
+2026-05-29 11:02:39,130 Received 35:7E:8F:C4:BA:34: .
+2026-05-29 11:02:39,130 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:39,140 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:39,249 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:39,270 Received 4A:97:0A:30:8A:60: .
+2026-05-29 11:02:39,276 Received 3D:30:04:3C:16:BA: .
+2026-05-29 11:02:39,357 Received E5:04:0C:30:4D:46: .
+2026-05-29 11:02:39,489 Received 36:89:D8:92:B4:A7: .
+2026-05-29 11:02:39,501 Received 1A:72:AC:92:6D:1E: .
+2026-05-29 11:02:39,583 35 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-29 11:02:39,585 scan(R) found 35 devices
+2026-05-29 11:02:46,737 [R] [1] Connecting to DC:04:5A:31:59:B7...
+2026-05-29 11:02:46,851 Received F1:22:33:8F:07:35: .
+2026-05-29 11:02:46,854 Received 27:E8:93:C7:E7:AD: .
+2026-05-29 11:02:46,866 Received 41:83:4E:48:38:C0: .
+2026-05-29 11:02:46,869 Received 41:83:4E:48:38:C0: .
+2026-05-29 11:02:46,963 Received 46:D4:B6:26:37:5A: .
+2026-05-29 11:02:47,084 Received 23:C6:86:55:85:99: .
+2026-05-29 11:02:47,089 Received 20:BE:93:9A:E6:83: .
+2026-05-29 11:02:47,196 Received 1F:DA:F2:21:55:51: .
+2026-05-29 11:02:47,200 Received 1F:21:5D:89:DD:23: .
+2026-05-29 11:02:47,204 Received 10:51:07:C3:52:D9: .
+2026-05-29 11:02:47,205 Received 10:51:07:C3:52:D9: .
+2026-05-29 11:02:47,316 Received 2D:66:8B:D6:3F:23: .
+2026-05-29 11:02:47,334 Received 08:14:96:81:1C:C1: .
+2026-05-29 11:02:47,339 Received DC:04:5A:31:59:B7: .
+2026-05-29 11:02:47,340 12 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-05-29 11:02:47,340 Connecting to BLE device @ DC:04:5A:31:59:B7
+2026-05-29 11:02:47,425 getting services (service_cache_mode=None, cache_mode=None)...
+2026-05-29 11:02:48,511 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:b7, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-05-29 11:02:48,851 max_pdu_size_changed_handler: 508
+2026-05-29 11:02:50,036 DC:04:5A:31:59:B7: services changed
+2026-05-29 11:02:51,730 [R] [2] Connected! MTU=508
+2026-05-29 11:02:52,391 [R] [3] Subscribed to CHAR3 notify
+2026-05-29 11:02:52,901 [R] [4] Starting handshake...
+2026-05-29 11:02:54,068 [R] [5] Handshake complete!
+2026-05-29 11:02:54,733 [R] [6] Subscribed to State2 notify
+2026-05-29 11:02:54,793 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:02:55,452 [R] [6] Subscribed to run_mode notify
+2026-05-29 11:02:55,571 [R] [6] Subscribed to light_dir notify
+2026-05-29 11:02:55,753 [R] [6] Subscribed to color_mode notify
+2026-05-29 11:02:55,872 [R] [6] Subscribed to color_hex notify
+2026-05-29 11:02:55,991 [R] [6] Subscribed to auto_bright_switch notify
+2026-05-29 11:02:56,111 [R] [6] Subscribed to manual_bright_val notify
+2026-05-29 11:02:56,470 [R] [6] Subscribed to sleep_switch notify
+2026-05-29 11:02:56,651 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-05-29 11:02:57,074 Read Characteristic 0008 : bytearray(b'0x167501')
+2026-05-29 11:02:57,074 [R] [7] Model ID: 0x167501
+2026-05-29 11:02:57,079 [R] [8] Ready! Device: 0x167501
+2026-05-29 11:02:58,740 set_color_mode(R, 5)
+2026-05-29 11:02:58,740 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:02:59,114 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:02:59,170 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:02:59,387 set_color_mode(R, 3)
+2026-05-29 11:02:59,387 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:02:59,587 set_color_mode(R, 5)
+2026-05-29 11:02:59,587 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:02:59,750 set_color_mode(R, 3)
+2026-05-29 11:02:59,751 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:02:59,770 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:02:59,830 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:02:59,918 set_color_mode(R, 5)
+2026-05-29 11:02:59,918 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:02:59,951 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:03:00,191 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:03:00,251 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:03:00,430 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:03:00,611 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:03:01,007 set_color_mode(R, 4)
+2026-05-29 11:03:01,007 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:03:01,150 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:03:01,211 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:03:01,591 set_color_mode(R, 2)
+2026-05-29 11:03:01,591 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:03:01,872 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:03:01,930 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:03:04,060 set_color_mode(R, 6)
+2026-05-29 11:03:04,060 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:03:04,271 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:03:04,389 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:03:04,763 set_color_mode(R, 2)
+2026-05-29 11:03:04,764 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:03:04,932 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:03:05,048 set_color_mode(R, 2)
+2026-05-29 11:03:05,049 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:03:05,050 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:03:05,170 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:03:05,403 set_color_mode(R, 5)
+2026-05-29 11:03:05,403 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:03:05,533 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:03:05,557 set_color_mode(R, 5)
+2026-05-29 11:03:05,557 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:03:05,649 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:03:05,708 set_color_mode(R, 5)
+2026-05-29 11:03:05,709 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:03:05,768 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:03:05,859 set_color_mode(R, 5)
+2026-05-29 11:03:05,859 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:03:05,891 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:03:06,001 set_color_mode(R, 5)
+2026-05-29 11:03:06,001 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:03:06,013 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:03:06,135 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:03:06,178 set_color_mode(R, 6)
+2026-05-29 11:03:06,178 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:03:06,431 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:03:06,490 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:06:49,370 set_run_mode(R, 0)
+2026-05-29 11:06:49,370 _write: side=R char=1c06 data=00 loop_running=True
+2026-05-29 11:06:49,760 [R] WRITE OK: 1c06 = 00
+2026-05-29 11:06:49,935 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:04,661 set_color_mode(R, 5)
+2026-05-29 11:07:04,661 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:04,936 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:04,995 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:06,099 set_color_mode(R, 3)
+2026-05-29 11:07:06,100 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:06,259 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:06,314 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:06,716 set_color_mode(R, 5)
+2026-05-29 11:07:06,717 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:07,019 set_color_mode(R, 4)
+2026-05-29 11:07:07,019 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:07,035 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:07,095 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:07,159 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:07,395 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:07,810 set_color_mode(R, 4)
+2026-05-29 11:07:07,810 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:07,936 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:19,721 set_color_mode(R, 5)
+2026-05-29 11:07:19,721 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:19,939 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:20,053 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:20,110 set_color_mode(R, 4)
+2026-05-29 11:07:20,111 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:20,313 set_color_mode(R, 4)
+2026-05-29 11:07:20,313 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:20,352 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:20,414 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:20,477 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:20,531 set_color_mode(R, 2)
+2026-05-29 11:07:20,532 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:20,734 set_color_mode(R, 2)
+2026-05-29 11:07:20,734 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:20,837 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:20,955 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:21,133 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:21,349 set_color_mode(R, 5)
+2026-05-29 11:07:21,349 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:21,519 set_color_mode(R, 4)
+2026-05-29 11:07:21,519 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:21,675 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:21,688 set_color_mode(R, 4)
+2026-05-29 11:07:21,688 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:21,885 set_color_mode(R, 2)
+2026-05-29 11:07:21,885 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:22,034 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:22,060 set_color_mode(R, 3)
+2026-05-29 11:07:22,060 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:22,096 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:22,156 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:22,216 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:22,415 set_color_mode(R, 5)
+2026-05-29 11:07:22,416 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:22,517 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:22,567 set_color_mode(R, 5)
+2026-05-29 11:07:22,567 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:22,694 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:22,733 set_color_mode(R, 5)
+2026-05-29 11:07:22,733 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:22,757 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:22,904 set_color_mode(R, 5)
+2026-05-29 11:07:22,904 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:23,052 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:23,059 set_color_mode(R, 5)
+2026-05-29 11:07:23,059 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:23,188 set_color_mode(R, 5)
+2026-05-29 11:07:23,188 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:23,298 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:23,338 set_color_mode(R, 5)
+2026-05-29 11:07:23,338 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:23,515 set_color_mode(R, 5)
+2026-05-29 11:07:23,515 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:23,658 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:23,681 set_color_mode(R, 5)
+2026-05-29 11:07:23,681 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:23,779 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:23,898 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:24,226 set_color_mode(R, 6)
+2026-05-29 11:07:24,227 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:24,317 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:24,438 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:24,557 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:24,732 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:24,977 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:25,097 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:25,277 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:25,336 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:25,871 set_color_mode(R, 5)
+2026-05-29 11:07:25,871 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:26,058 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:26,116 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:28,183 set_color_mode(R, 5)
+2026-05-29 11:07:28,184 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:28,456 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:28,483 set_color_mode(R, 4)
+2026-05-29 11:07:28,484 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:28,638 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:28,669 set_color_mode(R, 4)
+2026-05-29 11:07:28,669 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:28,694 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:28,759 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:29,021 set_color_mode(R, 3)
+2026-05-29 11:07:29,021 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:29,203 set_color_mode(R, 3)
+2026-05-29 11:07:29,203 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:29,237 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:29,355 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:29,413 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:29,578 set_color_mode(R, 5)
+2026-05-29 11:07:29,578 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:29,778 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:29,834 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:29,948 set_color_mode(R, 4)
+2026-05-29 11:07:29,948 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:30,258 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:30,315 set_color_mode(R, 2)
+2026-05-29 11:07:30,315 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:30,437 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:30,484 set_color_mode(R, 2)
+2026-05-29 11:07:30,484 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:30,739 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:30,860 set_color_mode(R, 5)
+2026-05-29 11:07:30,861 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:31,031 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:31,098 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:31,220 set_color_mode(R, 4)
+2026-05-29 11:07:31,220 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:31,334 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:31,578 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:31,589 set_color_mode(R, 2)
+2026-05-29 11:07:31,589 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:31,698 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:31,764 set_color_mode(R, 3)
+2026-05-29 11:07:31,764 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:31,906 set_color_mode(R, 5)
+2026-05-29 11:07:31,907 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:32,061 set_color_mode(R, 5)
+2026-05-29 11:07:32,061 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:32,221 set_color_mode(R, 5)
+2026-05-29 11:07:32,221 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:32,381 set_color_mode(R, 5)
+2026-05-29 11:07:32,381 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:32,520 set_color_mode(R, 5)
+2026-05-29 11:07:32,520 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:32,595 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:32,659 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:32,662 set_color_mode(R, 5)
+2026-05-29 11:07:32,662 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:32,713 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:32,837 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:32,877 set_color_mode(R, 6)
+2026-05-29 11:07:32,877 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:33,102 set_color_mode(R, 6)
+2026-05-29 11:07:33,102 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:33,259 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:33,437 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:33,675 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:33,796 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:33,838 set_color_mode(R, 5)
+2026-05-29 11:07:33,838 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:34,038 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:34,160 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:34,279 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:34,336 set_color_mode(R, 5)
+2026-05-29 11:07:34,336 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:34,501 set_color_mode(R, 5)
+2026-05-29 11:07:34,501 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:34,517 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:34,639 set_color_mode(R, 5)
+2026-05-29 11:07:34,639 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:34,819 set_color_mode(R, 5)
+2026-05-29 11:07:34,819 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:34,936 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:34,948 set_color_mode(R, 5)
+2026-05-29 11:07:34,948 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:34,997 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:35,090 set_color_mode(R, 5)
+2026-05-29 11:07:35,090 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:35,117 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:35,242 set_color_mode(R, 5)
+2026-05-29 11:07:35,243 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:35,298 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:35,386 set_color_mode(R, 5)
+2026-05-29 11:07:35,387 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:35,539 set_color_mode(R, 5)
+2026-05-29 11:07:35,539 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:35,594 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:35,660 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:35,688 set_color_mode(R, 5)
+2026-05-29 11:07:35,689 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:35,850 set_color_mode(R, 5)
+2026-05-29 11:07:35,850 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:35,892 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:35,998 set_color_mode(R, 5)
+2026-05-29 11:07:35,998 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:36,018 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:36,138 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:36,152 set_color_mode(R, 5)
+2026-05-29 11:07:36,153 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:36,311 set_color_mode(R, 5)
+2026-05-29 11:07:36,311 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:36,316 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:36,450 set_color_mode(R, 5)
+2026-05-29 11:07:36,450 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:36,492 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:36,616 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:36,671 set_color_mode(R, 6)
+2026-05-29 11:07:36,671 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:36,884 set_color_mode(R, 6)
+2026-05-29 11:07:36,885 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:36,916 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:37,041 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:37,158 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:37,399 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:37,577 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:37,698 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:37,749 set_color_mode(R, 5)
+2026-05-29 11:07:37,749 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:37,936 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:38,238 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:38,440 set_color_mode(R, 3)
+2026-05-29 11:07:38,440 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:38,536 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:38,593 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:38,635 set_color_mode(R, 3)
+2026-05-29 11:07:38,635 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:38,717 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:38,791 set_color_mode(R, 3)
+2026-05-29 11:07:38,791 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:38,948 set_color_mode(R, 3)
+2026-05-29 11:07:38,948 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:38,958 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:39,077 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:39,102 set_color_mode(R, 3)
+2026-05-29 11:07:39,102 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:39,135 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:39,250 set_color_mode(R, 3)
+2026-05-29 11:07:39,250 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:39,419 set_color_mode(R, 3)
+2026-05-29 11:07:39,420 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:39,556 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:39,586 set_color_mode(R, 3)
+2026-05-29 11:07:39,586 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:39,733 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:39,749 set_color_mode(R, 3)
+2026-05-29 11:07:39,749 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:39,857 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:39,899 set_color_mode(R, 3)
+2026-05-29 11:07:39,900 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:40,050 set_color_mode(R, 3)
+2026-05-29 11:07:40,050 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:40,098 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:40,201 set_color_mode(R, 3)
+2026-05-29 11:07:40,201 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:40,216 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:40,340 set_color_mode(R, 3)
+2026-05-29 11:07:40,342 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:40,457 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:40,639 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:40,832 set_color_mode(R, 6)
+2026-05-29 11:07:40,832 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:40,878 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:41,476 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:41,658 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:41,778 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:41,893 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:42,137 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:42,318 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:42,496 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:43,315 set_color_mode(R, 3)
+2026-05-29 11:07:43,315 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:43,578 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:43,699 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:44,265 set_color_mode(R, 5)
+2026-05-29 11:07:44,266 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:44,404 set_color_mode(R, 5)
+2026-05-29 11:07:44,404 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:44,478 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:44,561 set_color_mode(R, 5)
+2026-05-29 11:07:44,561 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:44,592 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:44,660 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:44,720 set_color_mode(R, 5)
+2026-05-29 11:07:44,720 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:44,869 set_color_mode(R, 5)
+2026-05-29 11:07:44,870 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:44,898 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:45,031 set_color_mode(R, 5)
+2026-05-29 11:07:45,032 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:45,199 set_color_mode(R, 5)
+2026-05-29 11:07:45,200 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:45,318 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:45,352 set_color_mode(R, 5)
+2026-05-29 11:07:45,352 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:45,438 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:45,519 set_color_mode(R, 5)
+2026-05-29 11:07:45,519 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:45,558 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:45,670 set_color_mode(R, 5)
+2026-05-29 11:07:45,670 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:45,678 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:45,819 set_color_mode(R, 5)
+2026-05-29 11:07:45,819 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:45,858 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:45,969 set_color_mode(R, 5)
+2026-05-29 11:07:45,969 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:46,129 set_color_mode(R, 5)
+2026-05-29 11:07:46,129 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:46,218 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:46,285 set_color_mode(R, 5)
+2026-05-29 11:07:46,285 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:46,779 set_color_mode(R, 6)
+2026-05-29 11:07:46,779 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:46,813 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:47,059 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:47,362 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:47,480 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:47,658 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:47,839 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:47,898 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:48,579 set_color_mode(R, 5)
+2026-05-29 11:07:48,580 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:48,916 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:49,031 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:49,235 set_color_mode(R, 5)
+2026-05-29 11:07:49,235 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:49,414 set_color_mode(R, 5)
+2026-05-29 11:07:49,414 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:49,591 set_color_mode(R, 5)
+2026-05-29 11:07:49,592 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:49,698 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:49,749 set_color_mode(R, 5)
+2026-05-29 11:07:49,750 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:49,908 set_color_mode(R, 5)
+2026-05-29 11:07:49,909 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:49,998 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:50,069 set_color_mode(R, 5)
+2026-05-29 11:07:50,069 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:50,118 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:50,419 set_color_mode(R, 4)
+2026-05-29 11:07:50,420 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:50,478 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:50,598 set_color_mode(R, 4)
+2026-05-29 11:07:50,598 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:50,656 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:50,783 set_color_mode(R, 2)
+2026-05-29 11:07:50,783 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:50,898 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:50,948 set_color_mode(R, 2)
+2026-05-29 11:07:50,948 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:51,134 set_color_mode(R, 3)
+2026-05-29 11:07:51,135 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:51,259 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:51,312 set_color_mode(R, 5)
+2026-05-29 11:07:51,312 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:51,317 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:51,498 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:51,798 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:51,853 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:51,870 set_color_mode(R, 2)
+2026-05-29 11:07:51,870 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:51,918 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:52,045 set_color_mode(R, 2)
+2026-05-29 11:07:52,045 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:52,098 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:52,157 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:52,203 set_color_mode(R, 2)
+2026-05-29 11:07:52,203 _write: side=R char=1c06 data=02 loop_running=True
+2026-05-29 11:07:52,380 set_color_mode(R, 3)
+2026-05-29 11:07:52,380 _write: side=R char=1c06 data=03 loop_running=True
+2026-05-29 11:07:52,455 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:52,559 set_color_mode(R, 5)
+2026-05-29 11:07:52,559 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:52,717 set_color_mode(R, 5)
+2026-05-29 11:07:52,717 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:52,756 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:52,894 set_color_mode(R, 4)
+2026-05-29 11:07:52,894 _write: side=R char=1c06 data=04 loop_running=True
+2026-05-29 11:07:52,997 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:53,476 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:53,570 set_color_mode(R, 5)
+2026-05-29 11:07:53,570 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:53,597 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:53,761 set_color_mode(R, 5)
+2026-05-29 11:07:53,761 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:53,921 set_color_mode(R, 5)
+2026-05-29 11:07:53,921 _write: side=R char=1c06 data=05 loop_running=True
+2026-05-29 11:07:54,258 [R] WRITE OK: 1c06 = 02
+2026-05-29 11:07:54,401 set_color_mode(R, 6)
+2026-05-29 11:07:54,401 _write: side=R char=1c06 data=06 loop_running=True
+2026-05-29 11:07:54,498 [R] WRITE OK: 1c06 = 03
+2026-05-29 11:07:54,557 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:54,616 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:54,808 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:54,857 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:55,046 [R] WRITE OK: 1c06 = 04
+2026-05-29 11:07:55,156 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:55,218 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:55,337 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 11:07:55,398 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:55,578 [R] WRITE OK: 1c06 = 05
+2026-05-29 11:07:55,760 [R] WRITE OK: 1c06 = 06
+2026-05-29 11:07:55,815 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-05-29 12:13:16,458 DC:04:5A:31:59:B7: services changed
+2026-05-29 12:13:16,468 max_pdu_size_changed_handler: 23
+2026-05-29 12:13:16,447 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:b7, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.CLOSED: 0>
+2026-05-29 12:13:16,478 DC:04:5A:31:59:B7: unhandled services changed event
+2026-05-29 12:13:16,539 closing requester
+2026-05-29 12:13:16,542 closing session
+2026-05-29 12:13:17,789 Disconnecting from BLE device...
+2026-05-29 12:13:17,902 [R] Disconnected

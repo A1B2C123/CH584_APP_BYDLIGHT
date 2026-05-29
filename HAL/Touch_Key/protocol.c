@@ -317,16 +317,16 @@ uint8_t Touch_Process(uint8_t key_val)
                     }
                     if(diff > 0)
                     {
-                        slide_T = 0x00;  /* fine_pos增大=物理下滑 */
+                        slide_T = 0x01;  /* fine_pos增大=物理下滑 */
                         op = OP_SLIDE;
-                        last_slide_direction = 0x00;
+                        last_slide_direction = 0x01;
                         printf("slide down pos=%d diff=%d V=%d\n", last_pos, diff, slide_V);
                     }
                     else
                     {
-                        slide_T = 0x01;  /* fine_pos减小=物理上滑 */
+                        slide_T = 0x00;  /* fine_pos减小=物理上滑 */
                         op = OP_SLIDE;
-                        last_slide_direction = 0x01;
+                        last_slide_direction = 0x00;
                         printf("slide up pos=%d diff=%d V=%d\n", last_pos, diff, slide_V);
                     }
                 }
@@ -404,8 +404,8 @@ uint8_t Touch_Process(uint8_t key_val)
                                 if(scaled < 1u) scaled = 1u;
                                 slide_V = scaled;
                             }
-                            if(cross_diff > 0) { slide_T = 0x00; op = OP_SLIDE; }  /* fine_pos增大=物理下滑 */
-                            else               { slide_T = 0x01; op = OP_SLIDE; }  /* fine_pos减小=物理上滑 */
+                            if(cross_diff > 0) { slide_T = 0x01; op = OP_SLIDE; }  /* fine_pos增大=物理下滑 */
+                            else               { slide_T = 0x00; op = OP_SLIDE; }  /* fine_pos减小=物理上滑 */
                             /* 直接进入消抖态继续追踪，不等双击窗口 */
                             state = ST_DEBOUNCE;
                             debounce_pos  = pos2;
