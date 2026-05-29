@@ -91,6 +91,8 @@ class TouchFSM:
     last_release_pos: int = 0    # 上次松手位置（跨按压SLIDE检测）
     release_timer: int = 0       # 松手后经过的时间
     press_moved: int = 0   # 按压期间是否发生过位置变化（排除短滑误触双击）
+    prev_had_slide: int = 0  # 上次交互是否触发过SLIDE，阻断cross-slide
+    last_slide_direction: int = 0  # 上次SLIDE的实际方向：0x00=DOWN, 0x01=UP
 
     def process(self, kv):
         op = Op.NONE
@@ -119,7 +121,7 @@ class TouchFSM:
                 if pos:
                     # 跨按压SLIDE检测：上次松手位置 → 本次按压位置
                     # 阈值=4(2个物理键)：小位移留给双击检测，大位移才是滑动
-                    if self.last_release_pos != 0 and self.release_timer <= 300:
+                    if self.last_release_pos != 0 and self.release_timer <= 300 and not self.prev_had_slide:
                         cross_diff = pos - self.last_release_pos
                         cross_abs = abs(cross_diff)
                         if cross_abs >= 5 and self.slide_cooldown == 0:
@@ -131,10 +133,10 @@ class TouchFSM:
                             if scaled < 1: scaled = 1
                             self.slide_V = scaled
                             if cross_diff > 0:
-                                self.slide_T = 0x01
+                                self.slide_T = 0x00  # fine_pos增大=物理下滑
                                 op = Op.SLIDE
                             else:
-                                self.slide_T = 0x00
+                                self.slide_T = 0x01  # fine_pos减小=物理上滑
                                 op = Op.SLIDE
 
                     self.state = ST_DEBOUNCE
@@ -212,16 +214,19 @@ class TouchFSM:
                     self.last_slide_pos = self.last_pos  # 更新锚点
                     self.timer = 0  # 重置timer，防止连续滑动时超550ms守卫
                     self.press_moved = 1  # SLIDE触发即标记有位移，阻止后续DCLICK
+                    self.prev_had_slide = 1  # 标记本次交互有SLIDE，阻止cross-slide
                     # 缩放半步差值到 1-5 范围：(abs_diff+1)/2, clamp [1,5]
                     scaled = (abs_diff + 1) // 2
                     if scaled > 5: scaled = 5
                     if scaled < 1: scaled = 1
                     self.slide_V = scaled
                     if diff > 0:
-                        self.slide_T = 0x01
+                        self.slide_T = 0x00  # fine_pos增大=物理下滑
+                        self.last_slide_direction = 0x00
                         op = Op.SLIDE
                     elif diff < 0:
-                        self.slide_T = 0x00
+                        self.slide_T = 0x01  # fine_pos减小=物理上滑
+                        self.last_slide_direction = 0x01
                         op = Op.SLIDE
 
             # 长按检测
@@ -260,7 +265,7 @@ class TouchFSM:
                 if pos2:
                     # 跨按压SLIDE检测：松手位置 → 新按压位置
                     # 上次交互有SLIDE时跳过，防止连续下滑误触发cross-slide
-                    if self.last_release_pos != 0 and self.release_timer <= 300:
+                    if self.last_release_pos != 0 and self.release_timer <= 300 and not self.prev_had_slide:
                         cross_diff = pos2 - self.last_release_pos
                         cross_abs = abs(cross_diff)
                         if cross_abs >= 5 and self.slide_cooldown == 0:
@@ -272,10 +277,10 @@ class TouchFSM:
                             if scaled < 1: scaled = 1
                             self.slide_V = scaled
                             if cross_diff > 0:
-                                self.slide_T = 0x01
+                                self.slide_T = 0x00  # fine_pos增大=物理下滑
                                 op = Op.SLIDE
                             else:
-                                self.slide_T = 0x00
+                                self.slide_T = 0x01  # fine_pos减小=物理上滑
                                 op = Op.SLIDE
                             self.state = ST_DEBOUNCE
                             self.debounce_pos = pos2
@@ -299,6 +304,7 @@ class TouchFSM:
                 self.state = ST_IDLE
                 self.press_cnt = 0
                 self.press_moved = 0  # 双击窗口过期，清零
+                self.prev_had_slide = 0  # 完全闲置后才重置
 
         # ST_LOCK
         elif self.state == ST_LOCK:
@@ -307,6 +313,7 @@ class TouchFSM:
                 self.lock_timer = 0
                 self.cooldown = UNLOCK_COOLDOWN
                 self.state = ST_IDLE
+                self.prev_had_slide = 0
             else:
                 self.lock_timer += 1
                 if self.lock_timer >= LONG_LOCK_TIMEOUT:
@@ -314,6 +321,7 @@ class TouchFSM:
                     self.lock_timer = 0
                     self.cooldown = UNLOCK_COOLDOWN
                     self.state = ST_IDLE
+                    self.prev_had_slide = 0
 
         else:
             self.state = ST_IDLE

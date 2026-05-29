@@ -372,6 +372,7 @@ function setToggle(id,on) { document.getElementById(id).classList.toggle('on',on
 function toggleSleep(side) {
   var el = document.getElementById(side + '-sleep');
   var on = !el.classList.contains('on');
+  setToggle(side + '-sleep', on);
   callPython('set_sleep_switch', side, on ? 1 : 0);
 }
 function switchTab(side, tab) {

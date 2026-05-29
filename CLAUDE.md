@@ -320,7 +320,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-28 晚间）
+## Current Status（截至 2026-05-29）
 
 ### 已完成
 
@@ -332,15 +332,17 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **LED驱动编译错误修复**：`__nop__` → `__nop()`，删除重复文件 LED_new.c / LED_temp.c，subdir.mk 已清理
 - **5050/4020 LED双封装支持**：`BYD_RGB_LED_TYPE` 宏切换（0=WS2812B, 1=SK6812），CONFIG.h 含时序参数
 - **移除握手后 ecc_precompute_kG**：避免设备停止广播，启动时预计算足够
-- **滑动触摸条优化（方案B v2）**：半步精度 + 5%步进 + 稳定性防抖 + 位移阈值
+- **滑动触摸条优化（方案B v3）**：半步精度 + 5%步进 + 稳定性防抖 + 位移阈值
   - 5状态机：ST_IDLE → ST_DEBOUNCE → ST_PRESS → ST_RELEASE → ST_LOCK
   - 11级fine_pos (2-12)，偶数=单键，奇数=双键中点
-  - **稳定性检查**：`debounce_cnt < 2` 时不做滑动处理，防止手指移动中误触发多次SLIDE
+  - **SLIDE debounce守卫**：`debounce_cnt >= 2` 连续2tick确认的位置才触发SLIDE，防止SG3259M双键噪声误触发
   - **位移阈值**：`MIN_SLIDE_DISPLACEMENT=2`，累计位移<2个半步不触发，过滤原地抖动
   - **冷却防抖**：`SLIDE_DEBOUNCE_TICKS=5`（50ms），SLIDE后冷却期内不重复触发
   - **增量缩放**：SLIDE的V值从半步增量缩放到1-5范围（(abs_diff+1)/2, clamp [1,5]）
+  - **cross-slide跨按压滑动**：ST_RELEASE中松手后300ms内按到远处(>=5半步)触发SLIDE，支持连续跨按压滑动
+  - **timer溢出保护**：uint16_t上限clamp到65000，防止回绕误判
   - 幽灵双击修复：dclick_pending_release阻塞残余按压
-  - Python模拟器31个测试用例全部通过
+  - Python模拟器39个测试用例全部通过
 - **滑动重复触发/步数放大修复**：增量锚点 `last_slide_pos` 替代累计位移 `last_slide_step`
   - 每次触发 SLIDE 后更新锚点，后续只计算与锚点的增量
   - 位置去抖从 2tick(20ms) 加强到 `PRESS_POS_DEBOUNCE=3tick`(30ms)
@@ -397,21 +399,10 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
-- `APP/peripheral.c`：
-  - State2 冷却机制重写：flag→时间戳（`g_state2LastSendTick`），TMOS 625μs tick 单位修正（`MS1_TO_SYSTEM_TIME`）
-  - 所有 CHAR State2 值变化检查：CHAR5/7/9/11/13/15 的 State2+Save 移入 `if(changed)`，echo 保持在外
-  - `schedule_deferred_save()` 提取：9 处 5 行重复模式→1 个 .highcode 函数
-  - CHAR3 notify 改 deferred：`CHAR_ECHO_MAX_LEN` 20→32，echo handler 加 CHAR3 分支
-  - echo 限频已移除（车机依赖每次 echo 确认，限频导致回弹）
-  - CHAR deferred echo + State2冷却 + SaveState冷却 + CHAR3 memcmp + volatile + 调试日志
-- `APP/include/peripheral.h`：
-  - 清理 6 个废弃事件宏（SBP_PERIODIC_EVT/SBP_PARAM_UPDATE_EVT/OTA_FLASH_CRC_EVT/OTA_STATUS_REPORT_EVT/BRIGHTNESS_REPORT_EVT/TOUCH_SLIDE_REPORT_EVT），修复 0x0008 位碰撞
-- `APP/mode_control.c`：`frame`加volatile + debug PRINT + 主题模式静态渐变替换为 `Effect_Wave()` 调用
-- `HAL/include/CONFIG.h`：RIGHT_SIDE 0→1, STATE_PERSIST_ENABLE 0→1
-- `HAL/Touch_Key/LED.c`：`extern frame`加volatile + 新增 `Effect_Wave()` 多色静态渐变（5主题配色表+多段线性插值）
-- `tools/test_tools/car_simulator/`：同步互斥+转发去重 + set_custom_color/set_gradient_color/cli补充CHAR9模式切换 + 拾音方向修复 + onStateSync子标签切换 + `_guardColorMode` 回弹修复
-- `tools/test_tools/ble_notify_flow_test.py`：更新为新逻辑测试
-- `CLAUDE.md`：文档更新
+- IDE/构建产物：`.cproject`、`BackupUpgrade_OTA.wvproj`、`.mrs/`、`obj/`、`car_sim_debug.log`
+- 规划文件：`task_plan.md`、`findings.md`、`progress.md`
+- `APP/peripheral.c.tmp`：临时文件
+- `Hardware/预设颜色的效果图/`：设计参考图
 
 ### 已知问题
 
@@ -425,6 +416,6 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v2 + SLIDE 触发 `press_moved=1` 修复，需编译烧录验证
+- **滑动触摸条硬件验证**：方案B v3（SLIDE debounce + cross-slide + timer溢出），需编译烧录验证
 - **断连压力测试**：快速点击 20+ 次确认不再断连
 - **主题渐变效果硬件验证**：编译烧录确认 5 主题多色渐变显示正确

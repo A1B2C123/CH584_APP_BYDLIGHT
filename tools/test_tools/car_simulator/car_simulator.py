@@ -41,6 +41,17 @@ CHAR_AUTO_BRIGHT  = mg1_char(0x0013)
 CHAR_MANUAL_BRIGHT= mg1_char(0x0014)
 CHAR_SLEEP_SWITCH = mg1_char(0x0017)
 CHAR_STATE2_SYNC  = mg1_char(0x0018)
+
+# 6个参数通道UUID列表（用于订阅notify）
+SYNC_PARAM_CHARS = [
+    (CHAR_RUN_MODE, "run_mode"),
+    (CHAR_PICKUP_DIR, "light_dir"),
+    (CHAR_COLOR_MODE, "color_mode"),
+    (CHAR_COLOR_HEX, "color_hex"),
+    (CHAR_AUTO_BRIGHT, "auto_bright_switch"),
+    (CHAR_MANUAL_BRIGHT, "manual_bright_val"),
+    (CHAR_SLEEP_SWITCH, "sleep_switch"),
+]
 MODEL_NUMBER_UUID = "00002a24-0000-1000-8000-00805f9b34fb"
 
 # Protocol
@@ -158,35 +169,49 @@ class DeviceConn:
                     except: pass
 
     def _on_state2_notify(self, sender, data):
-        """Parse State2 notify (30-byte frame or 16-byte raw) and update UI."""
-        payload = None
-        if len(data) >= 30 and data[0]==0xA9 and data[1]==0xCE and data[2]==0x31:
-            payload = data[11:27]
-        elif len(data) >= 16:
-            payload = data[:16]
-        if payload:
-            p = {
-                "sleep_switch": payload[0],
-                "color_mode": payload[1],
-                "run_mode": payload[2],
-                "light_dir": payload[3],
-                "auto_bright_switch": payload[4],
-                "auto_bright_val": payload[5],
-                "manual_bright_val": payload[6],
-                "custom_rgb": list(payload[7:10]),
-                "grad_start_rgb": list(payload[10:13]),
-                "grad_end_rgb": list(payload[13:16]),
-            }
+        """Forward State2 notify to the other lamp (no parsing needed)."""
+        self._log(f"[State2] Received {len(data)} bytes, forwarding to other lamp")
+        # Sync relay: forward State2 to the other lamp.
+        # Only forward if payload differs from what we last sent:
+        # ✅ Different payload → new state change → forward
+        # ❌ Same payload → Right's response or rapid same-color click → skip
+        if self.sync_enabled and self._other_conn and self._other_conn.connected:
+            other = self._other_conn
+            if other.last_forwarded != data:
+                other.last_forwarded = data
+                other.write_state2_raw(data)
+
+    def _on_param_notify(self, param_name, sender, data):
+        """Parse single parameter channel notify and update UI."""
+        if not data:
+            return
+        p = {}
+        if param_name == "run_mode":
+            p["run_mode"] = data[0]
+        elif param_name == "light_dir":
+            p["light_dir"] = data[0]
+        elif param_name == "color_mode":
+            p["color_mode"] = data[0]
+        elif param_name == "auto_bright_switch":
+            p["auto_bright_switch"] = data[0]
+        elif param_name == "manual_bright_val":
+            p["manual_bright_val"] = data[0]
+        elif param_name == "sleep_switch":
+            p["sleep_switch"] = data[0]
+        elif param_name == "color_hex":
+            # 18字节hex string，解析为9字节RGB
+            try:
+                hex_str = data.decode('ascii', errors='ignore').rstrip('\x00')
+                if len(hex_str) >= 18:
+                    rgb9 = bytes.fromhex(hex_str[:18])
+                    p["custom_rgb"] = list(rgb9[0:3])
+                    p["grad_start_rgb"] = list(rgb9[3:6])
+                    p["grad_end_rgb"] = list(rgb9[6:9])
+            except:
+                pass
+        if p:
+            self._log(f"[PARAM] {param_name} notify: {p}")
             self._notify("onStateSync", self.side, p)
-            # Sync relay: forward State2 to the other lamp.
-            # Only forward if payload differs from what we last sent:
-            # ✅ Different payload → new state change → forward
-            # ❌ Same payload → Right's response or rapid same-color click → skip
-            if self.sync_enabled and self._other_conn and self._other_conn.connected:
-                other = self._other_conn
-                if other.last_forwarded != payload:
-                    other.last_forwarded = payload
-                    other.write_state2_raw(data)
 
     def write_state2_raw(self, data):
         """Write raw State2 frame to this device's CHAR3."""
@@ -222,6 +247,17 @@ class DeviceConn:
                     self._log(f"[6] Subscribed to State2 notify")
                 except Exception as e:
                     self._log(f"[6] State2 subscribe failed: {e}")
+                await asyncio.sleep(0.5)
+
+                # Subscribe to 6 parameter channel notify
+                for uuid, name in SYNC_PARAM_CHARS:
+                    try:
+                        def make_handler(n):
+                            return lambda s, d: self._on_param_notify(n, s, d)
+                        await client.start_notify(uuid, make_handler(name))
+                        self._log(f"[6] Subscribed to {name} notify")
+                    except Exception as e:
+                        self._log(f"[6] {name} subscribe failed: {e}")
                 await asyncio.sleep(0.5)
 
                 # Read Model ID
