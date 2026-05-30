@@ -19,9 +19,9 @@
 #include "HAL.h"
 #include "mode_control.h"
 #include <math.h>  /* powf() for Gamma correction in breath effect */
-uint16_t Audio_Single_change = 0;  //??led??????λ?? Audio_Single????1
-float RGB_Brightness = 1.0f;     //????
-uint8_t rgb_color_mode_index = 6;     //audio
+uint16_t Audio_Single_change = 0;  /* 音频信号变化标志，检测到变化时置1触发重绘 */
+float RGB_Brightness = 1.0f;     /* 全局亮度系数 0.0~1.0 */
+uint8_t rgb_color_mode_index = 6;     /* 当前拾音灯效索引 */
 uint32_t RGBdataArray[25]={0};
 void adc_val_to_rgb_mode(void);
 extern LightFrame_t volatile frame;
@@ -254,59 +254,57 @@ void Send_A_bit(u8 VAL)
 #endif
 }
 
-//发送24位字符（包含RGB信息各8位）*/
+/* 发送24位数据（GRB各8位） */
 __attribute__((section(".highcode")))
 void Send_8bits(u8 dat)        
 {
-//    u8 count1;               //位计数器，单字节为8位
-  
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1
+      dat<<=1;               // 数据左移，高位先发
 
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1
+      dat<<=1;               // 数据左移，高位先发
 
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1
+      dat<<=1;               // 数据左移，高位先发
       
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1  
+      dat<<=1;               // 数据左移，高位先发  
       
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1
+      dat<<=1;               // 数据左移，高位先发
 
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1
+      dat<<=1;               // 数据左移，高位先发
 
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1
+      dat<<=1;               // 数据左移，高位先发
       
     	if(dat & 0x80)         //取高位先发，则dat & 0x80
       	Send_A_bit(1);
       else
       	Send_A_bit(0);
-      dat<<=1;               //数据右移，下一个位的数据,若高位先发则dat<<=1                 
+      dat<<=1;               // 数据左移，高位先发                 
 }
 
 /* Keep WS2812 DI low long enough for frame latch/reset (>50us). */
@@ -728,9 +726,7 @@ void HAL_LedInit(void)
     /* Initialize all LEDs to OFF */
     GPIOA_ModeCfg(CH59X_DET_PIN, GPIO_ModeIN_Floating);
     GPIOA_SetBits(CH59X_RGB_VCC_ON);
-//    GPIOA_ResetBits(GPIO_Pin_11);
     GPIOA_ModeCfg(CH59X_RGB_VCC_ON, GPIO_ModeOut_PP_20mA);
-//		GPIOA_ModeCfg(GPIO_Pin_14|GPIO_Pin_15, GPIO_ModeOut_PP_5mA);
     GPIOA_ResetBits(CH59X_RGB_DI);
     GPIOA_ModeCfg(CH59X_RGB_DI, GPIO_ModeOut_PP_20mA);
     /* Power-on deterministic state: clear strip once to avoid stale display. */
@@ -851,27 +847,27 @@ void adc_val_to_rgb_mode(void)
 #endif
 }
 
+/* @deprecated 已被 Audio_light_down_To_up 等函数取代 */
 void Audio_Single_Detect(void)
 {
 	static uint32_t rgb_color_mode_index_backup;
-	
-	adc_val_to_rgb_mode();		
-	if(1)//((rgb_color_mode_index!=rgb_color_mode_index_backup ))
+
+	adc_val_to_rgb_mode();
+	if(rgb_color_mode_index != rgb_color_mode_index_backup)
 	{
 		Audio_Single_change = 0;
-		uint32_t RGB_write_value; 
-		
+		uint32_t RGB_write_value;
+
 		rgb_color_mode_index_backup=rgb_color_mode_index;
 		RGB_write_value=(RGB_Color_Tab[rgb_color_mode_index][0]<<16)|(RGB_Color_Tab[rgb_color_mode_index][1]<<8)|RGB_Color_Tab[rgb_color_mode_index][2];
 
 		for(uint8_t jj=0;jj<25;jj++)
 		{
-			RGBdataArray[jj]=RGB_write_value;	
-		}	
-		
+			RGBdataArray[jj]=RGB_write_value;
+		}
+
 		Setting_25Group_RGB();
-	}	
-	//RGB_Brightness = (float)breath_max_percent / 100.0f;	
+	}
 }
 
 

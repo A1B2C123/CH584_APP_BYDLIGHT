@@ -35,4 +35,3 @@ LIB \
 Profile \
 Startup \
 StdPeriphDriver \
-ThirdParty/mbedtls/mbedtls-3.6.6/library \

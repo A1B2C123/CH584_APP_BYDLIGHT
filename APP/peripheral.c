@@ -312,27 +312,27 @@ static uint8_t attDeviceName[GAP_DEVICE_NAME_LEN] = "\xe5\x8f\xb3\xe8\xbd\xa6\xe
 static uint8_t attDeviceName[GAP_DEVICE_NAME_LEN] = "\xe5\xb7\xa6\xe8\xbd\xa6\xe8\xbd\xbd\xe6\xb0\x9b\xe5\x9b\xb4\xe7\x81\xaf"; /* 左车载氛围灯 */
 #endif
 
-// OTA IAP VARIABLES
-/* OTAͨѶ��֡ */
+// OTA IAP VARIABLES（以下变量仅供WCH原厂IAP使用，BYD OTA路径不依赖）
+/* OTA 通信接收帧数据 */
 OTA_IAP_CMD_t iap_rec_data;
 
-/* OTA������� */
+/* OTA 操作参数 */
 uint32_t OpParaDataLen = 0;
 uint32_t OpAdd = 0;
 
-/* flash��������ʱ�洢 */
+/* Flash 操作临时缓冲区 */
 __attribute__((aligned(8))) uint8_t block_buf[16];
 
-/* Image��ת������ַ���� */
+/* Image 跳转函数指针 */
 typedef int (*pImageTaskFn)(void);
 pImageTaskFn user_image_tasks;
 
-/* Flash �������� */
-uint32_t EraseAdd = 0;      //������ַ
-uint32_t EraseBlockNum = 0; //��Ҫ�����Ŀ���
-uint32_t EraseBlockCnt = 0; //�����Ŀ����
+/* Flash 擦除参数 */
+uint32_t EraseAdd = 0;      // 擦除起始地址
+uint32_t EraseBlockNum = 0; // 需要擦除的块数
+uint32_t EraseBlockCnt = 0; // 已擦除的块计数
 
-/* FLASH У����� */
+/* FLASH 校验状态 */
 uint8_t VerifyStatus = 0;
 
 // Connection item list
@@ -345,7 +345,6 @@ static uint16_t peripheralMTU = ATT_MTU_SIZE;
 static void Peripheral_ProcessTMOSMsg(tmos_event_hdr_t *pMsg);
 void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue);
 void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps);
-void Peripheral_SetBrightness(uint8_t brightness);
 void Peripheral_SetOTAStatus(uint8_t status);
 static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEvent_t *pEvent);
 void        OTA_IAPReadDataComplete(unsigned char index);
@@ -359,26 +358,14 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
 static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len);
 static void OTA_Char2Notify(uint8_t *pValue, uint16_t len);
 static void OTA_Char3Notify(uint8_t *pValue, uint16_t len);
-static void OTA_Char4Notify(uint8_t *pValue, uint16_t len);
-static void EVENT_Char1Notify(uint8_t *pValue, uint16_t len);
 static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len);
 static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char5Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char7Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char9Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char11Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char13Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char15Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char17Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char19Notify(uint8_t *pValue, uint16_t len);
-static void MODEGROUP1_Char20Notify(uint8_t *pValue, uint16_t len);
 static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len);
 static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len);
 static void fill_state2_payload_from_runtime(uint8_t out16[16]);
 static void notify_state2_sync_snapshot(uint8_t flag);
 static void refresh_state2_read_cache(uint8_t flag);
 static void notify_modegroup1_sync_params_all(void);
-static void notify_state2_and_params(uint8_t flag);
 static void modegroup1_fanout_notify_step(void);
 static void schedule_char_echo(uint8_t which, const uint8_t *data, uint8_t len);
 static void schedule_deferred_save(void);
@@ -413,6 +400,11 @@ static void touch_crypto_selftest(void);
  * 2. Reset the link-layer supervision timer indirectly
  * 3. Maintain connection without consuming GATT buffers */
 #endif
+
+/*===========================================================================
+ * 加密握手 (ECDH/ECDSA/HKDF/AES-GCM)
+ *===========================================================================*/
+
 /*********************************************************************
  * PROFILE CALLBACKS
  */
@@ -463,6 +455,7 @@ static void touch_send_dev_cap_resp(uint8_t seq)
         EVENT_Char3Notify(out, n);
 }
 
+/* 伪随机数填充（LCG，非密码学安全，仅用于 Nonce 等非密钥场景） */
 static void touch_rng_fill(uint8_t *buf, uint16_t len)
 {
     uint32_t x = TMOS_GetSystemClock() ^ (uint32_t)R16_TMR3_COUNT;
@@ -948,6 +941,10 @@ static void touch_crypto_selftest(void) { }
 #endif
 #endif
 
+/*===========================================================================
+ * 触摸事件上报 (按键/滑动/双击/长按)
+ *===========================================================================*/
+
 void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue)
 {
     uint8_t tv[2];
@@ -1097,6 +1094,10 @@ void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps)
     g_touchSlideSteps = steps;
 }
 
+/*===========================================================================
+ * BLE 框架 / TMOS 事件处理 / GAP 连接管理
+ *===========================================================================*/
+
 // GAP Role Callbacks
 static gapRolesCBs_t Peripheral_PeripheralCBs = {
     peripheralStateNotificationCB, // Profile State Change Callbacks
@@ -1201,12 +1202,6 @@ void Peripheral_Init()
         GAPRole_SetParameter(GAPROLE_ADVERT_ENABLED, sizeof(uint8_t), &initial_advertising_enable);
         GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
         GAPRole_SetParameter(GAPROLE_ADVERT_DATA, sizeof(advertData), advertData);
-
-        //PeripheralParamUpdate_t = (gapRolesParamUpdateCB_t *)PeripheralParamUpdate;
-
-        //PRINT( "PeripheralParamUpdate_t %08x \n",(int)PeripheralParamUpdate_t );
-
-        //GAPRole_PeripheralRegisterAppCBs( (gapRolesParamUpdateCB_t *)&PeripheralParamUpdate );
     }
 
     // Set advertising interval
@@ -1238,7 +1233,6 @@ void Peripheral_Init()
     OTA_AddService(GATT_ALL_SERVICES);
     EVENT_AddService(GATT_ALL_SERVICES);
     MODEGROUP1_AddService(GATT_ALL_SERVICES);
-    // MODEGROUP2_AddService(GATT_ALL_SERVICES);
     MODESTATE1_AddService(GATT_ALL_SERVICES);
     OTAProfile_AddService(GATT_ALL_SERVICES);
 
@@ -1288,7 +1282,6 @@ void Peripheral_Init()
     BYD_OTA_RegisterNotify(OTA_Char2Notify);
     EVENT_RegisterAppCBs(&Peripheral_EVENTCBs);
     MODEGROUP1_RegisterAppCBs(&Peripheral_MODEGROUP1CBs);
-    // MODEGROUP2_RegisterAppCBs(&Peripheral_MODEGROUP2CBs);
     MODESTATE1_RegisterAppCBs(&Peripheral_MODESTATE1CBs);
     //  Register callback with OTAGATTprofile
     OTAProfile_RegisterAppCBs(&Peripheral_OTA_IAPProfileCBs);
@@ -1300,9 +1293,6 @@ void Peripheral_Init()
 void PeripheralParamUpdate(uint16_t connInterval, uint16_t connSlaveLatency, uint16_t connTimeout)
 {
     PRINT("update %d %d %d \n", connInterval, connSlaveLatency, connTimeout);
-
-    //		GAPRole_SendUpdateParam( DEFAULT_DESIRED_MIN_CONN_INTERVAL, DEFAULT_DESIRED_MAX_CONN_INTERVAL,
-    //                                 DEFAULT_DESIRED_SLAVE_LATENCY, DEFAULT_DESIRED_CONN_TIMEOUT, GAPROLE_NO_ACTION );
 }
 
 /*********************************************************************
@@ -1320,8 +1310,6 @@ void PeripheralParamUpdate(uint16_t connInterval, uint16_t connSlaveLatency, uin
  */
 uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
 {
-    //  VOID task_id; // TMOS required parameter that isn't used in this function
-
     if(events & SYS_EVENT_MSG)
     {
         uint8_t *pMsg;
@@ -1842,13 +1830,17 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
     }
 }
 
+/*===========================================================================
+ * WCH 原厂 IAP OTA（与 byd_ota.c 的 BYD OTA 路径独立）
+ *===========================================================================*/
+
 /*********************************************************************
  * @fn      OTA_IAP_SendData
  *
- * @brief   OTA IAP�������ݣ�ʹ��ʱ����20�ֽ�����
+ * @brief   OTA IAP 发送数据
  *
- * @param   p_send_data - �������ݵ�ָ��
- * @param   send_len    - �������ݵĳ���
+ * @param   p_send_data - 数据指针
+ * @param   send_len    - 数据长度
  *
  * @return  none
  */
@@ -1860,9 +1852,9 @@ void OTA_IAP_SendData(uint8_t *p_send_data, uint8_t send_len)
 /*********************************************************************
  * @fn      OTA_IAP_SendCMDDealSta
  *
- * @brief   OTA IAPִ�е�״̬����
+ * @brief   OTA IAP 命令执行状态回复
  *
- * @param   deal_status - ���ص�״̬
+ * @param   deal_status - 返回的状态码
  *
  * @return  none
  */
@@ -1878,7 +1870,7 @@ void OTA_IAP_SendCMDDealSta(uint8_t deal_status)
 /*********************************************************************
  * @fn      OTA_IAP_CMDErrDeal
  *
- * @brief   OTA IAP�쳣�����봦��
+ * @brief   OTA IAP 异常错误处理
  *
  * @return  none
  */
@@ -1890,9 +1882,9 @@ void OTA_IAP_CMDErrDeal(void)
 /*********************************************************************
  * @fn      SwitchImageFlag
  *
- * @brief   �л�dataflash���ImageFlag
+ * @brief   切换 DataFlash 中的 ImageFlag
  *
- * @param   new_flag    - �л���ImageFlag
+ * @param   new_flag    - 新的 ImageFlag
  *
  * @return  none
  */
@@ -1901,23 +1893,23 @@ void SwitchImageFlag(uint8_t new_flag)
     uint16_t i;
     uint32_t ver_flag;
 
-    /* ��ȡ��һ�� */
+    /* 读取上一次 */
     EEPROM_READ(OTA_DATAFLASH_ADD, (uint32_t *)&block_buf[0], 4);
 
-    /* ������һ�� */
+    /* 擦除上一次 */
     EEPROM_ERASE(OTA_DATAFLASH_ADD, EEPROM_PAGE_SIZE);
 
-    /* ����Image��Ϣ */
+    /* 更新Image信息 */
     block_buf[0] = new_flag;
 
-    /* ���DataFlash */
+    /* 写DataFlash */
     EEPROM_WRITE(OTA_DATAFLASH_ADD, (uint32_t *)&block_buf[0], 4);
 }
 
 /*********************************************************************
  * @fn      DisableAllIRQ
  *
- * @brief   �ر����е��ж�
+ * @brief   关闭所有的中断
  *
  * @return  none
  */
@@ -1929,7 +1921,7 @@ void DisableAllIRQ(void)
 /*********************************************************************
  * @fn      Rec_OTA_IAP_DataDeal
  *
- * @brief   ���յ�OTA���ݰ�����
+ * @brief   处理收到的 OTA 数据包
  *
  * @return  none
  */
@@ -1937,7 +1929,7 @@ void Rec_OTA_IAP_DataDeal(void)
 {
     switch(iap_rec_data.other.buf[0])
     {
-        /* ��� */
+        /* 编程 */
         case CMD_IAP_PROM:
         {
             uint32_t i;
@@ -1952,13 +1944,13 @@ void Rec_OTA_IAP_DataDeal(void)
 
             PRINT("IAP_PROM: %08x len:%d \r\n", (int)OpAdd, (int)OpParaDataLen);
 
-            /* ��ǰ��ImageA��ֱ�ӱ�� */
+            /* 当前为 ImageA，直接编程 */
             status = FLASH_ROM_WRITE(OpAdd, iap_rec_data.program.buf, (uint16_t)OpParaDataLen);
             if(status)             PRINT("IAP_PROM err \r\n");
             OTA_IAP_SendCMDDealSta(status);
             break;
         }
-        /* ���� -- ������������������ */
+        /* 擦除 — 分块擦除，擦完后通知车机 */
         case CMD_IAP_ERASE:
         {
             OpAdd = (uint32_t)(iap_rec_data.erase.addr[0]);
@@ -1972,7 +1964,7 @@ void Rec_OTA_IAP_DataDeal(void)
             EraseAdd = OpAdd;
             EraseBlockCnt = 0;
 
-            /* ����ͷ��ڲ�������0 */
+            /* 清空校验状态 */
             VerifyStatus = 0;
 
             PRINT("IAP_ERASE start:%08x num:%d\r\n", (int)OpAdd, (int)EraseBlockNum);
@@ -1983,12 +1975,12 @@ void Rec_OTA_IAP_DataDeal(void)
             }
             else
             {
-                /* �������� */
+                /* 启动擦除 */
                 tmos_set_event(Peripheral_TaskID, OTA_FLASH_ERASE_EVT);
             }
             break;
         }
-        /* У�� */
+        /* 校验 */
         case CMD_IAP_VERIFY:
         {
             uint32_t i;
@@ -2003,7 +1995,7 @@ void Rec_OTA_IAP_DataDeal(void)
             OpAdd += IMAGE_A_SIZE;
             PRINT("IAP_VERIFY: %08x len:%d \r\n", (int)OpAdd, (int)OpParaDataLen);
 
-            /* ��ǰ��ImageA��ֱ�Ӷ�ȡImageBУ�� */
+            /* 当前为 ImageA，直接读取 ImageB 校验 */
             status = FLASH_ROM_VERIFY(OpAdd, iap_rec_data.verify.buf, OpParaDataLen);
             if(status)
             {
@@ -2013,19 +2005,19 @@ void Rec_OTA_IAP_DataDeal(void)
             OTA_IAP_SendCMDDealSta(VerifyStatus);
             break;
         }
-        /* ��̽��� */
+        /* 传输结束 */
         case CMD_IAP_END:
         {
             PRINT("IAP_END \r\n");
 
-            /* ��ǰ����ImageA */
-            /* �رյ�ǰ����ʹ���жϣ����߷���һ��ֱ��ȫ���ر� */
+            /* 当前运行的是 ImageA */
+            /* 关闭当前使用的中断，防止发送一次直接全部关闭 */
             DisableAllIRQ();
 
-            /* �޸�DataFlash���л���ImageIAP */
+            /* 修改 DataFlash，切换到 ImageIAP */
             SwitchImageFlag(IMAGE_IAP_FLAG);
 
-            /* �ȴ���ӡ��� ����λ*/
+            /* 等待打印完成，然后复位 */
             mDelaymS(10);
             SYS_ResetExecute();
 
@@ -2052,9 +2044,9 @@ void Rec_OTA_IAP_DataDeal(void)
 
             send_buf[7] = CHIP_ID&0xFF;
             send_buf[8] = (CHIP_ID>>8)&0xFF;
-            /* ����Ҫ������ */
+            /* 其余字节保留 */
 
-            /* ������Ϣ */
+            /* 回复信息 */
             OTA_IAP_SendData(send_buf, 20);
 
             break;
@@ -2071,9 +2063,9 @@ void Rec_OTA_IAP_DataDeal(void)
 /*********************************************************************
  * @fn      OTA_IAPReadDataComplete
  *
- * @brief   OTA ���ݶ�ȡ��ɴ���
+ * @brief   OTA 数据读取完成回调
  *
- * @param   index   - OTA ͨ�����
+ * @param   index   - OTA 通道索引
  *
  * @return  none
  */
@@ -2085,11 +2077,11 @@ void OTA_IAPReadDataComplete(unsigned char index)
 /*********************************************************************
  * @fn      OTA_IAPWriteData
  *
- * @brief   OTA ͨ�����ݽ�����ɴ���
+ * @brief   OTA 通道数据接收完成回调
  *
- * @param   index   - OTA ͨ�����
- * @param   p_data  - д�������
- * @param   w_len   - д��ĳ���
+ * @param   index   - OTA 通道索引
+ * @param   p_data  - 写入数据
+ * @param   w_len   - 写入的长度
  *
  * @return  none
  */
@@ -2104,9 +2096,11 @@ void OTA_IAPWriteData(unsigned char index, unsigned char *p_data, unsigned char 
     Rec_OTA_IAP_DataDeal();
 }
 
+/*===========================================================================
+ * Notify 包装（BLE GATT 通知发送）
+ *===========================================================================*/
 
-
-
+/* OTA Char2 通知（BYD OTA 响应通道） */
 static void OTA_Char2Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -2143,6 +2137,7 @@ static void OTA_Char2Notify(uint8_t *pValue, uint16_t len)
         PRINT("BYD OTA CHAR2 GATT_bm_alloc fail len=%u\n", (unsigned)len);
 }
 
+/* OTA Char3 通知（WCH 原厂 OTA 响应通道） */
 static void OTA_Char3Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -2163,71 +2158,7 @@ static void OTA_Char3Notify(uint8_t *pValue, uint16_t len)
     }
 }
 
-static void OTA_Char4Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if(len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        if(OTA_Notify_CHAR4(peripheralConnList.connHandle, &noti) != SUCCESS)
-        {
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
-    }
-}
-
-static void EVENT_Char1Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    uint16_t effMtu = ATT_MTU_SIZE;
-    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
-       peripheralConnList.connHandle != INVALID_CONNHANDLE)
-    {
-        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
-        if(m >= ATT_MTU_SIZE)
-            effMtu = m;
-    }
-    else if(peripheralMTU >= ATT_MTU_SIZE)
-        effMtu = peripheralMTU;
-
-    if(len > (effMtu - 3u))
-    {
-        static uint8_t s_drop_div = 0;
-        if((s_drop_div++ & 0x0Fu) == 0u)
-        {
-            PRINT("EVENT_Char1Notify drop: len=%u > max_write=%u (mtu=%u)\n",
-                  (unsigned)len,
-                  (unsigned)(effMtu - 3u),
-                  (unsigned)effMtu);
-        }
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        if(EVENT_Notify_CHAR1(peripheralConnList.connHandle, &noti) != SUCCESS)
-        {
-            PRINT("EVENT CHAR1 notify send fail len=%u conn=0x%04X\n",
-                  (unsigned)len, (unsigned)peripheralConnList.connHandle);
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
-        else
-        {
-            PRINT("EVENT CHAR1 notify ok len=%u conn=0x%04X\n",
-                  (unsigned)len, (unsigned)peripheralConnList.connHandle);
-        }
-    }
-}
-
+/* EVENT Char3 通知（加密触摸事件上报通道） */
 static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -2279,30 +2210,17 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
             {
                 PRINT("FINAL AUTH_RESP_TX: OK len=%u conn=0x%04X\n",
                       (unsigned)len, (unsigned)peripheralConnList.connHandle);
-                /* Post-handshake: request connection parameter update now that crypto is done.
-                 * This avoids blePending during long ECDH/ECDSA operations. */
-                // {
-                //     bStatus_t upd_rs;
-                //     PRINT("BLE PARAM: post-handshake requesting update (target timeout=%u)\n",
-                //           (unsigned)DEFAULT_DESIRED_CONN_TIMEOUT);
-                //     upd_rs = GAPRole_PeripheralConnParamUpdateReq(peripheralConnList.connHandle,
-                //                                                   DEFAULT_DESIRED_MIN_CONN_INTERVAL,
-                //                                                   DEFAULT_DESIRED_MAX_CONN_INTERVAL,
-                //                                                   DEFAULT_DESIRED_SLAVE_LATENCY,
-                //                                                   DEFAULT_DESIRED_CONN_TIMEOUT,
-                //                                                   Peripheral_TaskID);
-                //     PRINT("BLE PARAM: post-handshake update rs=0x%02X\n", (unsigned)upd_rs);
-                // }
             }
         }
     }
     else
     {
-        PRINT("EVENT CHAR1 GATT_bm_alloc fail len=%u conn=0x%04X\n",
+        PRINT("EVENT CHAR3 GATT_bm_alloc fail len=%u conn=0x%04X\n",
               (unsigned)len, (unsigned)peripheralConnList.connHandle);
     }
 }
 
+/* MODEGROUP1 Char1 通知（车机名称同步） */
 static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -2324,243 +2242,7 @@ static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len)
 
 }
 
-static void MODEGROUP1_Char5Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        {
-            bStatus_t st = MODEGROUP1_Notify_CHAR5(peripheralConnList.connHandle, &noti);
-            if(st != SUCCESS)
-            {
-                PRINT("MODEGROUP1 notify CHAR5 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
-                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-            }
-            else
-            {
-                PRINT("MODEGROUP1 notify CHAR5 ok: v=%u\n", (unsigned)pValue[0]);
-            }
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char7Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        {
-            bStatus_t st = MODEGROUP1_Notify_CHAR7(peripheralConnList.connHandle, &noti);
-            if(st != SUCCESS)
-            {
-                PRINT("MODEGROUP1 notify CHAR7 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
-                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-            }
-            else
-            {
-                PRINT("MODEGROUP1 notify CHAR7 ok: v=%u\n", (unsigned)pValue[0]);
-            }
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char9Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        {
-            bStatus_t st = MODEGROUP1_Notify_CHAR9(peripheralConnList.connHandle, &noti);
-            if(st != SUCCESS)
-            {
-                PRINT("MODEGROUP1 notify CHAR9 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
-                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-            }
-            else
-            {
-                PRINT("MODEGROUP1 notify CHAR9 ok: v=%u\n", (unsigned)pValue[0]);
-            }
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char11Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        {
-            bStatus_t st = MODEGROUP1_Notify_CHAR11(peripheralConnList.connHandle, &noti);
-            if(st != SUCCESS)
-            {
-                PRINT("MODEGROUP1 notify CHAR11 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
-                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-            }
-            else
-            {
-                PRINT("MODEGROUP1 notify CHAR11 ok: %.18s\n", (char *)pValue);
-            }
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char13Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        {
-            bStatus_t st = MODEGROUP1_Notify_CHAR13(peripheralConnList.connHandle, &noti);
-            if(st != SUCCESS)
-            {
-                PRINT("MODEGROUP1 notify CHAR13 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
-                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-            }
-            else
-            {
-                PRINT("MODEGROUP1 notify CHAR13 ok: v=%u\n", (unsigned)pValue[0]);
-            }
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char15Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        {
-            bStatus_t st = MODEGROUP1_Notify_CHAR15(peripheralConnList.connHandle, &noti);
-            if(st != SUCCESS)
-            {
-                PRINT("MODEGROUP1 notify CHAR15 failed: st=0x%02X len=%u\n", (unsigned)st, (unsigned)len);
-                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-            }
-            else
-            {
-                PRINT("MODEGROUP1 notify CHAR15 ok: v=%u\n", (unsigned)pValue[0]);
-            }
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char17Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        if(MODEGROUP1_Notify_CHAR17(peripheralConnList.connHandle, &noti) != SUCCESS)
-        {
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char19Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        if(MODEGROUP1_Notify_CHAR19(peripheralConnList.connHandle, &noti) != SUCCESS)
-        {
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
-    }
-
-}
-
-static void MODEGROUP1_Char20Notify(uint8_t *pValue, uint16_t len)
-{
-    attHandleValueNoti_t noti;
-    if (len > (peripheralMTU - 3))
-    {
-        PRINT("Too large noti\n");
-        return;
-    }
-    noti.len = len;
-    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
-    if(noti.pValue)
-    {
-        tmos_memcpy(noti.pValue, pValue, noti.len);
-        if(MODEGROUP1_Notify_CHAR20(peripheralConnList.connHandle, &noti) != SUCCESS)
-        {
-            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-        }
-    }
-}
-
-
+/* MODESTATE1 Char1 通知（虚拟按键状态） */
 static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -2583,6 +2265,7 @@ static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len)
 
 }
 
+/* MODESTATE1 Char3 通知（左右灯 State2 同步） */
 __attribute__((section(".highcode")))
 static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len)
 {
@@ -2629,6 +2312,10 @@ void Peripheral_SetOTAStatus(uint8_t status)
 {
     g_otaStatus = status;
 }
+
+/*===========================================================================
+ * GATT 写入回调（车机→设备的特征值写入处理）
+ *===========================================================================*/
 
 /*********************************************************************
  * @fn      OTAChangeCB
@@ -2772,8 +2459,7 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                       (unsigned)(len > 2u ? newValue[2] : 0u));
             }
             
-            // 处理触摸事件
-            // TODO: 根据具体的事件类型实现相应的功能
+            /* 触摸事件由 Peripheral_ReportTouchEvent() 独立处理，此处仅日志 */
             break;
         }
         default:
@@ -2788,6 +2474,7 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
  *   解码后取各码点低 8 位作为 RGB 字节。
  * len==9 时仍按原始二进制兼容旧行为。
  */
+/* hex 字符转 4 位数值（'0'-'9' → 0-9, 'a'-'f' → 10-15, 其他返回 0xFF） */
 static uint8_t char11_hex_nibble(uint8_t c)
 {
     if (c >= '0' && c <= '9')
@@ -2799,6 +2486,7 @@ static uint8_t char11_hex_nibble(uint8_t c)
     return 0xFF;
 }
 
+/* 16 字节 State2 载荷的 CRC16-Modbus 校验 */
 static uint16_t sync_crc16_payload16(const uint8_t *data16)
 {
     uint16_t crc = 0xFFFF;
@@ -2817,17 +2505,20 @@ static uint16_t sync_crc16_payload16(const uint8_t *data16)
     return crc;
 }
 
+/* 大端读取 uint16 */
 static uint16_t read_be16_u8(const uint8_t *p)
 {
     return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
 }
 
+/* 大端写入 uint16 */
 static void write_be16_u8(uint8_t *p, uint16_t v)
 {
     p[0] = (uint8_t)(v >> 8);
     p[1] = (uint8_t)(v & 0xFFu);
 }
 
+/* 解析 State2 同步载荷（A9 CE 31 帧 → 16 字节 payload） */
 static uint8_t parse_state2_sync_payload(const uint8_t *in, uint16_t len, uint8_t out16[16], uint8_t *seq, uint8_t *hadFrame)
 {
     if(len >= 30u &&
@@ -2865,6 +2556,7 @@ static uint8_t parse_state2_sync_payload(const uint8_t *in, uint16_t len, uint8_
     return 0u;
 }
 
+/* 构建 State2 同步响应帧（flag=0x02） */
 __attribute__((section(".highcode")))
 static uint16_t build_state2_sync_response_frame(uint8_t *out, uint8_t seq, const uint8_t payload16[16])
 {
@@ -2884,6 +2576,7 @@ static uint16_t build_state2_sync_response_frame(uint8_t *out, uint8_t seq, cons
     return 30u;
 }
 
+/* 构建 State2 同步帧（可指定 flag：0x00=连接, 0x01=参数变化） */
 static uint16_t build_state2_sync_frame(uint8_t *out, uint8_t seq, uint8_t flag, const uint8_t payload16[16])
 {
     uint16_t n = build_state2_sync_response_frame(out, seq, payload16);
@@ -2891,6 +2584,7 @@ static uint16_t build_state2_sync_frame(uint8_t *out, uint8_t seq, uint8_t flag,
     return n;
 }
 
+/* 调试用 hex dump（限制输出长度） */
 static void dump_hex_prefix(const char *tag, const uint8_t *buf, uint16_t len, uint16_t maxDump)
 {
     uint16_t i;
@@ -2902,6 +2596,10 @@ static void dump_hex_prefix(const char *tag, const uint8_t *buf, uint16_t len, u
         PRINT(" ...");
     PRINT("\n");
 }
+
+/*===========================================================================
+ * State2 同步 + Echo 调度 + 参数全量同步
+ *===========================================================================*/
 
 /* Maintain 0x0018 readback cache even if connect-time notify is disabled. */
 static void refresh_state2_read_cache(uint8_t flag)
@@ -2969,6 +2667,7 @@ static uint16_t modegroup1_build_notify_from_read_contract(uint8_t which, uint8_
 }
 
 __attribute__((section(".highcode")))
+/* 调度延迟 DataFlash 保存（250ms 冷却合并） */
 static void schedule_deferred_save(void)
 {
     g_stateSaveDeferredPending = 1u;
@@ -2980,6 +2679,7 @@ static void schedule_deferred_save(void)
 }
 
 __attribute__((section(".highcode")))
+/* 调度 Char 回显通知（TMOS 0-delay 异步发送，避免 blePending） */
 static void schedule_char_echo(uint8_t which, const uint8_t *data, uint8_t len)
 {
     if(len > CHAR_ECHO_MAX_LEN)
@@ -3002,6 +2702,7 @@ static void schedule_char_echo(uint8_t which, const uint8_t *data, uint8_t len)
 }
 
 __attribute__((section(".highcode")))
+/* 按 which 分发 MODEGROUP1 通知到对应 CHAR 的 Profile 层 Notify 函数 */
 static bStatus_t modegroup1_notify_by_which(uint8_t which, uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
@@ -3042,6 +2743,7 @@ static bStatus_t modegroup1_notify_by_which(uint8_t which, uint8_t *pValue, uint
     return st;
 }
 
+/* 扇出通知队列单步调度（逐个发送，带重试） */
 static void modegroup1_fanout_notify_step(void)
 {
     modegroup1_fanout_item_t *it;
@@ -3095,6 +2797,7 @@ static void modegroup1_fanout_notify_step(void)
     tmos_start_task(Peripheral_TaskID, MODEGROUP1_FANOUT_NOTIFY_EVT, MODEGROUP1_FANOUT_NOTIFY_GAP_MS);
 }
 
+/* 从运行时状态填充 16 字节 State2 载荷 */
 __attribute__((section(".highcode")))
 static void fill_state2_payload_from_runtime(uint8_t out16[16])
 {
@@ -3116,6 +2819,7 @@ static void fill_state2_payload_from_runtime(uint8_t out16[16])
     out16[15] = frame.payload.grad_end_rgb[2];
 }
 
+/* 发送 State2 同步快照（连接/参数变化/响应） */
 __attribute__((section(".highcode")))
 static void notify_state2_sync_snapshot(uint8_t flag)
 {
@@ -3186,6 +2890,7 @@ static void notify_state2_sync_snapshot(uint8_t flag)
  * - 0x0013 MODEGROUP1_CHAR13 : 自动亮度开关
  * - 0x0014 MODEGROUP1_CHAR15 : 手动亮度值（0~100）
  */
+/* 全量同步所有 MODEGROUP1 参数（扇出通知） */
 static void notify_modegroup1_sync_params_all(void)
 {
 #if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
@@ -3292,19 +2997,11 @@ static void notify_modegroup1_sync_params_all(void)
 #endif
 }
 
-/* 新需求：在以下场景都要“State2 全量 + 6个特性”一起 notify
- * 1) 连接建立（flag=0x00）
- * 2) 任一同步参数变化（flag=0x01）
- * 3) 对端同步写入处理完成/响应（flag=0x02，seq 对齐在回包里）
- */
-static void notify_state2_and_params(uint8_t flag)
-{
-    if(flag == 0x01u)
-        ModeControl_SaveState();
-    notify_state2_sync_snapshot(flag);
-    notify_modegroup1_sync_params_all();
-}
+/*===========================================================================
+ * Char11 颜色解析（hex/UTF-8/二进制多格式兼容）
+ *===========================================================================*/
 
+/* 尝试解析 hexN 字符串（如 "FF00AA" → 3 字节） */
 static int char11_try_parse_hexN(const uint8_t *p, uint8_t hex_len, uint8_t *out, uint8_t out_len)
 {
     uint8_t i;
@@ -3323,6 +3020,7 @@ static int char11_try_parse_hexN(const uint8_t *p, uint8_t hex_len, uint8_t *out
     return 0;
 }
 
+/* UTF-8 解码下一个码点（返回字节数，0=结束，-1=错误） */
 static int char11_utf8_decode_next(const uint8_t *buf, uint16_t len, uint16_t *pos, uint32_t *cp)
 {
     uint16_t i = *pos;
@@ -3389,6 +3087,7 @@ static int char11_utf8_decode_next(const uint8_t *buf, uint16_t len, uint16_t *p
     return -1;
 }
 
+/* 尝试解析 18 字节 UTF-8 颜色（9 个码点 → 9 字节 RGB） */
 static int char11_try_parse_utf8_18(const uint8_t *p, uint8_t out[9])
 {
     uint16_t pos = 0;
@@ -3519,6 +3218,7 @@ static int char11_parse_color_payload(const uint8_t *p, uint16_t len, uint8_t ou
     return -1;
 }
 
+/* 9 字节 RGB 编码为 18 字符 hex 字符串 */
 static void char11_encode_hex18(const uint8_t in9[9], uint8_t out18[18])
 {
     static const uint8_t hex_lut[16] = "0123456789abcdef";
@@ -3530,6 +3230,10 @@ static void char11_encode_hex18(const uint8_t in9[9], uint8_t out18[18])
         out18[(uint8_t)(i * 2u + 1u)] = hex_lut[(uint8_t)(in9[i] & 0x0Fu)];
     }
 }
+
+/*===========================================================================
+ * GATT Change 回调实现（车机写入处理核心逻辑）
+ *===========================================================================*/
 
 static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 {
@@ -3806,12 +3510,10 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             
             if(action == 1)
             {
-                //ModeControl_SetPower(TRUE);
                  frame.payload.sleep_switch =1;
             }
             else
             {
-                //ModeControl_SetPower(FALSE);
                  frame.payload.sleep_switch =0;
             }
             
@@ -3933,9 +3635,6 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 char11_encode_hex18(rgb9, MODEGROUP1Char11);
             }
 
-            // 左右灯同步：车机一次下发全量状态（颜色、亮度、模式等）
-            // 当前按 payload 映射到 frame 后，再统一执行同步
-            //ModeControl_SyncSettings(newValue, len);
             PRINT("[DBG] State2 RX: mode=%u custom=[%02X%02X%02X] grad=[%02X%02X%02X]->[%02X%02X%02X]\n",
                   (unsigned)syncPayload[1],
                   syncPayload[7], syncPayload[8], syncPayload[9],
@@ -3974,20 +3673,7 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         default:
             // should not reach here!
             break;
-    }   
-}
-
-/*********************************************************************
- * @fn      Peripheral_OTAComplete
- *
- * @brief   OTA完成后的状态重置
- *
- * @return  none
- */
-void Peripheral_OTAComplete(void)
-{
-    VerifyStatus = 0;
-    PRINT("OTA Complete, status reset\n");
+    }
 }
 
 /*********************************************************************

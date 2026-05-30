@@ -56,7 +56,7 @@ typedef enum {
 
 typedef struct {
     // 基础控制
-    uint8_t sleep_switch;       // 0=关闭休眠 1=开启休眠
+    uint8_t sleep_switch;       // 0=休眠（关灯） 1=唤醒（亮灯）
     LightEffect color_mode;         // 颜色方式 1-7
     AmbientLightMode run_mode;  // 运行模式 1-3
     uint8_t light_dir;          // 光效方向(仅拾音) 1-4

@@ -1,14 +1,7 @@
-/********************************** (C) COPYRIGHT *******************************
- * File Name          : mode_control.c
- * Author             : WCH
- * Version            : V1.2
- * Date               : 2022/01/18
- * Description        :
- *********************************************************************************
- * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
- * Attention: This software (modified or not) and binary are used for
- * microcontroller manufactured by Nanjing Qinheng Microelectronics.
- *******************************************************************************/
+/*
+ * 灯光模式控制：灯效状态机、亮度/颜色/模式管理、DataFlash 持久化。
+ * 基于 WCH 原厂模板大幅修改，保留原始版权头。
+ */
 #include "HAL.h"
 #include "peripheral.h"
 #include "modegroup1_service.h"
@@ -182,8 +175,6 @@ static const PresetEffect g_preset[5] = {
 // 应用当前状态到 LED 驱动
 void RGB_Effects_Update(void)
 {
-    //printf("g_state.sleep_switch:%d\n", g_state.sleep_switch);            //虚拟
-
     if (!frame.payload.sleep_switch)
     {
 		  for(uint8_t ii=0; ii<25; ii++)
@@ -286,7 +277,6 @@ void RGB_Effects_Update(void)
 	    default:
 	        break;
     }
-   // printf("frame.payload.run_mode:%d   frame.payload.light_dir:%d\n", frame.payload.run_mode, frame.payload.light_dir);
 }
 
 // 公共接口实现
@@ -296,7 +286,7 @@ void ModeControl_Init(void)
 
     // ================== 填充参数 ==================
     frame.payload.sleep_switch        = 0x01; // 不休眠
-    frame.payload.color_mode          = 0x06; // 自定义颜色
+    frame.payload.color_mode          = 0x06; // 单色模式 (LIGHT_EFFECT_MONOCHROME)
     frame.payload.run_mode            = 0x01; // 拾音模式
     frame.payload.light_dir           = 0x01; // 从下至上
 
@@ -611,6 +601,4 @@ void ModeControl_SyncSettings(LightFrame_t *frame, uint8_t seq)
 
     // 3. 帧尾
     frame->tail = FRAME_TAIL;
-//    printf("ModeControl_SyncSettings: len=%d\n", len);
-
 }

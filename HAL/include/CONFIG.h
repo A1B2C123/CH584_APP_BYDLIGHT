@@ -1,9 +1,10 @@
 ﻿/********************************** (C) COPYRIGHT *******************************
  * File Name          : CONFIG.h
  * Author             : WCH
+ * Hook test line
  * Version            : V1.2
  * Date               : 2022/01/18
- * Description        : 配置说明及默认值，建议在工程配置里的预处理中修改当前值
+ * Description        : BYD 氛围灯配置文件（BLE参数、RGB时序、加密协议、触摸、音频、温度保护）
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
  * Attention: This software (modified or not) and binary are used for 
@@ -14,7 +15,7 @@
 #ifndef __CONFIG_H
 #define __CONFIG_H
 
-#define CHIP_ID								ID_CH584
+#define CHIP_ID								ID_CH584  /* 目标芯片型号，与CH585SFR.h寄存器定义兼容 */
 
 #ifdef CH58xBLE_ROM
 #include "CH58xBLE_ROM.h"
@@ -309,6 +310,7 @@ typedef  enum{
 #define BYD_FEATURE_TOUCH_BAR_ENABLE        1
 #endif
 
+/* 使能麦克风拾音功能：1=开启拾音模式 0=关闭 */
 #ifndef BYD_FEATURE_MIC_ENABLE
 #define BYD_FEATURE_MIC_ENABLE              1
 #endif
@@ -496,7 +498,7 @@ typedef  enum{
 
 /* 麦克风拾音灵敏度（软件增益）：
  * average = baseline + (average - baseline) * gain
- * 默认 30
+ * 默认 100
  * 建议范围：1~100
  */
 #ifndef BYD_MIC_EFFECT_GAIN

@@ -7,7 +7,7 @@ __attribute__((aligned(4))) u8 	freq_band_num;
 __attribute__((aligned(4))) u8  CurrentID_H;
 __attribute__((aligned(4))) u8  CurrentID_L;    
 __attribute__((aligned(4))) u8 	Pair_ID;    
-__attribute__((aligned(4))) u8  Save_Sw;  //»»²»Í¬µÄÈí¼ş
+__attribute__((aligned(4))) u8  Save_Sw;  // ä¿å­˜å¼€å…³æ ‡å¿—
 }Access_data_t;
 
 #define FREQ_ACCESS_ADDR 	(140*1024)

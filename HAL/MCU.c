@@ -203,9 +203,10 @@ void CH58x_BLEInit(void)
     }
     if(cfg.TxPower & (1<<7))
     {
+        /* 高功率模式：配置RF发射功率和校准参数（参考CH584 TRM） */
         sys_safe_access_enable();
-        *( PUINT32V)(0x40001048) |= (6<<6);
-        *( PUINT32V)(0x40001020) |= (2<<19);
+        *( PUINT32V)(0x40001048) |= (6<<6);  /* BLE TX功率补偿寄存器 */
+        *( PUINT32V)(0x40001020) |= (2<<19);  /* RF校准寄存器 */
         sys_safe_access_disable();
 
     }
@@ -325,7 +326,7 @@ void HAL_Init()
     HAL_KeyInit();
 #endif
 #if(defined BLE_CALIBRATION_ENABLE) && (BLE_CALIBRATION_ENABLE == TRUE)
-    tmos_start_task(halTaskID, HAL_REG_INIT_EVENT, 800); // 添加校准任务，500ms启动，单次校准耗时小于10ms
+    tmos_start_task(halTaskID, HAL_REG_INIT_EVENT, 800); // 800 ticks × 0.625ms = 500ms 后启动首次校准（耗时<10ms）
 #endif
 #if (BYD_FEATURE_TOUCH_BAR_ENABLE)
     tmos_start_task( halTaskID, HAL_TEST_EVENT, 1600 );    // 添加一个测试任务

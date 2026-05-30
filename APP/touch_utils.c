@@ -26,10 +26,12 @@ uint16_t touch_crc16_modbus(const uint8_t *data, uint16_t len)
                 crc >>= 1;
         }
     }
-    /* DEBUG: dump CRC input bytes so we can compare against protocol document. */
+#if (BYD_TOUCH_PLAINTEXT_RAW)
+    /* DEBUG: dump CRC input bytes for protocol debugging */
     PRINT("CRC16 input: len=%u data=", (unsigned)len);
     for(i = 0; i < len; i++) PRINT(" %02X", data[i]);
     PRINT(" => crc=0x%04X\n", (unsigned)crc);
+#endif
     return crc;
 }
 

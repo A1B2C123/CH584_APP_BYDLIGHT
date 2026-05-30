@@ -3,7 +3,7 @@
  * Author             : WCH
  * Version            : V1.0
  * Date               : 2016/05/05
- * Description        :
+ * Description        : HAL 硬件抽象层（GPIO、LED、按键、RGB驱动）
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
  * Attention: This software (modified or not) and binary are used for
@@ -32,9 +32,9 @@ extern "C" {
 
 typedef struct _SETRGBCOLOR_
 {
-	uint8_t		SET_R_Color;	//AudioCore????mute
-	uint8_t	 	SET_G_Color;	//Source???????step??С?????32
-	uint8_t	 	SET_B_Color;		//Sink???????step??С?????32
+	uint8_t		SET_R_Color;	// 红色分量 0~255
+	uint8_t	 	SET_G_Color;	// 绿色分量 0~255
+	uint8_t	 	SET_B_Color;	// 蓝色分量 0~255
 
 }SETRGBCOLOR;
 

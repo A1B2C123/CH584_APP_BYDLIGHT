@@ -73,14 +73,8 @@ extern void Peripheral_ReportTouchEvent(uint8_t eventType, uint8_t eventValue);
 // 设置触摸滑动条数据
 extern void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps);
 
-// 设置亮度值
-extern void Peripheral_SetBrightness(uint8_t brightness);
-
 // 设置OTA状态
 extern void Peripheral_SetOTAStatus(uint8_t status);
-
-// OTA完成后的状态重置
-extern void Peripheral_OTAComplete(void);
 
 /*********************************************************************
 *********************************************************************/

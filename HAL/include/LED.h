@@ -22,7 +22,7 @@ extern "C" {
  * CONSTANTS
  */
 #define HAL_LED_POLLING_VALUE    		10
-#define CH59X_RGB_Brightness                0.6
+#define CH59X_RGB_Brightness                0.6  /* 已废弃，使用全局变量 RGB_Brightness */
 /* BYD RGB MCU(1).pdf net mapping:
  * DET        -> PA4(A0)
  * RGB DI     -> PA5
@@ -36,17 +36,10 @@ extern "C" {
 #define CH59X_MIC_IN_PIN                     GPIO_Pin_15
 #define CH59X_MIC_IN_CH                      5
 /* LEDS - The LED number is the same as the bit position */
-//白色：rgb(255,255,255)
-//黑色：rgb(0,0,0)
-//红色：rgb(255,0,0)
-//绿色：rgb(0,255,0)
-//蓝色：rgb(0,0,255)
-//青色：rgb(0,255,255)
-//紫色：rgb(255,0,255)
-/* 连接一个LED用于监控演示程序的进度,低电平LED亮 */
+/* 颜色宏为 GRB 格式，50%亮度（0x80），例如 RGB_RED = GRB(0x00,0x80,0x00) */
 
-#define RGB_WHITE    	0x808080    //0x000008 bule   0x080808 white    GRB
-#define RGB_ORANGE    0x800000		//0x080800
+#define RGB_WHITE    	0x808080    // GRB: G=0x80, R=0x80, B=0x80 即50%白
+#define RGB_ORANGE    0x800000		// GRB: G=0x80, R=0x00, B=0x00
 #define RGB_RED    		0x800000
 #define RGB_BLUE    	0x000080
 #define RGB_GREEN    	0x008000
@@ -58,14 +51,6 @@ extern "C" {
 #define RGB_Sienna3    	0xCD6839
 #define RGB_RosyBrown1  0xFFC0CB
 
-
-//#define SHOW_RGB_COLOR   RGB_BLUE
-
-//#define HAL_LED_OFF_RED()     GPIOA_SetBits(GPIO_Pin_15)
-//#define HAL_LED_OFF_WHITE()		GPIOA_SetBits(GPIO_Pin_14)
-//
-//#define HAL_LED_ON_RED()      GPIOA_ResetBits(GPIO_Pin_15)
-//#define HAL_LED_ON_WHITE()		GPIOA_ResetBits(GPIO_Pin_14)
 
 /**
  * @brief   Initialize LED Service.
