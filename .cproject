@@ -130,9 +130,6 @@
                   <listOptionValue builtIn="false" value="&quot;${workspace_loc:/${ProjName}/Ld}&quot;"/>
                   <listOptionValue builtIn="false" value="&quot;${workspace_loc:/${ProjName}/LIB}&quot;"/>
                   <listOptionValue builtIn="false" value="&quot;${workspace_loc:/${ProjName}/RVMSIS}&quot;"/>
-                  <listOptionValue builtIn="false" value="&quot;${workspace_loc:/${ProjName}/ThirdParty/mbedtls/mbedtls-3.6.6/include}&quot;"/>
-                  <listOptionValue builtIn="false" value="&quot;${workspace_loc:/${ProjName}/ThirdParty/mbedtls/mbedtls-3.6.6/library}&quot;"/>
-                  <listOptionValue builtIn="false" value="&quot;${workspace_loc:/${ProjName}/ThirdParty/mbedtls/port}&quot;"/>
                   <listOptionValue builtIn="false" value="&quot;${workspace_loc:/${ProjName}/Enc}&quot;"/>
                 </option>
                 <option IS_BUILTIN_EMPTY="false" IS_VALUE_EMPTY="false" id="ilg.gnumcueclipse.managedbuild.cross.riscv.option.c.compiler.include.systempaths.2011720354" superClass="ilg.gnumcueclipse.managedbuild.cross.riscv.option.c.compiler.include.systempaths" useByScannerDiscovery="true" valueType="includePath"/>
@@ -288,7 +285,7 @@
             </toolChain>
           </folderInfo>
           <sourceEntries>
-            <entry excluding="Profile/modegroup2_service.c|StdPeriphDriver/CH58x_usbdev.c|StdPeriphDriver/CH58x_usbhostClass.c|StdPeriphDriver/CH58x_usbhostBase.c|StdPeriphDriver/CH58x_lcd.c|StdPeriphDriver/CH58x_pwm.c|StdPeriphDriver/CH58x_spi0.c|StdPeriphDriver/CH58x_spi1.c|StdPeriphDriver/CH58x_timer1.c|StdPeriphDriver/CH58x_timer2.c|StdPeriphDriver/CH58x_timer3.c|StdPeriphDriver/CH58x_uart2.c|StdPeriphDriver/CH58x_uart3.c|ThirdParty/mbedtls/mbedtls-3.6.6/tests|ThirdParty/mbedtls/mbedtls-3.6.6/tests/*|ThirdParty/mbedtls/mbedtls-3.6.6/tests/**/*|ThirdParty/mbedtls/mbedtls-3.6.6/programs|ThirdParty/mbedtls/mbedtls-3.6.6/programs/*|ThirdParty/mbedtls/mbedtls-3.6.6/programs/**/*|ThirdParty/mbedtls/mbedtls-3.6.6/framework|ThirdParty/mbedtls/mbedtls-3.6.6/framework/*|ThirdParty/mbedtls/mbedtls-3.6.6/framework/**/*|ThirdParty/mbedtls/mbedtls-3.6.6/3rdparty|ThirdParty/mbedtls/mbedtls-3.6.6/3rdparty/*|ThirdParty/mbedtls/mbedtls-3.6.6/3rdparty/**/*" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name=""/>
+            <entry excluding="StdPeriphDriver/CH58x_usbdev.c|StdPeriphDriver/CH58x_usbhostClass.c|StdPeriphDriver/CH58x_usbhostBase.c|StdPeriphDriver/CH58x_lcd.c|StdPeriphDriver/CH58x_pwm.c|StdPeriphDriver/CH58x_spi0.c|StdPeriphDriver/CH58x_spi1.c|StdPeriphDriver/CH58x_timer1.c|StdPeriphDriver/CH58x_timer2.c|StdPeriphDriver/CH58x_timer3.c|StdPeriphDriver/CH58x_uart2.c|StdPeriphDriver/CH58x_uart3.c" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name=""/>
           </sourceEntries>
         </configuration>
       </storageModule>
