@@ -55,7 +55,7 @@ Firmware version: `1.5.7.20260529`.
 - **IDE**: MounRiver Studio 2.4.0 (Eclipse CDT derivative). The generated Makefile lives at `obj/makefile`. MRS invokes `riscv-wch-elf-gcc` (RISC-V GCC for WCH).
 - **Toolchain**: `riscv-wch-elf-gcc -march=rv32imc_zba_zbb_zbc_zbs_xw -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -mno-save-restore -Os -std=gnu99`
 - **Defines**: `-DDEBUG=1 -DBLE_BUFF_MAX_LEN=512 -DCH58xBLE_ROM=1 -DLIB_FLASH_BASE_ADDRESSS=0x00040000`
-- **Include paths**: `Startup/`, `APP/include/`, `Profile/include/`, `StdPeriphDriver/inc/`, `HAL/include/`, `Ld/`, `LIB/`, `RVMSIS/`, `ThirdParty/mbedtls/mbedtls-3.6.6/include`, `ThirdParty/mbedtls/mbedtls-3.6.6/library`, `ThirdParty/mbedtls/port`, `Enc/`
+- **Include paths**: `Startup/`, `APP/include/`, `Profile/include/`, `StdPeriphDriver/inc/`, `HAL/include/`, `Ld/`, `LIB/`, `RVMSIS/`, `Enc/`
 - **Link**: `riscv-wch-elf-gcc ... -L"obj" -Wl,--print-memory-usage,--gc-sections` → `BackupUpgrade_OTA.elf` → `BackupUpgrade_OTA.hex`
 - **Libraries**: `-lISP585 -lm`
 - **Outputs in `obj/`**: `.elf`, `.hex`, `.lst` (disassembly), `.map` (memory layout)
@@ -231,7 +231,6 @@ Total RAM used: ~28KB / 76KB (37%). Stack space: ~48KB.
 | `LIB/` | Precompiled BLE stack (`libCH58xBLE.a` + `CH584BLE_ROMx.hex`) + RISC-V asm (`P256_ECDH_RISCV.S`) |
 | `StdPeriphDriver/` | WCH CH58x peripheral driver library |
 | `Startup/` | RISC-V startup assembly (`startup_CH585.S`) |
-| `ThirdParty/mbedtls/` | mbedTLS 3.6.6 (disabled via `BYD_TOUCH_MBEDTLS_ENABLE=0`) |
 | `Hardware/` | 参考文档：原理图、协议规范PDF、BLE连接图、芯片datasheet |
 | `Hardware/pdf_cache/` | PDF提取后的.md缓存文件，避免重复读取PDF |
 | `tools/` | PC端测试工具：BLE加密握手、协议帧生成、LED时序计算、状态机模拟 |
@@ -342,7 +341,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
   - **增量缩放**：SLIDE的V值从半步增量缩放到1-5范围（(abs_diff+1)/2, clamp [1,5]）
   - **cross-slide跨按压滑动**：ST_RELEASE中松手后300ms内按到远处(>=5半步)触发SLIDE，`prev_had_slide` 阻止连续滑动间的误触发
   - **双击阈值收紧**：`adiff <= 1u`（同键区域），防止不同位置误判双击
-  - **SLIDE方向修正**：diff>0→slide_T=0x01(UP), diff<0→slide_T=0x00(DOWN)
+  - **SLIDE方向修正**：diff>0→slide_T=0x00(DOWN), diff<0→slide_T=0x01(UP)（fine_pos增大=物理下滑）
   - **timer溢出保护**：uint16_t上限clamp到65000，防止回绕误判
   - 幽灵双击修复：dclick_pending_release阻塞残余按压
 - **滑动重复触发/步数放大修复**：增量锚点 `last_slide_pos` 替代累计位移 `last_slide_step`
@@ -388,6 +387,10 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **车机模拟器UI子标签切换**：`onStateSync`收到`color_mode`变化时自动切换单色/渐变色子标签页
 - **主题模式多色静态渐变**：5个主题从静态2色渐变替换为设计图多色渐变（运动5色/浪漫5色/冥想4色/森林3色/奇幻4色），颜色值来自 `Hardware/预设颜色的效果图/`。`Effect_Wave()` 重写为纯整数多段线性插值
 - **车机模拟器 UI 回弹修复**：快速切换主题后点自定义会闪回主题。根因：BLE 写入队列竞态 + `onStateSync` 无条件覆盖 UI。方案：`_guardColorMode` 守卫机制，用户切换 tab/theme 后阻断不匹配的 State2 color_mode 更新，3秒超时自动清除
+- **SLIDE方向反转修复**：cross-slide 和 regular SLIDE 的方向赋值反了（fine_pos 增大=物理下滑，应为 T=0x07，实际报 T=0x06）。修复：diff>0→slide_T=0x00(DOWN)，diff<0→slide_T=0x01(UP)
+- **cross-slide 快速滑动阻断**：`prev_had_slide` 重置从 ST_DEBOUNCE 移到 ST_IDLE，快速滑动中间短暂松手不再误触发 cross-slide。新增 `last_slide_direction` 追踪上次 SLIDE 实际方向
+- **GitNexus 替代 graphify**：graphify 不解析 `#define`/`enum`/`typedef`，嵌入式项目核心概念缺失。GitNexus 用 tree-sitter 完整解析 C 预处理器，12,479 nodes vs graphify 的 1,713
+- **GitNexus 自动更新 hook**：PostToolUse hook 检测 Edit/Write 后索引是否过期，自动在独立进程中重建（5分钟防抖，不阻塞编辑）
 
 ### ECC 握手性能（.highcode 优化后）
 
@@ -401,10 +404,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
-- `HAL/Touch_Key/protocol.c`：滑动触摸条方案B v4（last_pos立即更新 + press_moved立即设置 + cross-slide prev_had_slide + 双击阈值收紧 + SLIDE方向修正）
-- `HAL/include/CONFIG.h`：RIGHT_SIDE 0→1→0（左灯）
-- `Profile/devinfo_service.c`：版本号 1.5.7.20260529
-- IDE/构建产物：`.cproject`、`BackupUpgrade_OTA.wvproj`、`.mrs/`、`obj/`、`car_sim_debug.log`
+- IDE/构建产物：`BackupUpgrade_OTA.wvproj`、`.mrs/`、`car_sim_debug.log`
 - 规划文件：`task_plan.md`、`findings.md`、`progress.md`
 - `APP/peripheral.c.tmp`：临时文件
 - `Hardware/预设颜色的效果图/`：设计参考图
@@ -421,7 +421,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v4（last_pos立即更新 + prev_had_slide + 双击阈值收紧），需编译烧录验证
+- **滑动触摸条硬件验证**：方案B v4（last_pos立即更新 + prev_had_slide + SLIDE方向修正 + cross-slide阻断），需编译烧录验证
 - **断连压力测试**：快速点击 20+ 次确认不再断连
 - **主题渐变效果硬件验证**：编译烧录确认 5 主题多色渐变显示正确
 
