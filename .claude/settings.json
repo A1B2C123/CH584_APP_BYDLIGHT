@@ -1,16 +1,6 @@
 {
   "hooks": {
     "PreToolUse": [],
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "cd \"D:\\AAA_DY\\my_project\\BYD_LED\\AAA_project_OK\\4.14\\4_27\\CH584_4_27_updata\\CH584_APP_BYDLIGHT_V00_SRC\" && python -m graphify update . 2>&1 | tail -3"
-          }
-        ]
-      }
-    ]
+    "PostToolUse": []
   }
 }
