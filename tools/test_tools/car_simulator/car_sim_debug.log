@@ -71207,3 +71207,1311 @@ AttributeError: 'Backend' object has no attribute 'loop'
 2026-05-29 12:13:16,542 closing session
 2026-05-29 12:13:17,789 Disconnecting from BLE device...
 2026-05-29 12:13:17,902 [R] Disconnected
+2026-06-01 10:07:07,081 Using proactor: IocpProactor
+2026-06-01 10:07:15,512 scan(L) called
+2026-06-01 10:07:15,516 scan(L) starting BleakScanner.discover...
+2026-06-01 10:07:15,735 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:15,759 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:15,830 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:15,833 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:15,838 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:15,841 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:07:15,842 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:15,846 Received 15:52:A6:68:A6:78: .
+2026-06-01 10:07:15,941 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:15,949 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:07:15,968 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:15,972 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:16,048 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:16,053 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:16,054 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:16,057 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:16,060 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:07:16,072 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:16,080 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:16,167 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:16,170 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:16,180 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:16,191 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:16,282 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:16,282 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:16,296 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:16,313 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:16,461 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:16,471 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 10:07:16,477 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:16,486 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:16,492 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:16,530 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:16,638 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:16,641 Received DC:04:5A:31:59:FB: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 10:07:16,642 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:16,658 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:16,665 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:16,771 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:16,791 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:16,874 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:16,890 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:16,893 Received 46:EC:77:1C:94:FC: .
+2026-06-01 10:07:16,998 Received 24:3F:AD:8B:82:6F: .
+2026-06-01 10:07:16,998 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:17,008 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:17,015 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:17,112 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:17,116 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:17,116 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:17,122 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:17,130 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:17,253 Received 15:52:A6:68:A6:78: .
+2026-06-01 10:07:17,256 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:17,257 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:17,361 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:17,464 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:17,469 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:17,475 Received DC:04:5A:31:59:FB: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 10:07:17,586 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:17,599 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:17,600 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:17,738 Received F1:22:33:0B:B0:01: .
+2026-06-01 10:07:17,744 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:17,746 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:17,751 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:17,752 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:17,754 Received 16:FF:06:17:41:33: .
+2026-06-01 10:07:17,830 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:17,836 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 10:07:17,850 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:17,953 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:17,972 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:17,975 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:18,067 Received 5E:42:BE:84:ED:50: .
+2026-06-01 10:07:18,073 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:18,076 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:18,078 Received 7E:91:9C:89:1D:2F: .
+2026-06-01 10:07:18,174 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:18,181 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:18,291 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:18,291 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:18,299 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:18,317 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:18,430 Received 03:26:8C:60:F2:6E: .
+2026-06-01 10:07:18,434 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:18,530 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:07:18,534 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:18,537 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:18,540 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:18,542 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:18,545 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:18,555 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:18,562 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:18,565 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:18,676 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:18,783 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:18,787 Received F1:22:33:61:92:58: .
+2026-06-01 10:07:18,802 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:18,899 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:18,905 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:19,012 Received 30:00:89:42:6B:31: ZXH_BA04_BA9B4200.
+2026-06-01 10:07:19,012 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:19,020 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:19,031 Received 7E:91:9C:89:1D:2F: .
+2026-06-01 10:07:19,121 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:19,138 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:19,141 Received 7E:91:9C:89:1D:2F: .
+2026-06-01 10:07:19,146 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:19,150 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:19,153 Received F1:22:33:11:BE:BD: .
+2026-06-01 10:07:19,157 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:19,160 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:19,241 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:19,244 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:19,270 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:19,358 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:19,360 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:19,384 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:19,398 Received F1:22:33:8F:07:35: .
+2026-06-01 10:07:19,404 Received F1:22:33:8F:07:35: AIMA-8F0735.
+2026-06-01 10:07:19,477 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:19,480 Received 06:AA:8A:B3:BC:A8: .
+2026-06-01 10:07:19,486 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:19,494 Received 46:EC:77:1C:94:FC: .
+2026-06-01 10:07:19,510 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:19,514 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:19,591 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:19,644 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:19,647 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:19,727 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:19,748 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:19,829 Received 24:3F:AD:8B:82:6F: .
+2026-06-01 10:07:19,853 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:07:19,956 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:19,979 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:19,984 Received 13:E7:72:66:C8:67: .
+2026-06-01 10:07:20,092 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:20,184 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:20,184 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:20,208 Received 5A:3E:F6:B3:B2:FF: .
+2026-06-01 10:07:20,214 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:20,219 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:20,226 Received DC:04:5A:31:59:FB: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 10:07:20,231 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:20,311 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:20,322 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 10:07:20,330 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:20,334 Received DC:04:5A:31:59:FB: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 10:07:20,337 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:20,434 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-06-01 10:07:20,435 Received 46:EC:77:1C:94:FC: .
+2026-06-01 10:07:20,440 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:20,446 Received DC:04:5A:31:59:FB: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 10:07:20,448 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:20,545 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:20,665 Received 13:08:9A:FB:98:CB: .
+2026-06-01 10:07:20,687 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:20,711 40 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 10:07:20,712 scan(L) found 40 devices
+2026-06-01 10:07:37,255 [L] [1] Connecting to DC:04:5A:31:59:B7...
+2026-06-01 10:07:37,460 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:07:37,461 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:07:37,467 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:37,471 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-06-01 10:07:37,478 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:37,481 Received 24:3F:AD:8B:82:6F: .
+2026-06-01 10:07:37,574 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:37,582 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:37,603 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:37,615 Received 06:AA:8A:B3:BC:A8: .
+2026-06-01 10:07:37,616 Received 03:26:8C:60:F2:6E: .
+2026-06-01 10:07:37,688 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 10:07:37,696 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:37,698 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:37,706 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:37,721 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:37,813 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:37,816 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:37,855 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:07:37,855 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:37,858 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:37,858 Received 6B:1F:20:72:D6:0A: .
+2026-06-01 10:07:37,943 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:37,986 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:37,988 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:38,051 Received F1:22:33:8F:07:35: .
+2026-06-01 10:07:38,059 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:38,060 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:38,204 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:38,214 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:38,216 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:07:38,216 21 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 10:07:38,216 Connecting to BLE device @ DC:04:5A:31:59:B7
+2026-06-01 10:07:38,309 getting services (service_cache_mode=None, cache_mode=None)...
+2026-06-01 10:07:39,124 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:b7, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-06-01 10:07:39,287 max_pdu_size_changed_handler: 508
+2026-06-01 10:07:40,605 scan(R) called
+2026-06-01 10:07:40,606 scan(R) starting BleakScanner.discover...
+2026-06-01 10:07:40,665 Received 5A:3E:F6:B3:B2:FF: .
+2026-06-01 10:07:40,669 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:40,672 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:40,675 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:40,765 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:40,784 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:40,787 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:41,011 Received 7E:91:9C:89:1D:2F: .
+2026-06-01 10:07:41,035 DC:04:5A:31:59:B7: services changed
+2026-06-01 10:07:41,039 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:41,041 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:41,235 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:41,237 Received 06:AA:8A:B3:BC:A8: .
+2026-06-01 10:07:41,252 Received 02:3C:99:E1:78:B6: .
+2026-06-01 10:07:41,270 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:41,273 Received DC:04:5A:31:59:FB: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 10:07:41,406 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:41,406 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:41,412 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:07:41,469 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:41,490 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:41,505 Received 15:52:A6:68:A6:78: .
+2026-06-01 10:07:41,516 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:41,520 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:07:41,597 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:41,600 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:07:41,603 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:41,609 Received F1:22:33:8F:98:50: .
+2026-06-01 10:07:41,616 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:41,711 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:41,741 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:41,852 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:41,858 Received 13:E7:72:66:C8:67: .
+2026-06-01 10:07:41,863 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:41,866 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:41,870 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:42,081 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:42,081 Received 6B:1F:20:72:D6:0A: .
+2026-06-01 10:07:42,089 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 10:07:42,097 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:42,104 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:42,195 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:07:42,212 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:42,297 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:42,302 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:42,308 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:42,335 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:42,339 Received 5A:3E:F6:B3:B2:FF: .
+2026-06-01 10:07:42,551 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:42,556 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:42,568 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:42,777 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:42,888 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:42,891 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:07:42,912 Received 6B:1F:20:72:D6:0A: .
+2026-06-01 10:07:42,917 Received 6B:1F:20:72:D6:0A: .
+2026-06-01 10:07:43,032 Received 02:3C:99:E1:78:B6: .
+2026-06-01 10:07:43,043 Received 6B:1F:20:72:D6:0A: .
+2026-06-01 10:07:43,122 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:43,147 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:43,159 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:43,246 Received 7E:5E:CB:B8:82:62: .
+2026-06-01 10:07:43,278 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:43,284 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:07:43,363 Received 03:26:8C:60:F2:6E: .
+2026-06-01 10:07:43,367 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:43,371 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:43,372 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:43,384 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:43,392 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:43,398 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:43,493 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:43,508 Received 15:52:A6:68:A6:78: .
+2026-06-01 10:07:43,603 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:43,606 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:07:43,621 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:43,673 [L] [2] Connected! MTU=508
+2026-06-01 10:07:43,725 Received 29:23:8A:B7:92:90: .
+2026-06-01 10:07:43,736 Received 24:3F:AD:8B:82:6F: .
+2026-06-01 10:07:43,748 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:43,748 Received E4:8E:DB:AE:F3:A6: .
+2026-06-01 10:07:43,990 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:43,992 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:44,080 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:44,082 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:44,084 Received 06:AA:8A:B3:BC:A8: .
+2026-06-01 10:07:44,098 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:44,100 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:44,191 Received F1:22:33:8F:98:50: .
+2026-06-01 10:07:44,199 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:44,202 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:44,213 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:44,270 [L] [3] Subscribed to CHAR3 notify
+2026-06-01 10:07:44,319 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:44,324 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:44,331 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:44,334 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:44,339 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:44,342 Received 09:1B:A8:20:56:3C: .
+2026-06-01 10:07:44,350 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:44,354 Received 4A:97:0A:30:8A:60: .
+2026-06-01 10:07:44,439 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:44,444 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:44,448 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:44,453 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:44,464 Received F1:22:33:11:BE:BD: .
+2026-06-01 10:07:44,559 Received 29:23:8A:B7:92:90: .
+2026-06-01 10:07:44,615 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:44,619 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:44,624 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:07:44,633 Received 64:8F:DB:AE:F3:A6: Xiaomi Buds 5 Pro Wi-Fi.
+2026-06-01 10:07:44,671 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:44,677 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:44,682 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:44,708 Received 7E:91:9C:89:1D:2F: .
+2026-06-01 10:07:44,783 [L] [4] Starting handshake...
+2026-06-01 10:07:44,800 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:44,800 Received 24:3F:AD:8B:82:6F: .
+2026-06-01 10:07:44,803 Received 4C:49:AA:CF:44:F4: .
+2026-06-01 10:07:44,822 Received 06:AA:8A:B3:BC:A8: .
+2026-06-01 10:07:44,827 Received F1:22:33:11:BE:BD: .
+2026-06-01 10:07:44,908 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:44,917 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:44,918 Received 31:6F:9D:90:1C:91: .
+2026-06-01 10:07:44,924 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:45,016 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:45,041 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:45,050 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:07:45,139 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:45,139 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:45,142 Received 02:3C:99:E1:78:B6: .
+2026-06-01 10:07:45,151 Received 5D:6F:43:11:4D:A8: .
+2026-06-01 10:07:45,159 Received F1:22:33:8F:98:50: .
+2026-06-01 10:07:45,179 Received 09:60:36:95:17:E9: .
+2026-06-01 10:07:45,184 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:45,270 Received 64:6B:70:45:E8:37: .
+2026-06-01 10:07:45,275 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:45,280 Received 48:B4:8A:74:15:1F: .
+2026-06-01 10:07:45,285 Received 04:39:3B:F1:F2:B8: .
+2026-06-01 10:07:45,373 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:07:45,395 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:45,404 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 10:07:45,420 Received 13:E7:72:66:C8:67: .
+2026-06-01 10:07:45,493 Received 05:90:09:07:F0:61: .
+2026-06-01 10:07:45,516 Received 0D:59:05:60:BA:C5: .
+2026-06-01 10:07:45,615 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:45,617 38 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 10:07:45,617 scan(R) found 38 devices
+2026-06-01 10:07:45,884 [L] [5] Handshake complete!
+2026-06-01 10:07:46,484 [L] [6] Subscribed to State2 notify
+2026-06-01 10:07:46,605 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:07:46,654 [R] [1] Connecting to DC:04:5A:31:59:FB...
+2026-06-01 10:07:46,696 Received 29:76:AB:0F:9D:3E: .
+2026-06-01 10:07:46,700 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:46,700 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:46,709 Received 1E:A6:A3:4A:81:FD: .
+2026-06-01 10:07:46,727 Received 0A:14:A1:48:0E:AD: .
+2026-06-01 10:07:46,733 Received 6E:65:4A:7B:CD:82: .
+2026-06-01 10:07:46,811 Received 20:56:1D:7F:4C:22: .
+2026-06-01 10:07:46,817 Received 09:91:3D:A3:18:4E: .
+2026-06-01 10:07:46,824 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:46,825 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:46,847 Received F1:22:01:10:F6:68: .
+2026-06-01 10:07:46,852 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:07:46,925 Received 05:9E:99:4B:7E:05: .
+2026-06-01 10:07:46,929 Received 06:AA:8A:B3:BC:A8: .
+2026-06-01 10:07:46,939 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:46,944 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:47,053 Received 4E:55:E4:34:F0:95: .
+2026-06-01 10:07:47,056 Received 15:52:A6:68:A6:78: .
+2026-06-01 10:07:47,058 Received DC:04:5A:31:59:FB: .
+2026-06-01 10:07:47,060 12 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 10:07:47,060 Connecting to BLE device @ DC:04:5A:31:59:FB
+2026-06-01 10:07:47,102 getting services (service_cache_mode=None, cache_mode=None)...
+2026-06-01 10:07:47,206 [L] [6] Subscribed to run_mode notify
+2026-06-01 10:07:47,329 [L] [6] Subscribed to light_dir notify
+2026-06-01 10:07:47,449 [L] [6] Subscribed to color_mode notify
+2026-06-01 10:07:47,566 [L] [6] Subscribed to color_hex notify
+2026-06-01 10:07:47,746 [L] [6] Subscribed to auto_bright_switch notify
+2026-06-01 10:07:47,869 [L] [6] Subscribed to manual_bright_val notify
+2026-06-01 10:07:47,883 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:fb, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-06-01 10:07:47,987 [L] [6] Subscribed to sleep_switch notify
+2026-06-01 10:07:48,053 max_pdu_size_changed_handler: 508
+2026-06-01 10:07:48,105 [L] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 10:07:48,588 Read Characteristic 0008 : bytearray(b'0x167501')
+2026-06-01 10:07:48,588 [L] [7] Model ID: 0x167501
+2026-06-01 10:07:48,591 [L] [8] Ready! Device: 0x167501
+2026-06-01 10:07:48,885 DC:04:5A:31:59:FB: services changed
+2026-06-01 10:07:50,633 [R] [2] Connected! MTU=508
+2026-06-01 10:07:51,232 [R] [3] Subscribed to CHAR3 notify
+2026-06-01 10:07:51,741 [R] [4] Starting handshake...
+2026-06-01 10:07:52,915 [R] [5] Handshake complete!
+2026-06-01 10:07:53,574 [R] [6] Subscribed to State2 notify
+2026-06-01 10:07:53,629 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:07:54,235 [R] [6] Subscribed to run_mode notify
+2026-06-01 10:07:54,414 [R] [6] Subscribed to light_dir notify
+2026-06-01 10:07:54,592 [R] [6] Subscribed to color_mode notify
+2026-06-01 10:07:54,836 [R] [6] Subscribed to color_hex notify
+2026-06-01 10:07:55,014 [R] [6] Subscribed to auto_bright_switch notify
+2026-06-01 10:07:55,197 [R] [6] Subscribed to manual_bright_val notify
+2026-06-01 10:07:55,316 [R] [6] Subscribed to sleep_switch notify
+2026-06-01 10:07:55,435 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 10:07:55,917 Read Characteristic 0008 : bytearray(b'0x167501')
+2026-06-01 10:07:55,917 [R] [7] Model ID: 0x167501
+2026-06-01 10:07:55,922 [R] [8] Ready! Device: 0x167501
+2026-06-01 10:08:14,012 set_sleep_switch(L, 0)
+2026-06-01 10:08:14,012 _write: side=L char=1c06 data=00 loop_running=True
+2026-06-01 10:08:14,389 [L] WRITE OK: 1c06 = 00
+2026-06-01 10:08:14,445 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:15,183 set_sleep_switch(L, 1)
+2026-06-01 10:08:15,183 _write: side=L char=1c06 data=01 loop_running=True
+2026-06-01 10:08:15,589 [L] WRITE OK: 1c06 = 01
+2026-06-01 10:08:15,647 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:16,594 set_sync(L, 1)
+2026-06-01 10:08:16,599 set_sync(R, 0)
+2026-06-01 10:08:17,783 set_sleep_switch(L, 0)
+2026-06-01 10:08:17,784 _write: side=L char=1c06 data=00 loop_running=True
+2026-06-01 10:08:18,168 [L] WRITE OK: 1c06 = 00
+2026-06-01 10:08:18,347 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:18,775 [R] [PARAM] sleep_switch notify: {'sleep_switch': 0}
+2026-06-01 10:08:18,896 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:08:18,953 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:08:19,014 [R] [PARAM] color_mode notify: {'color_mode': 3}
+2026-06-01 10:08:19,074 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:08:19,135 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:08:19,198 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:08:19,848 set_sleep_switch(L, 1)
+2026-06-01 10:08:19,848 _write: side=L char=1c06 data=01 loop_running=True
+2026-06-01 10:08:20,266 [L] WRITE OK: 1c06 = 01
+2026-06-01 10:08:20,327 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:20,755 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 10:08:20,874 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:08:20,933 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:08:20,995 [R] [PARAM] color_mode notify: {'color_mode': 3}
+2026-06-01 10:08:21,055 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:08:21,115 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:08:21,175 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:08:25,382 set_sleep_switch(L, 0)
+2026-06-01 10:08:25,383 _write: side=L char=1c06 data=00 loop_running=True
+2026-06-01 10:08:25,788 [L] WRITE OK: 1c06 = 00
+2026-06-01 10:08:25,844 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:26,213 [R] [PARAM] sleep_switch notify: {'sleep_switch': 0}
+2026-06-01 10:08:26,333 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:08:26,395 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:08:26,453 [R] [PARAM] color_mode notify: {'color_mode': 3}
+2026-06-01 10:08:26,513 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:08:26,575 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:08:26,635 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:08:26,883 set_sleep_switch(L, 1)
+2026-06-01 10:08:26,883 _write: side=L char=1c06 data=01 loop_running=True
+2026-06-01 10:08:27,348 [L] WRITE OK: 1c06 = 01
+2026-06-01 10:08:27,408 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:27,834 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 10:08:27,955 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:08:28,014 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:08:28,074 [R] [PARAM] color_mode notify: {'color_mode': 3}
+2026-06-01 10:08:28,136 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:08:28,198 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:08:28,256 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:08:55,972 set_color_mode(L, 5)
+2026-06-01 10:08:55,973 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:08:56,391 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:08:56,393 set_color_mode(L, 4)
+2026-06-01 10:08:56,393 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:08:56,445 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:56,672 set_color_mode(L, 2)
+2026-06-01 10:08:56,672 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:08:56,812 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:08:56,815 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 10:08:56,867 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:56,924 set_color_mode(L, 3)
+2026-06-01 10:08:56,924 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:08:56,990 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:08:56,995 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:08:57,048 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:57,109 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:08:57,272 set_color_mode(L, 4)
+2026-06-01 10:08:57,272 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:08:57,287 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:57,355 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:08:57,408 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:08:57,414 [R] [PARAM] color_mode notify: {'color_mode': 5}
+2026-06-01 10:08:57,529 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:57,533 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:08:57,565 set_color_mode(L, 4)
+2026-06-01 10:08:57,565 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:08:57,648 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:08:57,767 set_color_mode(L, 2)
+2026-06-01 10:08:57,767 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:08:57,894 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:08:57,927 set_color_mode(L, 3)
+2026-06-01 10:08:57,927 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:08:57,949 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:08:57,954 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:08:58,005 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:58,135 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:08:58,188 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:08:58,247 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:58,444 set_color_mode(L, 4)
+2026-06-01 10:08:58,444 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:08:58,494 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:08:58,552 [R] [PARAM] color_mode notify: {'color_mode': 4}
+2026-06-01 10:08:58,609 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:08:58,625 set_color_mode(L, 2)
+2026-06-01 10:08:58,625 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:08:58,666 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:58,835 set_color_mode(L, 3)
+2026-06-01 10:08:58,835 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:08:58,851 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:08:58,908 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:59,015 set_color_mode(L, 5)
+2026-06-01 10:08:59,015 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:08:59,030 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:08:59,033 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:08:59,095 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:08:59,151 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:08:59,267 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:08:59,272 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:08:59,328 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:08:59,639 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:08:59,693 [R] [PARAM] color_mode notify: {'color_mode': 3}
+2026-06-01 10:08:59,816 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:09:00,174 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:09:00,292 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:09:00,415 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:09:00,776 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:09:00,837 [R] [PARAM] color_mode notify: {'color_mode': 2}
+2026-06-01 10:09:00,952 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:09:01,315 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:09:01,376 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:09:01,497 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:09:01,854 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:09:01,916 [R] [PARAM] color_mode notify: {'color_mode': 4}
+2026-06-01 10:09:02,032 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:09:02,096 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:09:02,155 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:09:02,216 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:09:02,276 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:09:02,394 [R] [PARAM] color_mode notify: {'color_mode': 5}
+2026-06-01 10:09:02,454 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:09:02,515 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:09:02,571 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:09:27,279 set_color_mode(R, 2)
+2026-06-01 10:09:27,279 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:27,626 set_color_mode(R, 2)
+2026-06-01 10:09:27,626 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:27,715 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:27,776 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:27,839 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:27,878 set_color_mode(R, 4)
+2026-06-01 10:09:27,879 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:28,138 set_color_mode(R, 4)
+2026-06-01 10:09:28,139 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:28,317 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:28,376 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:28,435 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:28,596 set_color_mode(R, 5)
+2026-06-01 10:09:28,597 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:28,782 set_color_mode(R, 5)
+2026-06-01 10:09:28,782 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:28,987 set_color_mode(R, 5)
+2026-06-01 10:09:28,988 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:29,037 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:29,095 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:29,159 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:29,187 set_color_mode(R, 5)
+2026-06-01 10:09:29,187 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:29,281 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:29,369 set_color_mode(R, 3)
+2026-06-01 10:09:29,370 _write: side=R char=1c06 data=03 loop_running=True
+2026-06-01 10:09:29,395 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:29,577 set_color_mode(R, 3)
+2026-06-01 10:09:29,578 _write: side=R char=1c06 data=03 loop_running=True
+2026-06-01 10:09:29,800 set_color_mode(R, 2)
+2026-06-01 10:09:29,801 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:29,878 [R] WRITE OK: 1c06 = 03
+2026-06-01 10:09:29,935 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:29,996 [R] WRITE OK: 1c06 = 03
+2026-06-01 10:09:30,207 set_color_mode(R, 4)
+2026-06-01 10:09:30,207 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:30,400 set_color_mode(R, 4)
+2026-06-01 10:09:30,400 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:30,478 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:30,536 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:30,606 set_color_mode(R, 4)
+2026-06-01 10:09:30,606 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:30,654 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:30,715 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:30,836 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:30,955 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:31,176 set_color_mode(R, 4)
+2026-06-01 10:09:31,176 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:31,257 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:31,625 set_color_mode(R, 5)
+2026-06-01 10:09:31,625 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:31,797 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:31,856 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:32,355 set_color_mode(R, 5)
+2026-06-01 10:09:32,355 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:32,457 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:35,199 set_color_mode(R, 3)
+2026-06-01 10:09:35,199 _write: side=R char=1c06 data=03 loop_running=True
+2026-06-01 10:09:35,398 [R] WRITE OK: 1c06 = 03
+2026-06-01 10:09:35,458 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:37,049 set_color_mode(R, 5)
+2026-06-01 10:09:37,049 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:37,198 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:37,257 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:37,527 set_color_mode(R, 4)
+2026-06-01 10:09:37,527 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:37,679 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:37,736 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:37,923 set_color_mode(R, 2)
+2026-06-01 10:09:37,924 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:38,097 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:38,156 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:39,003 set_sync(L, 0)
+2026-06-01 10:09:39,612 set_color_mode(R, 3)
+2026-06-01 10:09:39,612 _write: side=R char=1c06 data=03 loop_running=True
+2026-06-01 10:09:39,778 [R] WRITE OK: 1c06 = 03
+2026-06-01 10:09:39,836 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:39,995 set_color_mode(R, 5)
+2026-06-01 10:09:39,995 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:40,139 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:40,196 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:40,258 set_color_mode(R, 4)
+2026-06-01 10:09:40,258 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:40,436 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:40,496 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:40,747 set_color_mode(R, 2)
+2026-06-01 10:09:40,747 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:40,915 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:40,932 set_color_mode(R, 2)
+2026-06-01 10:09:40,932 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:40,974 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:41,032 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:41,219 set_color_mode(R, 2)
+2026-06-01 10:09:41,219 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:41,337 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:41,435 set_color_mode(R, 4)
+2026-06-01 10:09:41,435 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:41,577 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:41,636 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:42,465 set_color_mode(R, 4)
+2026-06-01 10:09:42,466 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:42,539 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:42,668 set_color_mode(R, 2)
+2026-06-01 10:09:42,669 _write: side=R char=1c06 data=02 loop_running=True
+2026-06-01 10:09:42,839 [R] WRITE OK: 1c06 = 02
+2026-06-01 10:09:42,956 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:43,041 set_color_mode(R, 3)
+2026-06-01 10:09:43,041 _write: side=R char=1c06 data=03 loop_running=True
+2026-06-01 10:09:43,257 [R] WRITE OK: 1c06 = 03
+2026-06-01 10:09:43,406 set_color_mode(R, 5)
+2026-06-01 10:09:43,407 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:43,434 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:43,605 set_color_mode(R, 4)
+2026-06-01 10:09:43,605 _write: side=R char=1c06 data=04 loop_running=True
+2026-06-01 10:09:43,617 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:43,676 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:43,738 [R] WRITE OK: 1c06 = 04
+2026-06-01 10:09:43,917 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:43,980 set_color_mode(R, 3)
+2026-06-01 10:09:43,981 _write: side=R char=1c06 data=03 loop_running=True
+2026-06-01 10:09:44,097 [R] WRITE OK: 1c06 = 03
+2026-06-01 10:09:44,156 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:44,323 set_color_mode(R, 5)
+2026-06-01 10:09:44,323 _write: side=R char=1c06 data=05 loop_running=True
+2026-06-01 10:09:44,455 [R] WRITE OK: 1c06 = 05
+2026-06-01 10:09:44,515 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:46,146 set_color_mode(L, 5)
+2026-06-01 10:09:46,146 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:09:46,248 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:09:46,883 set_color_mode(L, 3)
+2026-06-01 10:09:46,883 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:09:47,027 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:09:47,088 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:47,351 set_color_mode(L, 5)
+2026-06-01 10:09:47,351 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:09:47,509 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:09:47,565 set_color_mode(L, 2)
+2026-06-01 10:09:47,565 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:09:47,569 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:47,690 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:09:47,773 set_color_mode(L, 4)
+2026-06-01 10:09:47,773 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:09:47,929 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:48,050 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:09:48,169 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:48,563 set_color_mode(L, 5)
+2026-06-01 10:09:48,563 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:09:48,763 set_color_mode(L, 5)
+2026-06-01 10:09:48,763 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:09:48,769 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:09:48,830 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:48,951 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:09:49,577 set_color_mode(L, 5)
+2026-06-01 10:09:49,577 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:09:49,671 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:09:50,204 set_color_mode(L, 3)
+2026-06-01 10:09:50,204 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:09:50,388 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:09:50,448 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:50,798 set_color_mode(L, 2)
+2026-06-01 10:09:50,798 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:09:50,934 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:09:50,990 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:51,150 set_color_mode(L, 4)
+2026-06-01 10:09:51,151 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:09:51,289 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:09:51,349 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:58,439 set_color_mode(L, 3)
+2026-06-01 10:09:58,439 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:09:58,612 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:09:58,666 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:58,678 set_color_mode(L, 5)
+2026-06-01 10:09:58,678 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:09:59,030 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:09:59,063 set_color_mode(L, 4)
+2026-06-01 10:09:59,063 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:09:59,089 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:59,212 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:09:59,274 set_color_mode(L, 2)
+2026-06-01 10:09:59,274 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:09:59,329 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:59,457 set_color_mode(L, 2)
+2026-06-01 10:09:59,458 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:09:59,513 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:09:59,571 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:09:59,616 set_color_mode(L, 2)
+2026-06-01 10:09:59,616 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:09:59,630 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:09:59,751 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:09:59,802 set_color_mode(L, 3)
+2026-06-01 10:09:59,803 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:09:59,930 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:09:59,987 set_color_mode(L, 5)
+2026-06-01 10:09:59,988 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:09:59,989 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:00,110 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:00,168 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:00,195 set_color_mode(L, 5)
+2026-06-01 10:10:00,195 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:00,287 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:00,552 set_color_mode(L, 4)
+2026-06-01 10:10:00,553 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:00,713 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:00,743 set_color_mode(L, 4)
+2026-06-01 10:10:00,743 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:00,767 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:00,828 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:00,943 set_color_mode(L, 2)
+2026-06-01 10:10:00,944 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:01,128 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:01,173 set_color_mode(L, 3)
+2026-06-01 10:10:01,173 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:01,189 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:01,370 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:01,398 set_color_mode(L, 3)
+2026-06-01 10:10:01,399 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:01,427 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:01,488 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:01,770 set_color_mode(L, 5)
+2026-06-01 10:10:01,771 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:01,913 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:01,956 set_color_mode(L, 5)
+2026-06-01 10:10:01,956 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:01,969 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:02,030 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:02,323 set_color_mode(L, 4)
+2026-06-01 10:10:02,323 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:02,448 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:02,510 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:02,519 set_color_mode(L, 2)
+2026-06-01 10:10:02,519 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:02,627 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:02,695 set_color_mode(L, 2)
+2026-06-01 10:10:02,695 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:02,749 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:02,871 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:03,259 set_color_mode(L, 5)
+2026-06-01 10:10:03,260 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:03,411 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:03,425 set_color_mode(L, 5)
+2026-06-01 10:10:03,425 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:03,468 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:03,607 set_color_mode(L, 5)
+2026-06-01 10:10:03,607 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:03,710 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:03,890 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:04,243 set_color_mode(L, 6)
+2026-06-01 10:10:04,243 _write: side=L char=1c06 data=06 loop_running=True
+2026-06-01 10:10:04,366 [L] WRITE OK: 1c06 = 06
+2026-06-01 10:10:04,430 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:05,397 set_color_mode(L, 5)
+2026-06-01 10:10:05,397 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:05,568 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:05,629 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:05,937 set_color_mode(L, 5)
+2026-06-01 10:10:05,937 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:06,051 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:06,086 set_color_mode(L, 5)
+2026-06-01 10:10:06,087 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:06,171 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:06,248 set_color_mode(L, 5)
+2026-06-01 10:10:06,249 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:06,350 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:06,397 set_color_mode(L, 5)
+2026-06-01 10:10:06,397 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:06,471 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:06,554 set_color_mode(L, 5)
+2026-06-01 10:10:06,554 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:06,651 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:06,703 set_color_mode(L, 5)
+2026-06-01 10:10:06,703 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:06,770 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:06,867 set_color_mode(L, 5)
+2026-06-01 10:10:06,867 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:06,949 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:07,020 set_color_mode(L, 5)
+2026-06-01 10:10:07,022 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:07,131 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:07,176 set_color_mode(L, 5)
+2026-06-01 10:10:07,177 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:07,251 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:07,341 set_color_mode(L, 5)
+2026-06-01 10:10:07,341 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:07,491 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:07,496 set_color_mode(L, 5)
+2026-06-01 10:10:07,497 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:07,611 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:07,654 set_color_mode(L, 5)
+2026-06-01 10:10:07,654 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:07,730 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:08,186 set_color_mode(L, 6)
+2026-06-01 10:10:08,187 _write: side=L char=1c06 data=06 loop_running=True
+2026-06-01 10:10:08,452 [L] WRITE OK: 1c06 = 06
+2026-06-01 10:10:08,510 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:09,252 set_color_mode(L, 5)
+2026-06-01 10:10:09,252 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:09,412 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:09,468 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:09,806 set_color_mode(L, 5)
+2026-06-01 10:10:09,807 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:09,887 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:10,057 set_color_mode(L, 4)
+2026-06-01 10:10:10,057 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:10,187 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:10,248 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:10,251 set_color_mode(L, 4)
+2026-06-01 10:10:10,251 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:10,368 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:10,450 set_color_mode(L, 2)
+2026-06-01 10:10:10,450 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:10,611 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:10,660 set_color_mode(L, 3)
+2026-06-01 10:10:10,661 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:10,670 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:10,836 set_color_mode(L, 3)
+2026-06-01 10:10:10,836 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:10,849 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:10,909 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:10,971 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:11,013 set_color_mode(L, 3)
+2026-06-01 10:10:11,013 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:11,087 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:11,746 set_color_mode(L, 4)
+2026-06-01 10:10:11,747 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:11,952 set_color_mode(L, 2)
+2026-06-01 10:10:11,952 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:12,051 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:12,109 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:12,172 set_color_mode(L, 2)
+2026-06-01 10:10:12,172 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:12,227 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:12,287 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:12,352 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:12,374 set_color_mode(L, 3)
+2026-06-01 10:10:12,374 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:12,569 set_color_mode(L, 5)
+2026-06-01 10:10:12,570 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:12,588 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:12,648 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:12,768 set_color_mode(L, 4)
+2026-06-01 10:10:12,768 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:12,769 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:12,829 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:12,974 set_color_mode(L, 4)
+2026-06-01 10:10:12,974 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:13,011 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:13,069 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:13,126 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:13,338 set_color_mode(L, 2)
+2026-06-01 10:10:13,338 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:13,487 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:13,548 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:13,582 set_color_mode(L, 3)
+2026-06-01 10:10:13,583 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:13,666 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:13,730 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:13,780 set_color_mode(L, 5)
+2026-06-01 10:10:13,781 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:13,849 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:13,969 set_color_mode(L, 5)
+2026-06-01 10:10:13,969 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:14,029 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:14,087 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:14,160 set_color_mode(L, 4)
+2026-06-01 10:10:14,160 _write: side=L char=1c06 data=04 loop_running=True
+2026-06-01 10:10:14,330 [L] WRITE OK: 1c06 = 04
+2026-06-01 10:10:14,387 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:14,526 set_color_mode(L, 2)
+2026-06-01 10:10:14,526 _write: side=L char=1c06 data=02 loop_running=True
+2026-06-01 10:10:14,691 [L] WRITE OK: 1c06 = 02
+2026-06-01 10:10:14,750 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:14,758 set_color_mode(L, 3)
+2026-06-01 10:10:14,758 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:14,867 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:14,953 set_color_mode(L, 3)
+2026-06-01 10:10:14,953 _write: side=L char=1c06 data=03 loop_running=True
+2026-06-01 10:10:14,989 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:15,049 [L] WRITE OK: 1c06 = 03
+2026-06-01 10:10:15,141 set_color_mode(L, 5)
+2026-06-01 10:10:15,141 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:15,293 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:15,334 set_color_mode(L, 5)
+2026-06-01 10:10:15,335 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:15,349 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:15,411 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:15,493 set_color_mode(L, 5)
+2026-06-01 10:10:15,493 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:15,587 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:16,708 set_color_mode(L, 6)
+2026-06-01 10:10:16,708 _write: side=L char=1c06 data=06 loop_running=True
+2026-06-01 10:10:16,910 [L] WRITE OK: 1c06 = 06
+2026-06-01 10:10:16,970 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:18,366 set_color_mode(L, 7)
+2026-06-01 10:10:18,367 _write: side=L char=1c06 data=07 loop_running=True
+2026-06-01 10:10:18,367 set_gradient_color(L, 0,0,255,0,255,0)
+2026-06-01 10:10:18,369 set_color_mode(L, 7)
+2026-06-01 10:10:18,369 _write: side=L char=1c06 data=07 loop_running=True
+2026-06-01 10:10:18,531 [L] WRITE OK: 1c06 = 07
+2026-06-01 10:10:18,589 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:10:18,651 [L] WRITE OK: 1c06 = 07
+2026-06-01 10:10:18,651 _write: side=L char=1c06 data=303030306666303030306666303066663030 loop_running=True
+2026-06-01 10:10:18,829 [L] WRITE OK: 1c06 = 303030306666303030306666303066663030
+2026-06-01 10:10:20,255 set_color_mode(L, 5)
+2026-06-01 10:10:20,255 _write: side=L char=1c06 data=05 loop_running=True
+2026-06-01 10:10:20,513 [L] WRITE OK: 1c06 = 05
+2026-06-01 10:10:20,569 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:28,284 set_sleep_switch(L, 0)
+2026-06-01 10:14:28,284 _write: side=L char=1c06 data=00 loop_running=True
+2026-06-01 10:14:28,496 [L] WRITE OK: 1c06 = 00
+2026-06-01 10:14:28,677 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:29,718 set_sleep_switch(L, 1)
+2026-06-01 10:14:29,718 _write: side=L char=1c06 data=01 loop_running=True
+2026-06-01 10:14:29,876 [L] WRITE OK: 1c06 = 01
+2026-06-01 10:14:29,935 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:30,506 set_sleep_switch(L, 0)
+2026-06-01 10:14:30,506 _write: side=L char=1c06 data=00 loop_running=True
+2026-06-01 10:14:30,657 [L] WRITE OK: 1c06 = 00
+2026-06-01 10:14:30,775 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:30,885 set_sleep_switch(L, 1)
+2026-06-01 10:14:30,885 _write: side=L char=1c06 data=01 loop_running=True
+2026-06-01 10:14:31,016 [L] WRITE OK: 1c06 = 01
+2026-06-01 10:14:31,075 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:34,090 set_sync(L, 1)
+2026-06-01 10:14:34,091 set_sync(R, 0)
+2026-06-01 10:14:38,930 set_sleep_switch(L, 0)
+2026-06-01 10:14:38,930 _write: side=L char=1c06 data=00 loop_running=True
+2026-06-01 10:14:39,233 [L] WRITE OK: 1c06 = 00
+2026-06-01 10:14:39,296 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:39,421 [R] [PARAM] sleep_switch notify: {'sleep_switch': 0}
+2026-06-01 10:14:39,600 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:14:39,723 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:14:39,782 [R] [PARAM] color_mode notify: {'color_mode': 5}
+2026-06-01 10:14:39,840 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:14:39,899 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:14:39,959 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:14:40,180 set_sleep_switch(L, 1)
+2026-06-01 10:14:40,180 _write: side=L char=1c06 data=01 loop_running=True
+2026-06-01 10:14:40,377 [L] WRITE OK: 1c06 = 01
+2026-06-01 10:14:40,432 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:40,562 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 10:14:40,681 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:14:40,740 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:14:40,802 [R] [PARAM] color_mode notify: {'color_mode': 5}
+2026-06-01 10:14:40,862 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:14:40,922 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:14:40,983 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:14:41,238 set_sleep_switch(L, 0)
+2026-06-01 10:14:41,238 _write: side=L char=1c06 data=00 loop_running=True
+2026-06-01 10:14:41,514 [L] WRITE OK: 1c06 = 00
+2026-06-01 10:14:41,634 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:41,762 [R] [PARAM] sleep_switch notify: {'sleep_switch': 0}
+2026-06-01 10:14:41,941 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:14:41,999 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:14:42,061 [R] [PARAM] color_mode notify: {'color_mode': 5}
+2026-06-01 10:14:42,182 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:14:42,301 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:14:42,361 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:14:42,434 set_sleep_switch(L, 1)
+2026-06-01 10:14:42,434 _write: side=L char=1c06 data=01 loop_running=True
+2026-06-01 10:14:42,594 [L] WRITE OK: 1c06 = 01
+2026-06-01 10:14:42,655 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 10:14:42,782 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 10:14:42,901 [R] [PARAM] run_mode notify: {'run_mode': 2}
+2026-06-01 10:14:42,964 [R] [PARAM] light_dir notify: {'light_dir': 0}
+2026-06-01 10:14:43,022 [R] [PARAM] color_mode notify: {'color_mode': 5}
+2026-06-01 10:14:43,081 [R] [PARAM] color_hex notify: {'custom_rgb': [0, 0, 255], 'grad_start_rgb': [0, 0, 255], 'grad_end_rgb': [0, 255, 0]}
+2026-06-01 10:14:43,142 [R] [PARAM] auto_bright_switch notify: {'auto_bright_switch': 0}
+2026-06-01 10:14:43,203 [R] [PARAM] manual_bright_val notify: {'manual_bright_val': 13}
+2026-06-01 10:15:34,332 max_pdu_size_changed_handler: 23
+2026-06-01 10:15:34,333 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:b7, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.CLOSED: 0>
+2026-06-01 10:15:34,340 closing requester
+2026-06-01 10:15:34,350 closing session
+2026-06-01 10:15:34,853 Disconnecting from BLE device...
+2026-06-01 10:15:34,971 [L] Disconnected
+2026-06-01 10:15:54,334 scan(L) called
+2026-06-01 10:15:54,335 scan(L) starting BleakScanner.discover...
+2026-06-01 10:15:54,381 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:54,383 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:54,388 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,391 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,406 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:54,502 Received F1:22:01:10:F6:68: .
+2026-06-01 10:15:54,507 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,507 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,523 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:54,622 Received A1:4A:00:13:88:D6: .
+2026-06-01 10:15:54,633 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:15:54,638 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,638 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,643 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:54,649 Received 1D:95:ED:86:FB:9B: .
+2026-06-01 10:15:54,757 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,763 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,763 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:54,767 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:15:54,865 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:15:54,869 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:54,888 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:54,893 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:54,899 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:54,965 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:15:54,976 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:15:54,985 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:54,992 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:54,994 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:55,001 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:55,085 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:15:55,091 Received 37:E2:11:F4:AC:4C: .
+2026-06-01 10:15:55,098 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:55,112 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:55,115 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:55,203 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:15:55,206 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:55,505 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:15:55,569 Received F1:22:01:10:F6:68: .
+2026-06-01 10:15:55,578 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:15:55,591 Received 3E:4E:0C:5E:72:40: .
+2026-06-01 10:15:55,679 Received A1:4A:00:13:88:D6: .
+2026-06-01 10:15:55,695 Received 1D:95:ED:86:FB:9B: .
+2026-06-01 10:15:55,712 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:15:55,716 Received 05:41:BC:93:7D:71: .
+2026-06-01 10:15:55,804 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:55,810 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:15:55,833 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:55,835 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:55,931 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:55,946 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:15:55,950 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:55,951 Received 73:9B:AC:13:7A:B4: .
+2026-06-01 10:15:55,959 Received 73:9B:AC:13:7A:B4: .
+2026-06-01 10:15:56,035 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:15:56,039 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:56,053 Received F1:22:01:10:F6:68: .
+2026-06-01 10:15:56,069 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:56,149 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:56,176 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:56,276 Received F1:22:01:10:F6:68: .
+2026-06-01 10:15:56,281 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:15:56,406 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:15:56,408 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:15:56,640 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:56,782 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:15:56,792 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:15:56,799 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:56,804 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:56,811 Received A1:4A:00:13:88:D6: .
+2026-06-01 10:15:56,811 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:15:56,816 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:56,863 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:15:56,890 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:56,977 Received F1:22:33:8F:07:35: .
+2026-06-01 10:15:56,987 Received 37:E2:11:F4:AC:4C: .
+2026-06-01 10:15:56,993 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:15:57,003 Received F1:22:01:10:F6:68: .
+2026-06-01 10:15:57,004 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:57,015 Received A1:4A:00:13:88:D6: .
+2026-06-01 10:15:57,019 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:57,097 Received 37:E2:11:F4:AC:4C: .
+2026-06-01 10:15:57,103 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:15:57,106 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:15:57,116 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:57,217 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:57,252 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:15:57,333 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:15:57,345 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:15:57,355 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:15:57,476 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:57,584 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:15:57,589 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:57,597 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:15:57,599 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:15:57,694 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:57,707 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:15:57,721 Received 35:FE:2F:9F:04:5F: .
+2026-06-01 10:15:57,814 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:15:57,817 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:15:57,826 Received 37:E2:11:F4:AC:4C: .
+2026-06-01 10:15:57,833 Received 35:FE:2F:9F:04:5F: .
+2026-06-01 10:15:57,838 Received 38:5E:70:5F:A9:5F: .
+2026-06-01 10:15:57,844 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:15:57,846 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:57,929 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:57,940 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:15:57,957 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:57,958 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:58,062 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:58,066 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:58,077 Received F1:22:33:8F:07:35: .
+2026-06-01 10:15:58,166 Received 05:41:BC:93:7D:71: .
+2026-06-01 10:15:58,168 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:58,174 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:58,175 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:15:58,274 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:58,278 Received F1:22:33:8F:98:50: .
+2026-06-01 10:15:58,399 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:15:58,401 Received 28:84:0B:40:22:D0: .
+2026-06-01 10:15:58,537 Received 1D:95:ED:86:FB:9B: .
+2026-06-01 10:15:58,640 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:15:58,692 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:58,695 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:58,701 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:58,749 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:15:58,752 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:15:58,762 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:15:58,766 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:15:58,772 Received 49:DD:03:6A:9A:79: .
+2026-06-01 10:15:58,777 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:58,871 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:15:58,876 Received 05:41:BC:93:7D:71: .
+2026-06-01 10:15:58,886 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:58,985 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:15:59,004 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:59,014 Received 37:2C:4C:C1:54:3A: .
+2026-06-01 10:15:59,019 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:15:59,022 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:15:59,024 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:15:59,114 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:59,116 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:15:59,125 Received 14:8C:3D:CF:B2:6A: .
+2026-06-01 10:15:59,128 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:59,132 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:15:59,139 Received 27:65:4D:A0:62:1C: .
+2026-06-01 10:15:59,224 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:15:59,229 Received 05:90:09:07:F0:61: .
+2026-06-01 10:15:59,244 Received A1:4A:00:13:88:D6: .
+2026-06-01 10:15:59,260 Received 57:81:09:46:BB:CC: .
+2026-06-01 10:15:59,360 Received 35:27:85:F5:02:25: .
+2026-06-01 10:15:59,398 29 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 10:15:59,399 scan(L) found 29 devices
+2026-06-01 10:20:24,444 scan(L) called
+2026-06-01 10:20:24,446 scan(L) starting BleakScanner.discover...
+2026-06-01 10:20:24,487 Received DB:2A:09:5C:C5:5E: .
+2026-06-01 10:20:24,492 Received 11:0C:04:19:FE:3E: .
+2026-06-01 10:20:24,496 Received 2B:DC:8C:13:91:3A: .
+2026-06-01 10:20:24,504 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:20:24,505 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:20:24,510 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:20:24,516 Received 37:E2:11:F4:AC:4C: .
+2026-06-01 10:20:24,601 Received 2B:DC:8C:13:91:3A: .
+2026-06-01 10:20:24,606 Received F1:22:01:10:F6:68: .
+2026-06-01 10:20:24,609 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:20:24,618 Received 7E:69:F2:C8:13:55: .
+2026-06-01 10:20:24,624 Received 7E:69:F2:C8:13:55: .
+2026-06-01 10:20:24,626 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:20:24,629 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:20:24,631 Received F1:22:01:10:F6:68: .
+2026-06-01 10:20:24,634 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 10:20:24,725 Received 1D:95:ED:86:FB:9B: .
+2026-06-01 10:20:24,752 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:20:24,757 Received 04:EF:F7:30:3D:A5: .
+2026-06-01 10:20:24,761 Received C4:AE:7F:FA:32:E2: .
+2026-06-01 10:20:24,764 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:24,858 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:24,874 Received 05:41:BC:93:7D:71: .
+2026-06-01 10:20:24,889 Received 7E:69:F2:C8:13:55: .
+2026-06-01 10:20:24,894 Received 7E:69:F2:C8:13:55: .
+2026-06-01 10:20:24,953 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:24,962 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:24,978 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:24,986 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:20:24,991 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:20:25,221 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:20:25,309 Received 27:65:4D:A0:62:1C: .
+2026-06-01 10:20:25,324 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:20:25,326 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:20:25,343 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:20:25,436 Received 7E:69:F2:C8:13:55: .
+2026-06-01 10:20:25,441 Received 7E:69:F2:C8:13:55: .
+2026-06-01 10:20:25,444 Received 2B:DC:8C:13:91:3A: .
+2026-06-01 10:20:25,467 Received 47:40:C1:8B:7A:30: .
+2026-06-01 10:20:25,595 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:20:25,599 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:20:25,605 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:25,609 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:20:25,673 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:20:25,677 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:25,691 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:20:25,697 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:25,702 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:25,792 Received 05:41:BC:93:7D:71: .
+2026-06-01 10:20:25,807 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:26,022 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:20:26,027 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:26,141 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:26,158 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:20:26,266 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:20:26,273 Received 1D:95:ED:86:FB:9B: .
+2026-06-01 10:20:26,278 Received 2B:DC:8C:13:91:3A: .
+2026-06-01 10:20:26,386 Received 30:00:89:42:6B:31: ZXH_BA04_BA9B4200.
+2026-06-01 10:20:26,494 Received DB:2A:09:5C:C5:5E: .
+2026-06-01 10:20:26,514 Received 05:41:BC:93:7D:71: .
+2026-06-01 10:20:26,616 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:20:26,621 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:20:26,640 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:26,720 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:26,739 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:26,753 Received 65:A3:0A:70:B9:7E: .
+2026-06-01 10:20:26,860 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:20:26,889 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:20:26,968 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:20:26,971 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:20:26,990 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:20:27,083 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:20:27,090 Received 21:B5:BC:A9:33:47: .
+2026-06-01 10:20:27,327 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:20:27,332 Received 7E:69:F2:C8:13:55: .
+2026-06-01 10:20:27,332 Received 2B:DC:8C:13:91:3A: .
+2026-06-01 10:20:27,572 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 10:20:27,576 Received 04:EF:F7:30:3D:A5: .
+2026-06-01 10:20:27,582 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:27,685 Received 0C:A8:90:89:EE:05: .
+2026-06-01 10:20:27,697 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:27,795 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:20:27,800 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:20:27,820 Received 38:5E:70:5F:A9:5F: .
+2026-06-01 10:20:27,821 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:27,926 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:20:27,930 Received 11:0C:04:19:FE:3E: .
+2026-06-01 10:20:28,027 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:20:28,145 Received F1:22:01:10:F6:68: .
+2026-06-01 10:20:28,173 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:28,176 Received 2B:DC:8C:13:91:3A: .
+2026-06-01 10:20:28,280 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:20:28,285 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:28,292 Received 71:08:ED:44:5E:10: .
+2026-06-01 10:20:28,387 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:28,499 Received DB:2A:09:5C:C5:5E: .
+2026-06-01 10:20:28,528 Received 1A:BC:D6:A6:EA:C8: .
+2026-06-01 10:20:28,529 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:20:28,613 Received 65:A3:0A:70:B9:7E: .
+2026-06-01 10:20:28,623 Received F1:22:33:B1:F5:CA: .
+2026-06-01 10:20:28,628 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:20:28,638 Received A1:4A:00:13:88:D6: .
+2026-06-01 10:20:28,644 Received A1:4A:00:13:88:D6: LuYuan-Smart.
+2026-06-01 10:20:28,644 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:20:28,730 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:20:28,776 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:28,780 Received 37:E2:11:F4:AC:4C: .
+2026-06-01 10:20:28,855 Received DC:04:5A:31:59:B7: .
+2026-06-01 10:20:28,870 Received 21:B5:BC:A9:33:47: .
+2026-06-01 10:20:28,975 Received A1:4A:00:13:88:D6: .
+2026-06-01 10:20:28,983 Received 18:50:53:FA:3C:D8: .
+2026-06-01 10:20:28,985 Received F1:22:33:8F:98:50: .
+2026-06-01 10:20:28,986 Received F1:22:33:8F:98:50: AIMA-8F9850.
+2026-06-01 10:20:28,992 Received 4A:97:0A:30:8A:60: .
+2026-06-01 10:20:28,993 Received 65:A3:0A:70:B9:7E: .
+2026-06-01 10:20:29,007 Received 2B:DC:8C:13:91:3A: .
+2026-06-01 10:20:29,013 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:29,016 Received E0:3C:4D:FC:B0:DB: .
+2026-06-01 10:20:29,096 Received 1E:4D:0C:E5:9E:D8: .
+2026-06-01 10:20:29,122 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:29,210 Received 0B:4C:55:59:DC:C9: .
+2026-06-01 10:20:29,224 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:29,241 Received 17:3E:4E:9E:69:34: .
+2026-06-01 10:20:29,324 Received 35:27:85:F5:02:25: .
+2026-06-01 10:20:29,343 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:20:29,440 Received 2A:35:41:B0:B9:B2: .
+2026-06-01 10:20:29,450 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:20:29,457 Received 64:45:43:18:B8:A3: .
+2026-06-01 10:20:29,470 Received 30:BA:88:24:F6:E5: .
+2026-06-01 10:20:29,493 34 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 10:20:29,498 scan(L) found 34 devices
