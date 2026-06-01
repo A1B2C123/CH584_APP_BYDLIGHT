@@ -38,10 +38,10 @@ body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;backgr
 .color-block:active{transform:scale(.96)}
 .color-block.selected{box-shadow:0 0 0 2px #fff,0 0 8px rgba(255,255,255,.3)}
 .color-block .color-label{position:absolute;top:6px;left:8px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
-.color-block.center{grid-column:1/-1;max-width:50%;margin:0 auto}
-.theme-forest{background:linear-gradient(135deg,#1a237e,#00c853)}.theme-ocean{background:linear-gradient(135deg,#00695c,#00bfa5)}
-.theme-rainbow{background:linear-gradient(135deg,#e91e63,#9c27b0)}.theme-aurora{background:linear-gradient(135deg,#80deea,#b39ddb)}
-.theme-sunset{background:linear-gradient(135deg,#ff6f00,#ffd54f)}
+.color-block.center{grid-column:1/-1;max-width:60%;margin:0 auto}
+.theme-sports{background:linear-gradient(135deg,#f20d28,#ffff00,#ffffff,#4ec0fb,#1552f4)}.theme-romantic{background:linear-gradient(135deg,#ffde76,#f299ef,#d572ed,#7671db,#3445ad)}
+.theme-meditation{background:linear-gradient(135deg,#f2e4aa,#dff8fd,#71ccb6,#88dd92)}.theme-forest{background:linear-gradient(135deg,#e26630,#ecc241,#25b751)}
+.theme-fantasy{background:linear-gradient(135deg,#e0a2ef,#3ffade,#5c3ef9,#134eeb)}
 .sub-tabs{display:flex;background:rgba(255,255,255,.04);border-radius:6px;padding:2px;margin-bottom:8px}
 .sub-tab{flex:1;padding:4px;text-align:center;border-radius:5px;font-size:11px;cursor:pointer;color:#888;transition:all .2s}
 .sub-tab.active{background:rgba(255,255,255,.12);color:#fff}
@@ -106,11 +106,11 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
     <div class="card">
       <div class="tabs"><div class="tab active" id="L-tabTheme" onclick="switchTab('L','theme')">主题</div><div class="tab" id="L-tabCustom" onclick="switchTab('L','custom')">自定义</div></div>
       <div id="L-themePanel"><div class="color-grid">
-        <div class="color-block theme-forest" data-side="L" data-theme="3" onclick="selectTheme(this,'L',3)"><span class="color-label">森系</span></div>
-        <div class="color-block theme-ocean" data-side="L" data-theme="5" onclick="selectTheme(this,'L',5)"><span class="color-label">海洋</span></div>
-        <div class="color-block theme-rainbow" data-side="L" data-theme="2" onclick="selectTheme(this,'L',2)"><span class="color-label">彩虹</span></div>
-        <div class="color-block theme-aurora" data-side="L" data-theme="4" onclick="selectTheme(this,'L',4)"><span class="color-label">极光</span></div>
-        <div class="color-block theme-sunset center" data-side="L" data-theme="1" onclick="selectTheme(this,'L',1)"><span class="color-label">落日</span></div>
+        <div class="color-block theme-sports" data-side="L" data-theme="1" onclick="selectTheme(this,'L',1)"><span class="color-label">运动赛场</span></div>
+        <div class="color-block theme-romantic" data-side="L" data-theme="2" onclick="selectTheme(this,'L',2)"><span class="color-label">浪漫节日</span></div>
+        <div class="color-block theme-meditation" data-side="L" data-theme="3" onclick="selectTheme(this,'L',3)"><span class="color-label">冥想山林</span></div>
+        <div class="color-block theme-forest" data-side="L" data-theme="4" onclick="selectTheme(this,'L',4)"><span class="color-label">自然森林</span></div>
+        <div class="color-block theme-fantasy" data-side="L" data-theme="5" onclick="selectTheme(this,'L',5)"><span class="color-label">奇幻绮梦</span></div>
       </div></div>
       <div id="L-customPanel" style="display:none">
         <div class="sub-tabs"><div class="sub-tab active" id="L-subSolid" onclick="switchSubTab('L','solid')">单色</div><div class="sub-tab" id="L-subGrad" onclick="switchSubTab('L','gradient')">渐变色</div></div>
@@ -158,11 +158,11 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
     <div class="card">
       <div class="tabs"><div class="tab active" id="R-tabTheme" onclick="switchTab('R','theme')">主题</div><div class="tab" id="R-tabCustom" onclick="switchTab('R','custom')">自定义</div></div>
       <div id="R-themePanel"><div class="color-grid">
-        <div class="color-block theme-forest" data-side="R" data-theme="3" onclick="selectTheme(this,'R',3)"><span class="color-label">森系</span></div>
-        <div class="color-block theme-ocean" data-side="R" data-theme="5" onclick="selectTheme(this,'R',5)"><span class="color-label">海洋</span></div>
-        <div class="color-block theme-rainbow" data-side="R" data-theme="2" onclick="selectTheme(this,'R',2)"><span class="color-label">彩虹</span></div>
-        <div class="color-block theme-aurora" data-side="R" data-theme="4" onclick="selectTheme(this,'R',4)"><span class="color-label">极光</span></div>
-        <div class="color-block theme-sunset center" data-side="R" data-theme="1" onclick="selectTheme(this,'R',1)"><span class="color-label">落日</span></div>
+        <div class="color-block theme-sports" data-side="R" data-theme="1" onclick="selectTheme(this,'R',1)"><span class="color-label">运动赛场</span></div>
+        <div class="color-block theme-romantic" data-side="R" data-theme="2" onclick="selectTheme(this,'R',2)"><span class="color-label">浪漫节日</span></div>
+        <div class="color-block theme-meditation" data-side="R" data-theme="3" onclick="selectTheme(this,'R',3)"><span class="color-label">冥想山林</span></div>
+        <div class="color-block theme-forest" data-side="R" data-theme="4" onclick="selectTheme(this,'R',4)"><span class="color-label">自然森林</span></div>
+        <div class="color-block theme-fantasy" data-side="R" data-theme="5" onclick="selectTheme(this,'R',5)"><span class="color-label">奇幻绮梦</span></div>
       </div></div>
       <div id="R-customPanel" style="display:none">
         <div class="sub-tabs"><div class="sub-tab active" id="R-subSolid" onclick="switchSubTab('R','solid')">单色</div><div class="sub-tab" id="R-subGrad" onclick="switchSubTab('R','gradient')">渐变色</div></div>

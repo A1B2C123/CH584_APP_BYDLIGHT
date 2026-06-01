@@ -558,26 +558,34 @@ static uint8_t audio_lerp_u8(uint8_t a, uint8_t b, uint8_t idx, uint8_t max_idx)
 __attribute__((section(".highcode")))
 static void audio_fill_theme_gradient(uint8_t color_mode, uint32_t out[25])
 {
-    uint8_t sr = 0u, sg = 0u, sb = 0u;
-    uint8_t er = 0u, eg = 0u, eb = 0u;
+    /* Same multi-segment interpolation as Effect_Wave(), but output to out[] instead of RGBdataArray[].
+     * RGBdataArray[] may already be cleared by audio_clear_strip(), so we recompute from g_theme_stops.
+     */
+    if(color_mode < LIGHT_EFFECT_SPORTS || color_mode > LIGHT_EFFECT_FANTASY)
+        return;
 
-    switch(color_mode)
-    {
-        /* Theme colors are fixed in pickup mode: use high-contrast spans for obvious gradients. */
-        case LIGHT_EFFECT_SPORTS:     sr = 0xFF; sg = 0x00; sb = 0x00; er = 0x00; eg = 0x00; eb = 0xFF; break; /* red -> blue */
-        case LIGHT_EFFECT_ROMANTIC:   sr = 0xFF; sg = 0x00; sb = 0x80; er = 0x00; eg = 0xFF; eb = 0xFF; break; /* pink -> cyan */
-        case LIGHT_EFFECT_MEDITATION: sr = 0x00; sg = 0x00; sb = 0xFF; er = 0xFF; eg = 0xFF; eb = 0x00; break; /* blue -> yellow */
-        case LIGHT_EFFECT_FOREST:     sr = 0x00; sg = 0xFF; sb = 0x00; er = 0xFF; eg = 0x00; eb = 0xFF; break; /* green -> magenta */
-        case LIGHT_EFFECT_FANTASY:    sr = 0x00; sg = 0xFF; sb = 0xFF; er = 0xFF; eg = 0x80; eb = 0x00; break; /* cyan -> orange */
-        default:                      sr = 0x30; sg = 0x30; sb = 0x30; er = 0xC0; eg = 0xC0; eb = 0xC0; break;
-    }
+    const ColorStop_t *stops = g_theme_stops[color_mode - LIGHT_EFFECT_SPORTS];
+    uint8_t nstops = g_theme_count[color_mode - LIGHT_EFFECT_SPORTS];
 
     for(uint8_t i = 0; i < 25u; i++)
     {
-        uint8_t r = audio_lerp_u8(sr, er, i, 24u);
-        uint8_t g = audio_lerp_u8(sg, eg, i, 24u);
-        uint8_t b = audio_lerp_u8(sb, eb, i, 24u);
-        out[i] = pack_rgb(r, g, b);
+        uint16_t pos = (uint16_t)i * 255u / 24u;
+        uint16_t seg_len = 255u / (nstops - 1u);
+        uint8_t seg = (uint8_t)(pos / seg_len);
+        uint16_t frac;
+        uint8_t r, g, b;
+
+        if(seg >= nstops - 1u) {
+            seg = nstops - 2u;
+            frac = 255u;
+        } else {
+            frac = (pos - (uint16_t)seg * seg_len) * 256u / seg_len;
+        }
+
+        r = stops[seg].r + (int16_t)(stops[seg+1].r - stops[seg].r) * (int16_t)frac / 256;
+        g = stops[seg].g + (int16_t)(stops[seg+1].g - stops[seg].g) * (int16_t)frac / 256;
+        b = stops[seg].b + (int16_t)(stops[seg+1].b - stops[seg].b) * (int16_t)frac / 256;
+        out[i] = ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
     }
 }
 

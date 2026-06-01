@@ -320,7 +320,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              0
+#define BYD_AMBIENT_RIGHT_SIDE              1
 #endif
 
 /* State2(0x0018) 同步通知开关：
