@@ -288,14 +288,6 @@ function onDisconnected(side) {
 }
 function doDisconnect(side) { callPython('disconnect', side); }
 
-// === 防止 State2 覆盖用户主动切换 ===
-var _pendingColorMode = {};  // {side: expected_mode}
-var _pendingTimer = {};      // {side: timeout_id}
-function _guardColorMode(side, expectedMode) {
-  _pendingColorMode[side] = expectedMode;
-  if (_pendingTimer[side]) clearTimeout(_pendingTimer[side]);
-  _pendingTimer[side] = setTimeout(function() { delete _pendingColorMode[side]; }, 3000);
-}
 
 // === State2 同步 → 更新 UI ===
 function onStateSync(side, p) {
@@ -321,15 +313,6 @@ function onStateSync(side, p) {
     document.getElementById(side + '-brightVal').textContent = p.manual_bright_val + '%';
   }
   if (p.color_mode !== undefined) {
-    /* 守卫：用户主动切换 tab/theme 后，忽略不匹配的 State2 */
-    if (_pendingColorMode[side] !== undefined && p.color_mode !== _pendingColorMode[side]) {
-      addLog((side === 'L' ? '左灯' : '右灯') + ' State2 color_mode=' + p.color_mode + ' 被守卫忽略(期望=' + _pendingColorMode[side] + ')', 'evt');
-      return;
-    }
-    if (_pendingColorMode[side] !== undefined && p.color_mode === _pendingColorMode[side]) {
-      delete _pendingColorMode[side];
-      if (_pendingTimer[side]) { clearTimeout(_pendingTimer[side]); delete _pendingTimer[side]; }
-    }
     var isCustom = p.color_mode >= 6;
     document.getElementById(side + '-tabTheme').classList.toggle('active', !isCustom);
     document.getElementById(side + '-tabCustom').classList.toggle('active', isCustom);
@@ -380,21 +363,11 @@ function switchTab(side, tab) {
   document.getElementById(side + '-tabCustom').classList.toggle('active', tab === 'custom');
   document.getElementById(side + '-themePanel').style.display = tab === 'theme' ? '' : 'none';
   document.getElementById(side + '-customPanel').style.display = tab === 'custom' ? '' : 'none';
-  if (tab === 'custom') {
-    _guardColorMode(side, 6);
-    callPython('set_color_mode', side, 6);
-  } else {
-    /* 切换到主题时，发送当前选中的主题（默认落日=1） */
-    var active = document.querySelector('#' + side + '-themePanel .color-block.active');
-    var themeId = active ? parseInt(active.dataset.theme) : 1;
-    _guardColorMode(side, themeId);
-    callPython('set_color_mode', side, themeId);
-  }
+  /* 不发 set_color_mode，等用户主动选主题/颜色时再发 */
 }
 function selectTheme(el, side, id) {
   document.querySelectorAll('#' + side + '-themePanel .color-block').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
-  _guardColorMode(side, id);
   callPython('set_color_mode', side, id);
 }
 function switchSubTab(side, tab) {
@@ -402,8 +375,9 @@ function switchSubTab(side, tab) {
   document.getElementById(side + '-subGrad').classList.toggle('active', tab === 'gradient');
   document.getElementById(side + '-solidPanel').style.display = tab === 'solid' ? '' : 'none';
   document.getElementById(side + '-gradPanel').style.display = tab === 'gradient' ? '' : 'none';
-  if (tab === 'solid') { _guardColorMode(side, 6); callPython('set_color_mode', side, 6); sendSolidColor(side); }
-  else { _guardColorMode(side, 7); callPython('set_color_mode', side, 7); sendGradColor(side); }
+  /* 切子标签时发送对应的颜色值（sendSolidColor/sendGradColor 内部会调用 set_custom_color/set_gradient_color，自动设 color_mode） */
+  if (tab === 'solid') { sendSolidColor(side); }
+  else { sendGradColor(side); }
 }
 function sendSolidColor(side) {
   var hex = document.getElementById(side + '-colorPicker').value;

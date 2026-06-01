@@ -77621,3 +77621,286 @@ AttributeError: 'Backend' object has no attribute 'loop'
 2026-06-01 14:28:24,367 _write: side=L char=1c06 data=02 loop_running=True
 2026-06-01 14:28:24,595 [L] WRITE OK: 1c06 = 02
 2026-06-01 14:28:24,651 [L] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 14:32:58,147 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:d2, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.CLOSED: 0>
+2026-06-01 14:32:58,147 max_pdu_size_changed_handler: 23
+2026-06-01 14:32:58,168 DC:04:5A:31:59:D2: services changed
+2026-06-01 14:32:58,188 closing requester
+2026-06-01 14:32:58,188 closing session
+2026-06-01 14:32:58,193 DC:04:5A:31:59:D2: unhandled services changed event
+2026-06-01 14:32:59,629 Disconnecting from BLE device...
+2026-06-01 14:32:59,738 [L] Disconnected
+2026-06-01 14:35:54,507 scan(R) called
+2026-06-01 14:35:54,508 scan(R) starting BleakScanner.discover...
+2026-06-01 14:35:54,582 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:54,675 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:54,680 Received 35:F7:E9:FA:C1:41: .
+2026-06-01 14:35:54,685 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:35:54,696 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:35:54,706 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:35:54,712 Received 1B:4B:40:06:EB:51: .
+2026-06-01 14:35:54,809 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:35:54,814 Received DC:04:5A:31:59:E0: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 14:35:54,821 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:54,827 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:54,832 Received 31:26:03:52:04:E3: .
+2026-06-01 14:35:54,837 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:54,920 Received 31:26:03:52:04:E3: .
+2026-06-01 14:35:54,923 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:55,027 Received 1B:4B:40:06:EB:51: .
+2026-06-01 14:35:55,038 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:55,043 Received 0A:6C:30:B4:5F:E6: .
+2026-06-01 14:35:55,054 Received 4A:97:0A:30:8A:60: .
+2026-06-01 14:35:55,169 Received 3B:9F:E7:58:C8:8A: .
+2026-06-01 14:35:55,186 Received 18:5F:F8:A1:2A:1F: .
+2026-06-01 14:35:55,190 Received 37:07:13:89:CF:DD: .
+2026-06-01 14:35:55,197 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:55,290 Received 37:07:13:89:CF:DD: .
+2026-06-01 14:35:55,301 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:55,380 Received 3B:9F:E7:58:C8:8A: .
+2026-06-01 14:35:55,385 Received 23:10:C0:4E:D0:D3: .
+2026-06-01 14:35:55,385 Received F1:22:33:8F:98:50: .
+2026-06-01 14:35:55,395 Received 3B:41:64:F2:EA:7B: .
+2026-06-01 14:35:55,405 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:55,415 Received F1:22:33:8F:98:50: .
+2026-06-01 14:35:55,415 Received F1:22:33:0B:B0:01: .
+2026-06-01 14:35:55,506 Received 3B:41:64:F2:EA:7B: .
+2026-06-01 14:35:55,515 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:55,518 Received 35:C6:5F:98:17:14: .
+2026-06-01 14:35:55,528 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:35:55,532 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:35:55,533 Received 3C:DC:67:99:88:B7: .
+2026-06-01 14:35:55,539 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:35:55,546 Received DC:04:5A:31:59:E0: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 14:35:55,552 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:35:55,554 Received F1:22:01:10:F6:68: .
+2026-06-01 14:35:55,633 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:35:55,747 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:55,757 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:55,760 Received 0A:6C:30:B4:5F:E6: .
+2026-06-01 14:35:55,816 Received 37:07:13:89:CF:DD: .
+2026-06-01 14:35:55,861 Received 31:26:03:52:04:E3: .
+2026-06-01 14:35:55,870 Received B0:A3:F2:7A:E2:C3: .
+2026-06-01 14:35:55,875 Received B0:A3:F2:7A:E2:C3: OPPO Enco Air3.
+2026-06-01 14:35:55,883 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:55,887 Received F1:22:01:10:F6:68: .
+2026-06-01 14:35:55,893 Received 1D:C8:08:60:CC:CD: .
+2026-06-01 14:35:55,893 Received 3D:BC:46:FC:14:3D: .
+2026-06-01 14:35:55,977 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:56,112 Received 00:F4:22:64:0B:8D: .
+2026-06-01 14:35:56,117 Received 37:07:13:89:CF:DD: .
+2026-06-01 14:35:56,217 Received F8:4E:58:A3:8F:75: .
+2026-06-01 14:35:56,220 Received F8:4E:58:A3:8F:75: Samsung ZU9000 75 TV.
+2026-06-01 14:35:56,230 Received 37:07:13:89:CF:DD: .
+2026-06-01 14:35:56,234 Received F1:22:01:10:F6:68: .
+2026-06-01 14:35:56,238 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 14:35:56,238 Received 35:C6:5F:98:17:14: .
+2026-06-01 14:35:56,250 Received 3B:41:64:F2:EA:7B: .
+2026-06-01 14:35:56,252 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:56,322 Received 24:50:54:87:87:64: .
+2026-06-01 14:35:56,357 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:35:56,360 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:35:56,455 Received F1:22:33:8F:98:50: .
+2026-06-01 14:35:56,460 Received F1:22:33:8F:98:50: AIMA-8F9850.
+2026-06-01 14:35:56,466 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:56,469 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:56,567 Received F1:22:33:8F:07:35: .
+2026-06-01 14:35:56,570 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:56,579 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:56,584 Received 36:0B:CB:03:B1:23: .
+2026-06-01 14:35:56,589 Received 57:95:07:B8:E9:E1: .
+2026-06-01 14:35:56,599 Received 31:26:03:52:04:E3: .
+2026-06-01 14:35:56,679 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:56,690 Received 0A:6C:30:B4:5F:E6: .
+2026-06-01 14:35:56,796 Received 0A:6C:30:B4:5F:E6: .
+2026-06-01 14:35:56,800 Received 36:0B:CB:03:B1:23: .
+2026-06-01 14:35:56,915 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:56,922 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 14:35:56,930 Received 3D:BC:46:FC:14:3D: .
+2026-06-01 14:35:56,938 Received F1:22:01:10:F6:68: .
+2026-06-01 14:35:56,943 Received F1:22:01:10:F6:68: AIMA-10F668.
+2026-06-01 14:35:56,951 Received 6C:37:A8:1E:B5:E7: .
+2026-06-01 14:35:56,956 Received 6C:37:A8:1E:B5:E7: NGNIbD5KaWbVn4TX2itdiUiBY.
+2026-06-01 14:35:56,960 Received 3B:9F:E7:58:C8:8A: .
+2026-06-01 14:35:57,041 Received 27:57:7D:E7:97:72: .
+2026-06-01 14:35:57,105 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:57,108 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:57,114 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:35:57,185 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:35:57,273 Received F1:22:01:10:F6:68: .
+2026-06-01 14:35:57,296 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:57,305 Received 3B:41:64:F2:EA:7B: .
+2026-06-01 14:35:57,314 Received 08:98:72:DF:59:05: KeepB4-05.
+2026-06-01 14:35:57,394 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:35:57,404 Received 3B:41:64:F2:EA:7B: .
+2026-06-01 14:35:57,434 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:57,436 Received 36:0B:CB:03:B1:23: .
+2026-06-01 14:35:57,517 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:57,519 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:57,524 Received 0A:6C:30:B4:5F:E6: .
+2026-06-01 14:35:57,532 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:35:57,532 Received 18:5F:F8:A1:2A:1F: .
+2026-06-01 14:35:57,634 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:57,636 Received 57:95:07:B8:E9:E1: .
+2026-06-01 14:35:57,647 Received F1:22:33:8F:07:35: .
+2026-06-01 14:35:57,655 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:57,657 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:57,664 Received 23:10:C0:4E:D0:D3: .
+2026-06-01 14:35:57,667 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:57,674 Received 27:57:7D:E7:97:72: .
+2026-06-01 14:35:57,757 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:35:57,768 Received DC:04:5A:31:59:E0: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 14:35:57,773 Received 6C:37:A8:1E:B5:E7: .
+2026-06-01 14:35:57,778 Received 6C:37:A8:1E:B5:E7: NGNIbD5KaWbVn4TX2itdiUiBY.
+2026-06-01 14:35:57,783 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:57,865 Received 23:10:C0:4E:D0:D3: .
+2026-06-01 14:35:57,979 Received 3D:BC:46:FC:14:3D: .
+2026-06-01 14:35:57,990 Received 00:F2:CF:E8:F2:B1: .
+2026-06-01 14:35:58,005 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:35:58,010 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:58,020 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:35:58,112 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:58,131 Received 70:92:55:80:2D:66: .
+2026-06-01 14:35:58,219 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:58,236 Received 0A:6C:30:B4:5F:E6: .
+2026-06-01 14:35:58,240 Received 24:50:54:87:87:64: .
+2026-06-01 14:35:58,362 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:58,387 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:58,470 Received 18:5F:F8:A1:2A:1F: .
+2026-06-01 14:35:58,470 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:58,480 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:35:58,596 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:58,597 Received 23:10:C0:4E:D0:D3: .
+2026-06-01 14:35:58,689 Received F1:22:33:5D:32:94: .
+2026-06-01 14:35:58,691 Received 1D:56:1C:15:D2:DC: .
+2026-06-01 14:35:58,701 Received 31:26:03:52:04:E3: .
+2026-06-01 14:35:58,703 Received 33:16:CA:6B:D3:F5: .
+2026-06-01 14:35:58,709 Received F1:22:33:8F:07:35: .
+2026-06-01 14:35:58,719 Received 1D:C8:08:60:CC:CD: .
+2026-06-01 14:35:58,806 Received 27:57:7D:E7:97:72: .
+2026-06-01 14:35:58,811 Received 31:26:03:52:04:E3: .
+2026-06-01 14:35:58,817 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:35:58,817 Received DC:04:5A:31:59:E0: ”“≥µ‘ÿ∑’Œßµ∆.
+2026-06-01 14:35:58,824 Received 00:F4:22:64:0B:8D: .
+2026-06-01 14:35:58,943 Received 35:DD:D2:5C:F1:09: .
+2026-06-01 14:35:58,957 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:59,037 Received 3D:BC:46:FC:14:3D: .
+2026-06-01 14:35:59,048 Received F1:22:33:5D:32:94: .
+2026-06-01 14:35:59,063 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:59,083 Received 18:5F:F8:A1:2A:1F: .
+2026-06-01 14:35:59,171 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:35:59,175 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:35:59,288 Received 6E:12:F7:6C:AB:B4: .
+2026-06-01 14:35:59,288 Received 6E:12:F7:6C:AB:B4: .
+2026-06-01 14:35:59,288 Received 0A:6C:30:B4:5F:E6: .
+2026-06-01 14:35:59,309 Received 1D:56:1C:15:D2:DC: .
+2026-06-01 14:35:59,309 Received F1:22:33:8F:07:35: .
+2026-06-01 14:35:59,407 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 14:35:59,407 Received 6E:12:F7:6C:AB:B4: .
+2026-06-01 14:35:59,416 Received 6E:12:F7:6C:AB:B4: .
+2026-06-01 14:35:59,416 Received 1D:56:1C:15:D2:DC: .
+2026-06-01 14:35:59,515 Received 28:C4:E6:53:6C:54: .
+2026-06-01 14:35:59,526 Received 6E:12:F7:6C:AB:B4: .
+2026-06-01 14:35:59,530 41 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 14:35:59,530 scan(R) found 41 devices
+2026-06-01 14:36:10,361 [R] [1] Connecting to DC:04:5A:31:59:E0...
+2026-06-01 14:36:10,428 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:36:10,434 Received 44:F6:41:18:AD:AF: .
+2026-06-01 14:36:10,434 Received 27:57:7D:E7:97:72: .
+2026-06-01 14:36:10,559 Received 3B:41:64:F2:EA:7B: .
+2026-06-01 14:36:10,568 Received 24:50:54:87:87:64: .
+2026-06-01 14:36:10,576 Received 3D:BC:46:FC:14:3D: .
+2026-06-01 14:36:10,578 Received 18:5F:F8:A1:2A:1F: .
+2026-06-01 14:36:10,638 Received D8:EF:42:DE:E0:DE: .
+2026-06-01 14:36:10,642 Received 3B:9F:E7:58:C8:8A: .
+2026-06-01 14:36:10,652 Received 0B:72:E7:68:30:3E: .
+2026-06-01 14:36:10,658 Received 00:F2:CF:E8:F2:B1: .
+2026-06-01 14:36:10,661 Received 3B:41:64:F2:EA:7B: .
+2026-06-01 14:36:10,662 Received 31:26:03:52:04:E3: .
+2026-06-01 14:36:10,768 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:36:10,772 Received 63:90:BE:1F:83:4A: .
+2026-06-01 14:36:10,773 Received 35:DD:D2:5C:F1:09: .
+2026-06-01 14:36:10,781 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:36:10,873 Received F1:22:33:8F:98:50: .
+2026-06-01 14:36:10,878 Received F1:22:33:8F:98:50: AIMA-8F9850.
+2026-06-01 14:36:10,878 Received 3D:BC:46:FC:14:3D: .
+2026-06-01 14:36:10,878 Received 18:5F:F8:A1:2A:1F: .
+2026-06-01 14:36:10,889 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:36:10,904 Received F1:22:33:8F:98:50: .
+2026-06-01 14:36:10,909 Received F1:22:33:8F:98:50: AIMA-8F9850.
+2026-06-01 14:36:10,998 Received 3A:0A:CF:47:EA:DF: .
+2026-06-01 14:36:11,113 Received DC:04:5A:31:59:E0: .
+2026-06-01 14:36:11,113 16 devices found. Watcher status: <BluetoothLEAdvertisementWatcherStatus.STOPPED: 3>.
+2026-06-01 14:36:11,113 Connecting to BLE device @ DC:04:5A:31:59:E0
+2026-06-01 14:36:11,222 getting services (service_cache_mode=None, cache_mode=None)...
+2026-06-01 14:36:11,645 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:e0, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-06-01 14:36:11,647 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:e0, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.CLOSED: 0>
+2026-06-01 14:36:12,190 session_status_changed_event_handler: id: BluetoothLE#BluetoothLE98:bd:80:7c:0f:f0-dc:04:5a:31:59:e0, error: <BluetoothError.SUCCESS: 0>, status: <GattSessionStatus.ACTIVE: 1>
+2026-06-01 14:36:12,481 max_pdu_size_changed_handler: 508
+2026-06-01 14:36:13,863 DC:04:5A:31:59:E0: services changed
+2026-06-01 14:36:16,862 [R] [2] Connected! MTU=508
+2026-06-01 14:36:17,521 [R] [3] Subscribed to CHAR3 notify
+2026-06-01 14:36:18,027 [R] [4] Starting handshake...
+2026-06-01 14:36:19,195 [R] [5] Handshake complete!
+2026-06-01 14:36:20,095 [R] [6] Subscribed to State2 notify
+2026-06-01 14:36:20,158 [R] [State2] Received 30 bytes, forwarding to other lamp
+2026-06-01 14:36:21,294 [R] [6] Subscribed to run_mode notify
+2026-06-01 14:36:21,482 [R] [6] Subscribed to light_dir notify
+2026-06-01 14:36:21,659 [R] [6] Subscribed to color_mode notify
+2026-06-01 14:36:21,784 [R] [6] Subscribed to color_hex notify
+2026-06-01 14:36:22,073 [R] [6] Subscribed to auto_bright_switch notify
+2026-06-01 14:36:22,265 [R] [6] Subscribed to manual_bright_val notify
+2026-06-01 14:36:22,441 [R] [6] Subscribed to sleep_switch notify
+2026-06-01 14:36:22,559 [R] [PARAM] sleep_switch notify: {'sleep_switch': 1}
+2026-06-01 14:36:23,039 Read Characteristic 0008 : bytearray(b'0x167501')
+2026-06-01 14:36:23,039 [R] [7] Model ID: 0x167501
+2026-06-01 14:36:23,043 [R] [8] Ready! Device: 0x167501
+2026-06-01 14:36:46,160 Disconnecting from BLE device...
+2026-06-01 14:36:47,131 Disconnecting from BLE device...
+2026-06-01 14:36:47,131 already disconnected
+2026-06-01 14:36:47,131 [R] Disconnected
+2026-06-01 14:50:08,951 set_color_mode(L, 5)
+2026-06-01 14:50:08,952 _write FAIL: not connected side=L
+2026-06-01 14:50:09,409 set_color_mode(L, 3)
+2026-06-01 14:50:09,409 _write FAIL: not connected side=L
+2026-06-01 14:50:09,636 set_color_mode(L, 2)
+2026-06-01 14:50:09,637 _write FAIL: not connected side=L
+2026-06-01 14:50:10,339 set_color_mode(L, 4)
+2026-06-01 14:50:10,339 _write FAIL: not connected side=L
+2026-06-01 14:50:10,598 set_color_mode(L, 5)
+2026-06-01 14:50:10,598 _write FAIL: not connected side=L
+2026-06-01 14:50:10,971 set_color_mode(L, 3)
+2026-06-01 14:50:10,973 _write FAIL: not connected side=L
+2026-06-01 14:50:11,569 set_color_mode(L, 5)
+2026-06-01 14:50:11,570 _write FAIL: not connected side=L
+2026-06-01 14:50:11,787 set_color_mode(L, 3)
+2026-06-01 14:50:11,787 _write FAIL: not connected side=L
+2026-06-01 14:50:12,648 set_color_mode(L, 3)
+2026-06-01 14:50:12,648 _write FAIL: not connected side=L
+2026-06-01 14:50:13,248 set_color_mode(L, 5)
+2026-06-01 14:50:13,248 _write FAIL: not connected side=L
+2026-06-01 14:50:13,445 set_color_mode(L, 3)
+2026-06-01 14:50:13,445 _write FAIL: not connected side=L
+2026-06-01 14:50:13,831 set_color_mode(L, 4)
+2026-06-01 14:50:13,831 _write FAIL: not connected side=L
+2026-06-01 14:50:14,066 set_color_mode(L, 5)
+2026-06-01 14:50:14,066 _write FAIL: not connected side=L
+2026-06-01 14:50:14,550 set_color_mode(L, 4)
+2026-06-01 14:50:14,551 _write FAIL: not connected side=L
+2026-06-01 14:50:14,763 set_color_mode(L, 5)
+2026-06-01 14:50:14,764 _write FAIL: not connected side=L
+2026-06-01 14:50:14,998 set_color_mode(L, 3)
+2026-06-01 14:50:14,998 _write FAIL: not connected side=L
+2026-06-01 14:50:15,182 set_color_mode(L, 2)
+2026-06-01 14:50:15,182 _write FAIL: not connected side=L
+2026-06-01 14:50:15,414 set_color_mode(L, 4)
+2026-06-01 14:50:15,415 _write FAIL: not connected side=L
+2026-06-01 14:50:15,648 set_color_mode(L, 5)
+2026-06-01 14:50:15,648 _write FAIL: not connected side=L
+2026-06-01 14:50:15,888 set_color_mode(L, 3)
+2026-06-01 14:50:15,888 _write FAIL: not connected side=L
+2026-06-01 14:50:16,316 set_color_mode(L, 4)
+2026-06-01 14:50:16,316 _write FAIL: not connected side=L
+2026-06-01 14:50:16,502 set_color_mode(L, 5)
+2026-06-01 14:50:16,503 _write FAIL: not connected side=L
+2026-06-01 14:50:16,694 set_color_mode(L, 3)
+2026-06-01 14:50:16,694 _write FAIL: not connected side=L
