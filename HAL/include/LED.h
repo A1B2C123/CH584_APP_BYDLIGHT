@@ -21,7 +21,7 @@ extern "C" {
 /*********************************************************************
  * CONSTANTS
  */
-#define HAL_LED_POLLING_VALUE    		10
+#define HAL_LED_POLLING_VALUE    		60
 #define CH59X_RGB_Brightness                0.6  /* 已废弃，使用全局变量 RGB_Brightness */
 /* BYD RGB MCU(1).pdf net mapping:
  * DET        -> PA4(A0)
@@ -69,6 +69,8 @@ void Audio_light_down_To_up(void);
 void Audio_light_up_To_down(void);
 void Audio_light_middle_To_side(void);
 void Audio_light_side_To_middle(void);
+
+void Effect_Speed_TriFlow(uint8_t flicker_freq);
 /*********************************************************************
 *********************************************************************/
 

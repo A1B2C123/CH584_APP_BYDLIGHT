@@ -24,12 +24,13 @@
 // 时间参数 10ms一个tick
 #define TICK_MS         10
 #define LONG_PRESS_MS       600
-#define DCLICK_WAIT_MS      220
+#define DCLICK_WAIT_MS      1000
 #define RELEASE_CONFIRM     3u
-#define LONG_LOCK_TIMEOUT   100u
-#define UNLOCK_COOLDOWN     10u
+#define LONG_LOCK_TIMEOUT   30u
+#define UNLOCK_COOLDOWN     3u
 #define SLIDE_DEBOUNCE_TICKS 5u  /* 滑动去抖：50ms冷却，过滤5-10Hz手抖 */
-#define MIN_SLIDE_DISPLACEMENT 2  /* 增量位移至少2个半步才触发滑动 */
+#define PRESS_MOVED_COOLDOWN_TICKS 100u  /* 滑动后双击阻止冷却：500ms（50×10ms） */
+#define MIN_SLIDE_DISPLACEMENT 3  /* 增量位移至少3个半步才触发滑动（过滤双击微动） */
 #define PRESS_POS_DEBOUNCE   3u  /* ST_PRESS位置变化确认tick数（30ms） */
 
 // 6个按键定义（物理位置 1~6）
@@ -46,6 +47,7 @@ typedef enum {
     ST_DEBOUNCE,
     ST_PRESS,
     ST_RELEASE,
+    ST_DEBOUNCE2,  /* 双击窗口内第二次按压消抖 */
     ST_LOCK
 } TouchState;
 

@@ -87,9 +87,10 @@ void WDOG_BAT_IRQHandler(void)
 #define BYD_STATE2_CONNECT_SYNC_DELAY_MS     1200u
 #define BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS 300u
 #define STATE2_DEFERRED_SYNC_DELAY_MS        50u /* Batch window: merge consecutive CHAR writes within 50ms into single State2 snapshot */
-#define STATE2_MIN_INTERVAL_MS               250u /* Minimum interval between State2 sends: rapid writes coalesce, no flooding */
+#define ECHO_COALESCE_DELAY_MS             1000u /* Echo cooling window: rapid CHAR writes coalesce into single echo */
+#define STATE2_MIN_INTERVAL_MS               1000u /* Minimum interval between State2 sends: rapid writes coalesce, no flooding */
 #define STATE_SAVE_DEFERRED_DELAY_MS         50u /* Delay EEPROM save to let State2 notify go out first (EEPROM blocks CPU ~ms) */
-#define SAVE_MIN_INTERVAL_MS                 250u /* Minimum interval between DataFlash saves: coalesce rapid writes */
+#define SAVE_MIN_INTERVAL_MS                 1000u /* Minimum interval between DataFlash saves: coalesce rapid writes */
 
 
 // What is the advertising interval when device is discoverable (units of 625us, 160=100ms)
@@ -231,6 +232,7 @@ static uint8_t g_saveCoolingActive = 0;                  /* 1=in minimum interva
  * Write-back pressure (human tapping ~50-200ms apart) ≫ TMOS tick (~1.67ms), so single-entry
  * buffer is safe: writes don't collide within the same tick for real UI interaction. */
 #define CHAR_ECHO_MAX_LEN          32u   /* Covers MODEGROUP1_CHAR11 (18B), MODESTATE1_CHAR1 (20B), MODESTATE1_CHAR3 (30B frame) */
+#define ECHO_MODESTATE1_FLAG       0x80  /* OR'd into which to distinguish ModeState1 from ModeGroup1 echoes */
 static volatile struct {
     uint8_t pending;                     /* 1 = echo scheduled but not yet sent */
     uint8_t which;                       /* Characteristic ID: MODEGROUP1_CHARx or MODESTATE1_CHAR1 */
@@ -362,7 +364,9 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len);
 static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len);
 static void MODESTATE1_Char1Notify(uint8_t *pValue, uint16_t len);
 static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len);
-static void fill_state2_payload_from_runtime(uint8_t out16[16]);
+static void MODESTATE1_Char5Notify(uint8_t *pValue, uint16_t len);
+static void MODESTATE1_Char6Notify(uint8_t *pValue, uint16_t len);
+static void fill_state2_payload_from_runtime(uint8_t out18[18]);
 static void notify_state2_sync_snapshot(uint8_t flag);
 static void refresh_state2_read_cache(uint8_t flag);
 static void notify_modegroup1_sync_params_all(void);
@@ -1269,9 +1273,16 @@ void Peripheral_Init()
             MODEGROUP1_SetParameter(MODEGROUP1_CHAR1, nameLen, flashName);
             GGS_SetParameter(GGS_DEVICE_NAME_ATT, nameLen, flashName);
             /* 更新扫描响应 */
-            if(nameLen > 29u) nameLen = 29u;
-            scanRspData[0] = nameLen + 1;
+            if(nameLen > 26u) nameLen = 26u;
+            while(nameLen > 0u && (flashName[nameLen - 1u] & 0xC0u) == 0x80u)
+                nameLen--;
+            if(nameLen > 0u && (flashName[nameLen - 1u] & 0xC0u) == 0xC0u)
+                nameLen--;
+            scanRspData[0] = nameLen + 1u;
             tmos_memcpy(&scanRspData[2], flashName, nameLen);
+            scanRspData[nameLen + 2u] = 0x02;
+            scanRspData[nameLen + 3u] = GAP_ADTYPE_POWER_LEVEL;
+            scanRspData[nameLen + 4u] = 4;
             GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
             PRINT("Custom name restored from flash: %s\n", flashName);
         }
@@ -1485,10 +1496,11 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
             g_stateSaveDeferredPending = 0u;
             if(g_saveCoolingActive)
             {
-                /* Minimum interval active → coalesce */
+                /* Minimum interval active → coalesce, reschedule for when cooling expires */
                 g_saveCoalesced = 1u;
                 PRINT("[SAVE] DEFERRED_EVT: coalesced (cooling %ums)\n",
                       (unsigned)SAVE_MIN_INTERVAL_MS);
+                tmos_start_task(Peripheral_TaskID, STATE_SAVE_DEFERRED_EVT, SAVE_MIN_INTERVAL_MS);
             }
             else
             {
@@ -1513,42 +1525,78 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
         }
         else
         {
-            /* Cooling expired, no coalesced data */
-            g_saveCoolingActive = 0u;
+            /* Cooling expired */
+            if(g_saveCoalesced)
+            {
+                /* Coalesced data pending → save once */
+                g_saveCoalesced = 0u;
+                g_saveCoolingActive = 0u;
+                PRINT("[SAVE] DEFERRED_EVT: re-save coalesced\n");
+                ModeControl_SaveState();
+                PRINT("[SAVE] DEFERRED_EVT: SaveState done\n");
+            }
+            else
+            {
+                /* No coalesced data → clear cooling */
+                g_saveCoolingActive = 0u;
+            }
         }
-        return (events ^ STATE_SAVE_DEFERRED_EVT);
+        events &= ~STATE_SAVE_DEFERRED_EVT;
     }
 
+    /* Echo notify — timestamp-based coalescing.
+     * tmos_start_task with 0x8000 event bit doesn't work, so use delay=0
+     * and coalesce in handler: if within cooling window, reschedule. */
     if(events & CHAR_ECHO_DEFERRED_EVT)
     {
+        static uint32_t g_echoLastSendTick = 0;
+        #define ECHO_COOLING_TICKS  MS1_TO_SYSTEM_TIME(ECHO_COALESCE_DELAY_MS)
         if(g_charEchoDeferred.pending)
         {
-            g_charEchoDeferred.pending = 0u;
-            PRINT("[ECHO] deferred: which=0x%02X len=%u\n",
-                  (unsigned)g_charEchoDeferred.which, (unsigned)g_charEchoDeferred.len);
-            bStatus_t st;
-            if(g_charEchoDeferred.which == MODESTATE1_CHAR1)
+            uint32_t now = TMOS_GetSystemClock();
+            uint32_t elapsed = now - g_echoLastSendTick;
+            if(elapsed < ECHO_COOLING_TICKS)
             {
-                MODESTATE1_Char1Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
-                st = SUCCESS;
+                /* Still in cooling window — reschedule, don't send yet */
+                tmos_start_task(Peripheral_TaskID, CHAR_ECHO_DEFERRED_EVT, 0u);
+                events &= ~CHAR_ECHO_DEFERRED_EVT;
+                goto echo_done;
             }
-            else if(g_charEchoDeferred.which == MODESTATE1_CHAR3)
+            uint8_t which = g_charEchoDeferred.which;
+            uint8_t is_modestate1 = which & ECHO_MODESTATE1_FLAG;
+            which &= ~ECHO_MODESTATE1_FLAG;
+            g_charEchoDeferred.pending = 0u;
+            g_echoLastSendTick = now;
+            PRINT("[ECHO] send: tick=%lu which=0x%02X len=%u svc=%s\n",
+                  (unsigned long)now,
+                  (unsigned)which, (unsigned)g_charEchoDeferred.len,
+                  is_modestate1 ? "MS1" : "MG1");
+            bStatus_t st;
+            if(is_modestate1)
             {
-                MODESTATE1_Char3Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+                if(which == MODESTATE1_CHAR1)
+                    MODESTATE1_Char1Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+                else if(which == MODESTATE1_CHAR3)
+                    MODESTATE1_Char3Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+                else if(which == MODESTATE1_CHAR5)
+                    MODESTATE1_Char5Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+                else if(which == MODESTATE1_CHAR6)
+                    MODESTATE1_Char6Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
                 st = SUCCESS;
             }
             else
             {
-                st = modegroup1_notify_by_which(g_charEchoDeferred.which,
+                st = modegroup1_notify_by_which(which,
                                                 g_charEchoDeferred.data,
                                                 g_charEchoDeferred.len);
             }
             if(st != SUCCESS)
-                PRINT("[ECHO] deferred send failed: st=0x%02X which=0x%02X\n",
+                PRINT("[ECHO] send failed: st=0x%02X which=0x%02X\n",
                       (unsigned)st, (unsigned)g_charEchoDeferred.which);
         }
-        return (events ^ CHAR_ECHO_DEFERRED_EVT);
+        events &= ~CHAR_ECHO_DEFERRED_EVT;
     }
+echo_done:
 
     /* WCH 原厂 OTA IAP：与 11 示例工程 OTA_FLASH_ERASE_EVT 逻辑一致（未完成时 return(events) 保持事件位） */
     if(events & OTA_FLASH_ERASE_EVT)
@@ -1639,12 +1687,15 @@ static void Peripheral_ProcessTMOSMsg(tmos_event_hdr_t *pMsg)
             gattMsgEvent_t *pGattMsg = (gattMsgEvent_t *)pMsg;
             if(pGattMsg->method == ATT_EXCHANGE_MTU_RSP)
             {
-                uint16_t newMtu = ATT_GetMTU(pGattMsg->connHandle);
+                /* MTU exchange 响应的 connHandle 可能是 0x0000（INVALID），
+                 * 用 peripheralConnList.connHandle 查询真实 MTU */
+                uint16_t realHandle = peripheralConnList.connHandle;
+                uint16_t newMtu = ATT_GetMTU(realHandle);
                 if(newMtu > peripheralMTU)
                 {
                     peripheralMTU = newMtu;
                     PRINT("BLE MTU updated: conn=0x%04X mtu=%u max_write=%u\n",
-                          (unsigned)pGattMsg->connHandle,
+                          (unsigned)realHandle,
                           (unsigned)peripheralMTU,
                           (unsigned)(peripheralMTU - 3u));
                 }
@@ -2224,9 +2275,19 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
 static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
-    if(len > (peripheralMTU - 3))
+    uint16_t effMtu = ATT_MTU_SIZE;
+    if(peripheralConnList.connHandle != INVALID_CONNHANDLE)
     {
-        PRINT("Too large noti\n");
+        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+        if(m >= ATT_MTU_SIZE) effMtu = m;
+    }
+    else if(peripheralMTU >= ATT_MTU_SIZE)
+    {
+        effMtu = peripheralMTU;
+    }
+    if(len > (effMtu - 3))
+    {
+        PRINT("Too large noti: len=%u max=%u (mtu=%u)\n", (unsigned)len, (unsigned)(effMtu - 3), (unsigned)effMtu);
         return;
     }
     noti.len = len;
@@ -2236,8 +2297,17 @@ static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len)
         tmos_memcpy(noti.pValue, pValue, noti.len);
         if(MODEGROUP1_Notify_CHAR1(peripheralConnList.connHandle, &noti) != SUCCESS)
         {
+            PRINT("CHAR1 notify failed: len=%u conn=0x%04X\n", (unsigned)len, (unsigned)peripheralConnList.connHandle);
             GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
         }
+        else
+        {
+            PRINT("CHAR1 notify ok: len=%u\n", (unsigned)len);
+        }
+    }
+    else
+    {
+        PRINT("CHAR1 GATT_bm_alloc fail len=%u conn=0x%04X\n", (unsigned)len, (unsigned)peripheralConnList.connHandle);
     }
 
 }
@@ -2306,6 +2376,46 @@ static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len)
         }
     }
 
+}
+
+/* MODESTATE1 Char5 通知（竞速开关） */
+static void MODESTATE1_Char5Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    bStatus_t st;
+    if(len > (peripheralMTU - 3u)) return;
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        st = MODESTATE1_Notify_CHAR5(peripheralConnList.connHandle, &noti);
+        if(st != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            PRINT("[S2] race notify failed: st=0x%02X val=%u\n", (unsigned)st, (unsigned)*pValue);
+        }
+    }
+}
+
+/* MODESTATE1 Char6 通知（闪烁频率） */
+static void MODESTATE1_Char6Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    bStatus_t st;
+    if(len > (peripheralMTU - 3u)) return;
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        st = MODESTATE1_Notify_CHAR6(peripheralConnList.connHandle, &noti);
+        if(st != SUCCESS)
+        {
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            PRINT("[S2] flicker notify failed: st=0x%02X val=%u\n", (unsigned)st, (unsigned)*pValue);
+        }
+    }
 }
 
 void Peripheral_SetOTAStatus(uint8_t status)
@@ -2486,7 +2596,7 @@ static uint8_t char11_hex_nibble(uint8_t c)
     return 0xFF;
 }
 
-/* 16 字节 State2 载荷的 CRC16-Modbus 校验 */
+/* 16 字节 State2 载荷的 CRC16-Modbus 校验（兼容旧帧解析） */
 static uint16_t sync_crc16_payload16(const uint8_t *data16)
 {
     uint16_t crc = 0xFFFF;
@@ -2494,6 +2604,25 @@ static uint16_t sync_crc16_payload16(const uint8_t *data16)
     for(i = 0; i < 16u; i++)
     {
         crc ^= data16[i];
+        for(j = 0; j < 8u; j++)
+        {
+            if(crc & 1u)
+                crc = (uint16_t)((crc >> 1) ^ 0xA001u);
+            else
+                crc >>= 1;
+        }
+    }
+    return crc;
+}
+
+/* 18 字节 State2 载荷的 CRC16-Modbus 校验 */
+static uint16_t sync_crc16_payload18(const uint8_t *data18)
+{
+    uint16_t crc = 0xFFFF;
+    uint8_t i, j;
+    for(i = 0; i < 18u; i++)
+    {
+        crc ^= data18[i];
         for(j = 0; j < 8u; j++)
         {
             if(crc & 1u)
@@ -2518,8 +2647,8 @@ static void write_be16_u8(uint8_t *p, uint16_t v)
     p[1] = (uint8_t)(v & 0xFFu);
 }
 
-/* 解析 State2 同步载荷（A9 CE 31 帧 → 16 字节 payload） */
-static uint8_t parse_state2_sync_payload(const uint8_t *in, uint16_t len, uint8_t out16[16], uint8_t *seq, uint8_t *hadFrame)
+/* 解析 State2 同步载荷（A9 CE 31 帧 → 18 字节 payload，兼容旧16字节帧） */
+static uint8_t parse_state2_sync_payload(const uint8_t *in, uint16_t len, uint8_t out18[18], uint8_t *seq, uint8_t *hadFrame)
 {
     if(len >= 30u &&
        in[0] == 0xA9u && in[1] == 0xCEu && in[2] == 0x31u &&
@@ -2527,28 +2656,50 @@ static uint8_t parse_state2_sync_payload(const uint8_t *in, uint16_t len, uint8_
     {
         uint16_t payloadLen = read_be16_u8(&in[9]);
         uint16_t totalLen = (uint16_t)(11u + payloadLen + 1u);
-        if(payloadLen >= 18u && totalLen == len)
+
+        if(payloadLen == 20u && totalLen == len && len >= 32u)
         {
-            uint16_t rxCrc = read_be16_u8(&in[27]);
-            uint16_t calcCrc = sync_crc16_payload16(&in[11]);
+            /* 新帧：18字节 payload + 2字节 CRC */
+            uint16_t rxCrc = read_be16_u8(&in[29]);
+            uint16_t calcCrc = sync_crc16_payload18(&in[11]);
             if(rxCrc == calcCrc)
             {
-                tmos_memcpy(out16, &in[11], 16);
+                tmos_memcpy(out18, &in[11], 18u);
                 *seq = in[6];
                 *hadFrame = 1u;
                 return 1u;
             }
         }
-        /* Frame-shaped payload with bad CRC/len must be rejected.
-         * Do not fall back to raw16, otherwise header bytes may be mis-applied as state.
-         */
+        else if(payloadLen == 18u && totalLen == len && len >= 30u)
+        {
+            /* 旧帧兼容：16字节 payload + 2字节 CRC */
+            uint16_t rxCrc = read_be16_u8(&in[27]);
+            uint16_t calcCrc = sync_crc16_payload16(&in[11]);
+            if(rxCrc == calcCrc)
+            {
+                tmos_memset(out18, 0, 18u);
+                tmos_memcpy(out18, &in[11], 16u);
+                *seq = in[6];
+                *hadFrame = 1u;
+                return 1u;
+            }
+        }
+        /* Frame-shaped payload with bad CRC/len must be rejected. */
         return 0u;
     }
 
-    /* Raw payload mode: only accept exact 16 bytes. */
+    /* Raw payload mode */
+    if(len == 18u)
+    {
+        tmos_memcpy(out18, in, 18u);
+        *seq = 0u;
+        *hadFrame = 0u;
+        return 1u;
+    }
     if(len == 16u)
     {
-        tmos_memcpy(out16, in, 16);
+        tmos_memset(out18, 0, 18u);
+        tmos_memcpy(out18, in, 16u);
         *seq = 0u;
         *hadFrame = 0u;
         return 1u;
@@ -2556,11 +2707,11 @@ static uint8_t parse_state2_sync_payload(const uint8_t *in, uint16_t len, uint8_
     return 0u;
 }
 
-/* 构建 State2 同步响应帧（flag=0x02） */
+/* 构建 State2 同步响应帧（flag=0x02），18字节 payload，帧总长 32B */
 __attribute__((section(".highcode")))
-static uint16_t build_state2_sync_response_frame(uint8_t *out, uint8_t seq, const uint8_t payload16[16])
+static uint16_t build_state2_sync_response_frame(uint8_t *out, uint8_t seq, const uint8_t payload18[18])
 {
-    uint16_t crc = sync_crc16_payload16(payload16);
+    uint16_t crc = sync_crc16_payload18(payload18);
     out[0] = 0xA9u;
     out[1] = 0xCEu;
     out[2] = 0x31u;
@@ -2569,17 +2720,17 @@ static uint16_t build_state2_sync_response_frame(uint8_t *out, uint8_t seq, cons
     out[5] = 0x02u;      /* 同步完成响应 */
     out[6] = seq;        /* 写入和响应序号一致 */
     write_be16_u8(&out[7], 0x0001u);
-    write_be16_u8(&out[9], 18u); /* payload16 + crc16 */
-    tmos_memcpy(&out[11], payload16, 16);
-    write_be16_u8(&out[27], crc);
-    out[29] = 0x4Eu;
-    return 30u;
+    write_be16_u8(&out[9], 20u); /* payload18 + crc16 */
+    tmos_memcpy(&out[11], payload18, 18u);
+    write_be16_u8(&out[29], crc);
+    out[31] = 0x4Eu;
+    return 32u;
 }
 
-/* 构建 State2 同步帧（可指定 flag：0x00=连接, 0x01=参数变化） */
-static uint16_t build_state2_sync_frame(uint8_t *out, uint8_t seq, uint8_t flag, const uint8_t payload16[16])
+/* 构建 State2 同步帧（可指定 flag：0x00=连接, 0x01=参数变化），18字节 payload */
+static uint16_t build_state2_sync_frame(uint8_t *out, uint8_t seq, uint8_t flag, const uint8_t payload18[18])
 {
-    uint16_t n = build_state2_sync_response_frame(out, seq, payload16);
+    uint16_t n = build_state2_sync_response_frame(out, seq, payload18);
     out[5] = flag;
     return n;
 }
@@ -2604,13 +2755,13 @@ static void dump_hex_prefix(const char *tag, const uint8_t *buf, uint16_t len, u
 /* Maintain 0x0018 readback cache even if connect-time notify is disabled. */
 static void refresh_state2_read_cache(uint8_t flag)
 {
-    uint8_t payload16[16];
-    uint8_t frameBuf[30];
+    uint8_t payload18[18];
+    uint8_t frameBuf[32];
     uint16_t n;
     bStatus_t st;
 
-    fill_state2_payload_from_runtime(payload16);
-    n = build_state2_sync_frame(frameBuf, g_state2SyncSeq, flag, payload16);
+    fill_state2_payload_from_runtime(payload18);
+    n = build_state2_sync_frame(frameBuf, g_state2SyncSeq, flag, payload18);
     st = MODESTATE1_SetParameter(MODESTATE1_CHAR3, (uint8_t)n, frameBuf);
     if(st != SUCCESS)
     {
@@ -2667,35 +2818,47 @@ static uint16_t modegroup1_build_notify_from_read_contract(uint8_t which, uint8_
 }
 
 __attribute__((section(".highcode")))
-/* 调度延迟 DataFlash 保存（250ms 冷却合并） */
+/* 调度延迟 DataFlash 保存（1000ms 冷却合并） */
 static void schedule_deferred_save(void)
 {
     g_stateSaveDeferredPending = 1u;
-    if(!tmos_start_task(Peripheral_TaskID, STATE_SAVE_DEFERRED_EVT, STATE_SAVE_DEFERRED_DELAY_MS))
-    {
-        g_stateSaveDeferredPending = 0u;
-        ModeControl_SaveState();
-    }
+    tmos_start_task(Peripheral_TaskID, STATE_SAVE_DEFERRED_EVT, STATE_SAVE_DEFERRED_DELAY_MS);
 }
 
 __attribute__((section(".highcode")))
-/* 调度 Char 回显通知（TMOS 0-delay 异步发送，避免 blePending） */
+/* 调度 Char 回显通知（延迟发送 + 合并：快速写入时只发最后一条） */
 static void schedule_char_echo(uint8_t which, const uint8_t *data, uint8_t len)
 {
+    static uint32_t prev_sched_tick = 0;
+    uint32_t now = TMOS_GetSystemClock();
+    uint32_t delta_ms = (now - prev_sched_tick) * SYSTEM_TIME_MICROSEN / 1000u;
+    uint8_t ret;
+    prev_sched_tick = now;
+
     if(len > CHAR_ECHO_MAX_LEN)
         len = CHAR_ECHO_MAX_LEN;
     g_charEchoDeferred.which = which;
     g_charEchoDeferred.len = len;
     g_charEchoDeferred.pending = 1;
     tmos_memcpy(g_charEchoDeferred.data, data, len);
-    if(!tmos_start_task(Peripheral_TaskID, CHAR_ECHO_DEFERRED_EVT, 0u))
+    ret = tmos_start_task(Peripheral_TaskID, CHAR_ECHO_DEFERRED_EVT, ECHO_COALESCE_DELAY_MS);
+    PRINT("[ECHO] sched: tick=%lu delta=%lums ret=%u which=0x%02X\n",
+          (unsigned long)now, (unsigned long)delta_ms, (unsigned)ret, (unsigned)which);
+    if(!ret)
     {
-        /* Timer start failed — unlikely, but fallback to synchronous notify.
-         * In GATT callback context this may blePending, but better than silent drop. */
         g_charEchoDeferred.pending = 0u;
-        PRINT("[ECHO] sync fallback: which=0x%02X len=%u\n", (unsigned)which, (unsigned)len);
-        if(which == MODESTATE1_CHAR1)
-            MODESTATE1_Char1Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+        if(which & ECHO_MODESTATE1_FLAG)
+        {
+            uint8_t idx = which & ~ECHO_MODESTATE1_FLAG;
+            if(idx == MODESTATE1_CHAR1)
+                MODESTATE1_Char1Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+            else if(idx == MODESTATE1_CHAR3)
+                MODESTATE1_Char3Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+            else if(idx == MODESTATE1_CHAR5)
+                MODESTATE1_Char5Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+            else if(idx == MODESTATE1_CHAR6)
+                MODESTATE1_Char6Notify(g_charEchoDeferred.data, g_charEchoDeferred.len);
+        }
         else
             modegroup1_notify_by_which(which, g_charEchoDeferred.data, g_charEchoDeferred.len);
     }
@@ -2797,26 +2960,28 @@ static void modegroup1_fanout_notify_step(void)
     tmos_start_task(Peripheral_TaskID, MODEGROUP1_FANOUT_NOTIFY_EVT, MODEGROUP1_FANOUT_NOTIFY_GAP_MS);
 }
 
-/* 从运行时状态填充 16 字节 State2 载荷 */
+/* 从运行时状态填充 18 字节 State2 载荷 */
 __attribute__((section(".highcode")))
-static void fill_state2_payload_from_runtime(uint8_t out16[16])
+static void fill_state2_payload_from_runtime(uint8_t out18[18])
 {
-    out16[0]  = frame.payload.sleep_switch;
-    out16[1]  = frame.payload.color_mode;
-    out16[2]  = frame.payload.run_mode;
-    out16[3]  = frame.payload.light_dir;
-    out16[4]  = frame.payload.auto_bright_switch;
-    out16[5]  = frame.payload.auto_bright_val;
-    out16[6]  = frame.payload.manual_bright_val;
-    out16[7]  = frame.payload.custom_rgb[0];
-    out16[8]  = frame.payload.custom_rgb[1];
-    out16[9]  = frame.payload.custom_rgb[2];
-    out16[10] = frame.payload.grad_start_rgb[0];
-    out16[11] = frame.payload.grad_start_rgb[1];
-    out16[12] = frame.payload.grad_start_rgb[2];
-    out16[13] = frame.payload.grad_end_rgb[0];
-    out16[14] = frame.payload.grad_end_rgb[1];
-    out16[15] = frame.payload.grad_end_rgb[2];
+    out18[0]  = frame.payload.sleep_switch;
+    out18[1]  = frame.payload.color_mode;
+    out18[2]  = frame.payload.run_mode;
+    out18[3]  = frame.payload.light_dir;
+    out18[4]  = frame.payload.auto_bright_switch;
+    out18[5]  = frame.payload.auto_bright_val;
+    out18[6]  = frame.payload.manual_bright_val;
+    out18[7]  = frame.payload.custom_rgb[0];
+    out18[8]  = frame.payload.custom_rgb[1];
+    out18[9]  = frame.payload.custom_rgb[2];
+    out18[10] = frame.payload.grad_start_rgb[0];
+    out18[11] = frame.payload.grad_start_rgb[1];
+    out18[12] = frame.payload.grad_start_rgb[2];
+    out18[13] = frame.payload.grad_end_rgb[0];
+    out18[14] = frame.payload.grad_end_rgb[1];
+    out18[15] = frame.payload.grad_end_rgb[2];
+    out18[16] = frame.payload.race_mode;
+    out18[17] = frame.payload.flicker_freq;
 }
 
 /* 发送 State2 同步快照（连接/参数变化/响应） */
@@ -2824,8 +2989,8 @@ __attribute__((section(".highcode")))
 static void notify_state2_sync_snapshot(uint8_t flag)
 {
 #if (BYD_STATE2_SYNC_NOTIFY_ENABLE)
-    uint8_t payload16[16];
-    uint8_t frameBuf[30];
+    uint8_t payload18[18];
+    uint8_t frameBuf[32];
     uint16_t n;
     uint8_t seq = g_state2SyncSeq++;
     uint16_t effMtu = ATT_MTU_SIZE;
@@ -2841,13 +3006,15 @@ static void notify_state2_sync_snapshot(uint8_t flag)
             effMtu = peripheralMTU;
     }
 
-    fill_state2_payload_from_runtime(payload16);
-    PRINT("[DBG] State2 TX: mode=%u custom=[%02X%02X%02X] grad=[%02X%02X%02X]->[%02X%02X%02X]\n",
+    fill_state2_payload_from_runtime(payload18);
+    PRINT("[DBG] State2 TX: mode=%u race=%u flicker=%u custom=[%02X%02X%02X] grad=[%02X%02X%02X]->[%02X%02X%02X]\n",
           (unsigned)frame.payload.color_mode,
-          payload16[7], payload16[8], payload16[9],
-          payload16[10], payload16[11], payload16[12],
-          payload16[13], payload16[14], payload16[15]);
-    n = build_state2_sync_frame(frameBuf, seq, flag, payload16);
+          (unsigned)frame.payload.race_mode,
+          (unsigned)frame.payload.flicker_freq,
+          payload18[7], payload18[8], payload18[9],
+          payload18[10], payload18[11], payload18[12],
+          payload18[13], payload18[14], payload18[15]);
+    n = build_state2_sync_frame(frameBuf, seq, flag, payload18);
     /* Read(0x0018) should return the latest sync content, not stale zeros.
      * Keep CHAR3 value aligned with the framed State2 payload (includes current flag).
      */
@@ -2865,16 +3032,16 @@ static void notify_state2_sync_snapshot(uint8_t flag)
          * 这里每次发送前都用 ATT_GetMTU() 获取当前协商 MTU（effMtu），若不足以承载 30B 业务帧，
          * 则降级发送 16B 裸 payload（不带 header/opcode/len/crc/tail），保证默认 MTU=23 也能收到同步数据。
          */
-        BYD_TLOG_STATE2("State2 sync notify downgrade: flag=0x%02X seq=%u frame_len=%u -> raw16 (mtu=%u)\n",
+        BYD_TLOG_STATE2("State2 sync notify downgrade: flag=0x%02X seq=%u frame_len=%u -> raw18 (mtu=%u)\n",
               (unsigned)flag, (unsigned)seq, (unsigned)n, (unsigned)effMtu);
-        dump_hex_prefix("State2 notify(raw16)", payload16, 16u, 16u);
-        MODESTATE1_Char3Notify(payload16, 16);
+        dump_hex_prefix("State2 notify(raw18)", payload18, 18u, 18u);
+        MODESTATE1_Char3Notify(payload18, 18);
     }
     else
     {
         BYD_TLOG_STATE2("State2 sync notify: flag=0x%02X seq=%u len=%u mtu=%u\n",
               (unsigned)flag, (unsigned)seq, (unsigned)n, (unsigned)effMtu);
-        dump_hex_prefix("State2 notify(frame30)", frameBuf, n, n);
+        dump_hex_prefix("State2 notify(frame32)", frameBuf, n, n);
         MODESTATE1_Char3Notify(frameBuf, n);
     }
 #else
@@ -3248,11 +3415,21 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             GGS_SetParameter(GGS_DEVICE_NAME_ATT, len, pValue);
 
             // 同步更新扫描响应数据中的设备名称
+            // scanRspData[31]: [0]=len [1]=type [2..27]=name(26B) [28..30]=TxPower(3B)
             uint8_t nameLen = len;
-            if(nameLen > 29) nameLen = 29; // 扫描响应数据最大29字节
+            if(nameLen > 26) nameLen = 26;
+            // UTF-8 多字节字符边界安全截断：回退不完整的尾部字节
+            while(nameLen > 0 && (pValue[nameLen - 1] & 0xC0) == 0x80)
+                nameLen--;
+            if(nameLen > 0 && (pValue[nameLen - 1] & 0xC0) == 0xC0)
+                nameLen--; // 去掉不完整的首字节（如果刚好在边界上被截断）
 
-            scanRspData[0] = nameLen + 1; // 长度字段
+            scanRspData[0] = nameLen + 1; // 长度字段（含类型字节）
             tmos_memcpy(&scanRspData[2], pValue, nameLen);
+            // 恢复 Tx power level（被截断后需要重新填充）
+            scanRspData[nameLen + 2] = 0x02;
+            scanRspData[nameLen + 3] = GAP_ADTYPE_POWER_LEVEL;
+            scanRspData[nameLen + 4] = 4;
 
             // 更新扫描响应数据
             GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
@@ -3272,18 +3449,13 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("MODEGROUP1 ChangeCB CHAR5 (氛囲灯模式).. \n");
 
         {
-        AmbientLightMode newRunMode = (AmbientLightMode)(newValue[0] & 0x03);
-        if (newRunMode != frame.payload.run_mode)
-        {
-            frame.payload.run_mode = newRunMode;
-            MODEGROUP1Char5[0] = frame.payload.run_mode;
-            PRINT("frame.payload.run_mode.. \n");
-            schedule_char_echo(MODEGROUP1_CHAR5, pValue, (uint8_t)len);
-            PRINT("frame.payload.run_mode:%d,MODEGROUP1Char5[0]:%d\n", frame.payload.run_mode, MODEGROUP1Char5[0]);
-            schedule_deferred_save();
-            g_state2DeferredPending = 1u;
-            tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
-        }
+        frame.payload.run_mode = (AmbientLightMode)(newValue[0] & 0x03);
+        MODEGROUP1Char5[0] = frame.payload.run_mode;
+        PRINT("frame.payload.run_mode:%d\n", frame.payload.run_mode);
+        schedule_char_echo(MODEGROUP1_CHAR5, pValue, (uint8_t)len);
+        schedule_deferred_save();
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
         break;
         }
         }
@@ -3295,16 +3467,12 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("MODEGROUP1 ChangeCB CHAR7 (光效方向).. \n");
 
         {
-        uint8_t newLightDir = (uint8_t)(newValue[0] & 0x03);
-        if (newLightDir != frame.payload.light_dir)
-        {
-            frame.payload.light_dir = newLightDir;
-            MODEGROUP1Char7[0] = frame.payload.light_dir;
-            schedule_char_echo(MODEGROUP1_CHAR7, pValue, (uint8_t)len);
-            schedule_deferred_save();
-            g_state2DeferredPending = 1u;
-            tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
-        }
+        frame.payload.light_dir = (uint8_t)(newValue[0] & 0x03);
+        MODEGROUP1Char7[0] = frame.payload.light_dir;
+        schedule_char_echo(MODEGROUP1_CHAR7, pValue, (uint8_t)len);
+        schedule_deferred_save();
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
         break;
         }
         }
@@ -3316,16 +3484,12 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("MODEGROUP1 ChangeCB CHAR9 (灯效选择).. \n");
 
         {
-        LightEffect newColorMode = (LightEffect)(newValue[0] & 0x07);
-        if (newColorMode != frame.payload.color_mode)
-        {
-            frame.payload.color_mode = newColorMode;
-            MODEGROUP1Char9[0] = frame.payload.color_mode;
-            schedule_char_echo(MODEGROUP1_CHAR9, MODEGROUP1Char9, 1);
-            schedule_deferred_save();
-            g_state2DeferredPending = 1u;
-            tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
-        }
+        frame.payload.color_mode = (LightEffect)(newValue[0] & 0x07);
+        MODEGROUP1Char9[0] = frame.payload.color_mode;
+        schedule_char_echo(MODEGROUP1_CHAR9, MODEGROUP1Char9, 1);
+        schedule_deferred_save();
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
         break;
         }
         }
@@ -3371,6 +3535,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
             tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
 
+            /* CHAR11 echo: change-guarded (memcmp above), only fires on actual value change.
+             * Provides immediate feedback to car before State2 snapshot arrives. */
             schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
@@ -3387,17 +3553,13 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("MODEGROUP1 ChangeCB CHAR13 (自动/手动亮度切换).. \n");
 
         {
-        BrightnessMode newBrightSwitch = (BrightnessMode)(newValue[0] & 0x01);
-        if (newBrightSwitch != frame.payload.auto_bright_switch)
-        {
-            frame.payload.auto_bright_switch = newBrightSwitch;
-            MODEGROUP1Char13[0] = frame.payload.auto_bright_switch;
-            PRINT("frame.payload.auto_bright_switch:%d)\n",frame.payload.auto_bright_switch);
-            schedule_char_echo(MODEGROUP1_CHAR13, pValue, (uint8_t)len);
-            schedule_deferred_save();
-            g_state2DeferredPending = 1u;
-            tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
-        }
+        frame.payload.auto_bright_switch = (BrightnessMode)(newValue[0] & 0x01);
+        MODEGROUP1Char13[0] = frame.payload.auto_bright_switch;
+        PRINT("frame.payload.auto_bright_switch:%d\n", frame.payload.auto_bright_switch);
+        schedule_char_echo(MODEGROUP1_CHAR13, pValue, (uint8_t)len);
+        schedule_deferred_save();
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
         break;
         }
         }
@@ -3432,15 +3594,12 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         if(Brightness > 100u)
             Brightness = 100u;
         PRINT("Brightness parsed=%u (len=%u)\n", (unsigned)Brightness, (unsigned)len);
-        if (Brightness != frame.payload.manual_bright_val)
-        {
-            frame.payload.manual_bright_val = Brightness;
-            MODEGROUP1Char15[0] = frame.payload.manual_bright_val;
-            schedule_char_echo(MODEGROUP1_CHAR15, MODEGROUP1Char15, 1);
-            schedule_deferred_save();
-            g_state2DeferredPending = 1u;
-            tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
-        }
+        frame.payload.manual_bright_val = Brightness;
+        MODEGROUP1Char15[0] = frame.payload.manual_bright_val;
+        schedule_char_echo(MODEGROUP1_CHAR15, MODEGROUP1Char15, 1);
+        schedule_deferred_save();
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
 
         break;
         
@@ -3516,9 +3675,12 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             {
                  frame.payload.sleep_switch =0;
             }
-            
+
+            /* 同步更新 GATT 属性，确保车机 read CHAR1/CHAR2 能拿到最新值 */
+            MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &frame.payload.sleep_switch);
+
             // 回复车机 (deferred)
-            schedule_char_echo(MODESTATE1_CHAR1, pValue, (uint8_t)len);
+            schedule_char_echo(MODESTATE1_CHAR1 | ECHO_MODESTATE1_FLAG, pValue, (uint8_t)len);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3528,15 +3690,15 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         case MODESTATE1_CHAR3: // State2 (0x0018) - 左右灯同步设置项
         {
             uint8_t newValue[MODESTATE1_CHAR3_LEN];
-            uint8_t syncPayload[16];
-            uint8_t appliedPayload[16];
+            uint8_t syncPayload[18];
+            uint8_t appliedPayload[18];
             uint8_t syncSeq = 0;
             uint8_t hadFrame = 0;
             uint8_t notifyBuf[32];
             uint16_t notifyLen = len;
             tmos_memcpy(newValue, pValue, len);
             BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR3 (左右灯同步设置).. \n");
-            
+
             BYD_TLOG_STATE2("SyncData: len=%d\n",len);
             for(int i = 0; i < len; i++)
             {
@@ -3544,8 +3706,18 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             }
             if(len >= 30u && newValue[0] == 0xA9u && newValue[1] == 0xCEu && newValue[2] == 0x31u)
             {
-                uint16_t rxCrc = (uint16_t)(((uint16_t)newValue[27] << 8) | newValue[28]);
-                uint16_t calcCrc = sync_crc16_payload16(&newValue[11]);
+                uint16_t payloadLen = (uint16_t)(((uint16_t)newValue[9] << 8) | newValue[10]);
+                uint16_t rxCrc, calcCrc;
+                if(payloadLen == 20u && len >= 32u)
+                {
+                    rxCrc = (uint16_t)(((uint16_t)newValue[29] << 8) | newValue[30]);
+                    calcCrc = sync_crc16_payload18(&newValue[11]);
+                }
+                else
+                {
+                    rxCrc = (uint16_t)(((uint16_t)newValue[27] << 8) | newValue[28]);
+                    calcCrc = sync_crc16_payload16(&newValue[11]);
+                }
                 BYD_TLOG_STATE2("SyncData frame check: flag=0x%02X seq=%u opcode=0x%02X%02X plen=0x%02X%02X rx_crc=0x%04X calc_crc=0x%04X tail=0x%02X\n",
                       (unsigned)newValue[5], (unsigned)newValue[6],
                       (unsigned)newValue[7], (unsigned)newValue[8],
@@ -3568,11 +3740,12 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 //////////////////////////////////// 按照 State2 协议载荷格式解析并同步到本地控制结构 /////////////////////////////////////
             /* Capture old state BEFORE applying — detect no-op sync to break
              * the feedback loop: head unit re-sends same state from other lamp. */
-            uint8_t oldPayload[16];
+            uint8_t oldPayload[18];
             fill_state2_payload_from_runtime(oldPayload);
 				    
 				    // ================== 基础控制 ==================
 				    frame.payload.sleep_switch        = syncPayload[0]; // 休眠开关
+				    MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &frame.payload.sleep_switch); /* 同步 GATT 属性 */
 				    frame.payload.color_mode          = syncPayload[1]; // 颜色模式
 				    frame.payload.run_mode            = syncPayload[2]; // 运行模式（常亮/呼吸/拾音）
 				    frame.payload.light_dir           = syncPayload[3]; // 拾音方向
@@ -3587,20 +3760,24 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 				    frame.payload.custom_rgb[2] 			= syncPayload[9];
 				    
 				    // 渐变色起止
-				    frame.payload.grad_start_rgb[0]		= syncPayload[10];				    
+				    frame.payload.grad_start_rgb[0]		= syncPayload[10];
 				    frame.payload.grad_start_rgb[1]		= syncPayload[11];
-				    frame.payload.grad_start_rgb[2]		= syncPayload[12];	
-				    frame.payload.grad_end_rgb[0] 		= syncPayload[13]; 				    
-				    frame.payload.grad_end_rgb[1] 		= syncPayload[14]; 				    			    
-				    frame.payload.grad_end_rgb[2] 		= syncPayload[15]; 
-				    
+				    frame.payload.grad_start_rgb[2]		= syncPayload[12];
+				    frame.payload.grad_end_rgb[0] 		= syncPayload[13];
+				    frame.payload.grad_end_rgb[1] 		= syncPayload[14];
+				    frame.payload.grad_end_rgb[2] 		= syncPayload[15];
+
+				    // 竞速模式
+				    frame.payload.race_mode    = syncPayload[16];
+				    frame.payload.flicker_freq = syncPayload[17];
+
 				    ModeControl_SyncSettings(&frame, syncSeq);
 ///////////////////////////////////////////////////////////////////////////////////////////				               
             /* Build reply from actual runtime payload to keep car-side state
              * strictly consistent with what this lamp really applied.
              */
             fill_state2_payload_from_runtime(appliedPayload);
-            if(memcmp(syncPayload, appliedPayload, 16u) != 0)
+            if(memcmp(syncPayload, appliedPayload, 18u) != 0)
             {
                 BYD_TLOG_STATE2("State2 applied differs from RX: "
                       "rx[m=%u c=%u d=%u br=%u] -> ap[m=%u c=%u d=%u br=%u]\n",
@@ -3635,38 +3812,81 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 char11_encode_hex18(rgb9, MODEGROUP1Char11);
             }
 
-            PRINT("[DBG] State2 RX: mode=%u custom=[%02X%02X%02X] grad=[%02X%02X%02X]->[%02X%02X%02X]\n",
+            PRINT("[DBG] State2 RX: mode=%u race=%u flicker=%u custom=[%02X%02X%02X] grad=[%02X%02X%02X]->[%02X%02X%02X]\n",
                   (unsigned)syncPayload[1],
+                  (unsigned)syncPayload[16],
+                  (unsigned)syncPayload[17],
                   syncPayload[7], syncPayload[8], syncPayload[9],
                   syncPayload[10], syncPayload[11], syncPayload[12],
                   syncPayload[13], syncPayload[14], syncPayload[15]);
             PRINT("[DBG] State2 memcmp(old,rx)=%d\n",
-                  memcmp(syncPayload, oldPayload, 16u));
-            /* Only send State2 response + save + fanout when state actually changed.
-             * Unconditional State2 response creates a feedback loop: head unit forwards
-             * each response to the other lamp → infinite CHAR3 writes between paired lights. */
-            if(memcmp(syncPayload, oldPayload, 16u) != 0)
+                  memcmp(syncPayload, oldPayload, 18u));
+            /* 始终回复车机：State2 回显 + 6参数 fanout + CHAR1。
+             * 冷却机制（State2 1000ms / Echo 1000ms / Save 1000ms）已防止回环淹没。 */
+            // 回复车机
+            if(hadFrame)
             {
-                // 回复车机
-                if(hadFrame)
-                {
-                    notifyLen = build_state2_sync_response_frame(notifyBuf, syncSeq, appliedPayload);
-                    schedule_char_echo(MODESTATE1_CHAR3, notifyBuf, (uint8_t)notifyLen);
-                }
-                else
-                {
-                    schedule_char_echo(MODESTATE1_CHAR3, appliedPayload, 16);
-                }
-
-                schedule_deferred_save();
-                notify_modegroup1_sync_params_all();
-                /* CHAR1 (sleep_switch) GATT 属性更新 + notify，否则车机 UI 灯效开关不更新 */
-                {
-                    uint8_t vb = frame.payload.sleep_switch & 0x01;
-                    MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &vb);
-                    MODESTATE1_Char1Notify(&vb, 1);
+                notifyLen = build_state2_sync_response_frame(notifyBuf, syncSeq, appliedPayload);
+                schedule_char_echo(MODESTATE1_CHAR3 | ECHO_MODESTATE1_FLAG, notifyBuf, (uint8_t)notifyLen);
             }
-            }  /* if state changed */
+            else
+            {
+                schedule_char_echo(MODESTATE1_CHAR3 | ECHO_MODESTATE1_FLAG, appliedPayload, 18);
+            }
+
+            /* 只在状态实际变化时才保存，避免每秒 State2 同步都触发 Flash 擦写 */
+            if(memcmp(syncPayload, oldPayload, 18u) != 0)
+            {
+                schedule_deferred_save();
+            }
+            notify_modegroup1_sync_params_all();
+            /* CHAR1 (sleep_switch) GATT 属性更新 + notify，否则车机 UI 灯效开关不更新 */
+            {
+                uint8_t vb = frame.payload.sleep_switch & 0x01;
+                MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &vb);
+                MODESTATE1_Char1Notify(&vb, 1);
+            }
+            /* CHAR5 (race_mode) + CHAR6 (flicker_freq) GATT 属性更新 + notify */
+            {
+                uint8_t rm = frame.payload.race_mode & 0x01;
+                uint8_t ff = frame.payload.flicker_freq & 0x03;
+                MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &rm);
+                MODESTATE1_SetParameter(MODESTATE1_CHAR6, 1, &ff);
+                MODESTATE1_Char5Notify(&rm, 1);
+                MODESTATE1_Char6Notify(&ff, 1);
+            }
+            break;
+        }
+
+        case MODESTATE1_CHAR5: // Race Mode (0x0199) - 竞速开关
+        {
+            uint8_t newValue = pValue[0] & 0x01;
+            BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR5 (竞速开关): %u\n", (unsigned)newValue);
+            if(newValue != frame.payload.race_mode)
+            {
+                frame.payload.race_mode = newValue;
+                MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &newValue);
+                schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, pValue, 1);
+                schedule_deferred_save();
+                g_state2DeferredPending = 1u;
+                tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
+            }
+            break;
+        }
+
+        case MODESTATE1_CHAR6: // Flicker Frequency (0x01AA) - 闪烁频率
+        {
+            uint8_t newValue = pValue[0] & 0x03;
+            BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR6 (闪烁频率): %u\n", (unsigned)newValue);
+            if(newValue != frame.payload.flicker_freq)
+            {
+                frame.payload.flicker_freq = newValue;
+                MODESTATE1_SetParameter(MODESTATE1_CHAR6, 1, &newValue);
+                schedule_char_echo(MODESTATE1_CHAR6 | ECHO_MODESTATE1_FLAG, pValue, 1);
+                schedule_deferred_save();
+                g_state2DeferredPending = 1u;
+                tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
+            }
             break;
         }
 

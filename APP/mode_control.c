@@ -26,7 +26,7 @@ extern uint32_t RGBdataArray[25];
 static void modegroup1_encode_color_hex18(const uint8_t in9[9], uint8_t out18[18]);
 
 #define BYD_STATE_STORE_MAGIC   0x42594453u  /* "BYDS" */
-#define BYD_STATE_STORE_VER     0x02u
+#define BYD_STATE_STORE_VER     0x03u
 #define CUSTOM_NAME_LEN         72
 
 typedef struct __attribute__((packed)) {
@@ -34,7 +34,7 @@ typedef struct __attribute__((packed)) {
     uint8_t version;
     uint8_t payload_len;
     uint8_t reserved[2];
-    uint8_t payload16[16];
+    uint8_t payload18[18];
     uint8_t custom_name[CUSTOM_NAME_LEN];
     uint16_t crc16;
     uint8_t reserved2[2];
@@ -61,44 +61,48 @@ static uint16_t state_crc16_modbus(const uint8_t *data, uint16_t len)
     return crc;
 }
 
-static void state_payload_from_frame(uint8_t out16[16])
+static void state_payload_from_frame(uint8_t out18[18])
 {
-    out16[0]  = frame.payload.sleep_switch;
-    out16[1]  = (uint8_t)frame.payload.color_mode;
-    out16[2]  = (uint8_t)frame.payload.run_mode;
-    out16[3]  = frame.payload.light_dir;
-    out16[4]  = frame.payload.auto_bright_switch;
-    out16[5]  = frame.payload.auto_bright_val;
-    out16[6]  = frame.payload.manual_bright_val;
-    out16[7]  = frame.payload.custom_rgb[0];
-    out16[8]  = frame.payload.custom_rgb[1];
-    out16[9]  = frame.payload.custom_rgb[2];
-    out16[10] = frame.payload.grad_start_rgb[0];
-    out16[11] = frame.payload.grad_start_rgb[1];
-    out16[12] = frame.payload.grad_start_rgb[2];
-    out16[13] = frame.payload.grad_end_rgb[0];
-    out16[14] = frame.payload.grad_end_rgb[1];
-    out16[15] = frame.payload.grad_end_rgb[2];
+    out18[0]  = frame.payload.sleep_switch;
+    out18[1]  = (uint8_t)frame.payload.color_mode;
+    out18[2]  = (uint8_t)frame.payload.run_mode;
+    out18[3]  = frame.payload.light_dir;
+    out18[4]  = frame.payload.auto_bright_switch;
+    out18[5]  = frame.payload.auto_bright_val;
+    out18[6]  = frame.payload.manual_bright_val;
+    out18[7]  = frame.payload.custom_rgb[0];
+    out18[8]  = frame.payload.custom_rgb[1];
+    out18[9]  = frame.payload.custom_rgb[2];
+    out18[10] = frame.payload.grad_start_rgb[0];
+    out18[11] = frame.payload.grad_start_rgb[1];
+    out18[12] = frame.payload.grad_start_rgb[2];
+    out18[13] = frame.payload.grad_end_rgb[0];
+    out18[14] = frame.payload.grad_end_rgb[1];
+    out18[15] = frame.payload.grad_end_rgb[2];
+    out18[16] = frame.payload.race_mode;
+    out18[17] = frame.payload.flicker_freq;
 }
 
-static void state_payload_to_frame(const uint8_t in16[16])
+static void state_payload_to_frame(const uint8_t in18[18])
 {
-    frame.payload.sleep_switch       = in16[0];
-    frame.payload.color_mode         = (LightEffect)in16[1];
-    frame.payload.run_mode           = (AmbientLightMode)in16[2];
-    frame.payload.light_dir          = in16[3];
-    frame.payload.auto_bright_switch = in16[4];
-    frame.payload.auto_bright_val    = in16[5];
-    frame.payload.manual_bright_val  = in16[6];
-    frame.payload.custom_rgb[0]      = in16[7];
-    frame.payload.custom_rgb[1]      = in16[8];
-    frame.payload.custom_rgb[2]      = in16[9];
-    frame.payload.grad_start_rgb[0]  = in16[10];
-    frame.payload.grad_start_rgb[1]  = in16[11];
-    frame.payload.grad_start_rgb[2]  = in16[12];
-    frame.payload.grad_end_rgb[0]    = in16[13];
-    frame.payload.grad_end_rgb[1]    = in16[14];
-    frame.payload.grad_end_rgb[2]    = in16[15];
+    frame.payload.sleep_switch       = in18[0];
+    frame.payload.color_mode         = (LightEffect)in18[1];
+    frame.payload.run_mode           = (AmbientLightMode)in18[2];
+    frame.payload.light_dir          = in18[3];
+    frame.payload.auto_bright_switch = in18[4];
+    frame.payload.auto_bright_val    = in18[5];
+    frame.payload.manual_bright_val  = in18[6];
+    frame.payload.custom_rgb[0]      = in18[7];
+    frame.payload.custom_rgb[1]      = in18[8];
+    frame.payload.custom_rgb[2]      = in18[9];
+    frame.payload.grad_start_rgb[0]  = in18[10];
+    frame.payload.grad_start_rgb[1]  = in18[11];
+    frame.payload.grad_start_rgb[2]  = in18[12];
+    frame.payload.grad_end_rgb[0]    = in18[13];
+    frame.payload.grad_end_rgb[1]    = in18[14];
+    frame.payload.grad_end_rgb[2]    = in18[15];
+    frame.payload.race_mode          = in18[16];
+    frame.payload.flicker_freq       = in18[17];
 }
 
 void ModeControl_SetCustomName(const uint8_t *name, uint8_t len)
@@ -195,41 +199,43 @@ void RGB_Effects_Update(void)
     	RGB_Brightness = (float)frame.payload.auto_bright_val / 100.0f;
     }
 
-    // 颜色选择 - 主题模式使用波纹效果
-    if (frame.payload.color_mode >= LIGHT_EFFECT_SPORTS &&
-        frame.payload.color_mode <= LIGHT_EFFECT_FANTASY)
+    // 颜色选择 - 竞速模式跳过（颜色由速度效果函数硬编码）
+    if (frame.payload.run_mode != MODE_SPEED)
     {
-        Effect_Wave();
-    }
-    else       //自定义颜色
-    {
-         if(frame.payload.color_mode==LIGHT_EFFECT_MONOCHROME)
-         {
-            float ratio;
-            unsigned char r,g,b;
-            for(uint8_t ii=0; ii<25; ii++)
-            {
-                ratio = (float)ii / 24.0f;
-                r = frame.payload.custom_rgb[0] + (frame.payload.custom_rgb[0] - frame.payload.custom_rgb[0]) * ratio;
-                g = frame.payload.custom_rgb[1] + (frame.payload.custom_rgb[1] - frame.payload.custom_rgb[1]) * ratio;
-                b = frame.payload.custom_rgb[2] + (frame.payload.custom_rgb[2] - frame.payload.custom_rgb[2]) * ratio;
-                RGBdataArray[ii] = (r<<16)|(g<<8) |(b<<0) ;
-            }
-         }
-         else if(frame.payload.color_mode==LIGHT_EFFECT_GRADIENT)
-         {
-					float ratio;
-					unsigned char r,g,b;
-
-				  for(uint8_t ii=0; ii<25; ii++)
-			    {
-			     ratio = (float)ii / 24.0f;
-					 r = frame.payload.grad_start_rgb[0] + (frame.payload.grad_end_rgb[0] - frame.payload.grad_start_rgb[0]) * ratio;
-					 g = frame.payload.grad_start_rgb[1] + (frame.payload.grad_end_rgb[1] - frame.payload.grad_start_rgb[1]) * ratio;
-					 b = frame.payload.grad_start_rgb[2] + (frame.payload.grad_end_rgb[2] - frame.payload.grad_start_rgb[2]) * ratio;
-			   	 RGBdataArray[ii] = (r<<16)|(g<<8) |(b<<0) ;
-			    }
-         }
+        if (frame.payload.color_mode >= LIGHT_EFFECT_SPORTS &&
+            frame.payload.color_mode <= LIGHT_EFFECT_FANTASY)
+        {
+            Effect_Wave();
+        }
+        else       //自定义颜色
+        {
+             if(frame.payload.color_mode==LIGHT_EFFECT_MONOCHROME)
+             {
+                float ratio;
+                unsigned char r,g,b;
+                for(uint8_t ii=0; ii<25; ii++)
+                {
+                    ratio = (float)ii / 24.0f;
+                    r = frame.payload.custom_rgb[0] + (frame.payload.custom_rgb[0] - frame.payload.custom_rgb[0]) * ratio;
+                    g = frame.payload.custom_rgb[1] + (frame.payload.custom_rgb[1] - frame.payload.custom_rgb[1]) * ratio;
+                    b = frame.payload.custom_rgb[2] + (frame.payload.custom_rgb[2] - frame.payload.custom_rgb[2]) * ratio;
+                    RGBdataArray[ii] = (r<<16)|(g<<8) |(b<<0) ;
+                }
+             }
+             else if(frame.payload.color_mode==LIGHT_EFFECT_GRADIENT)
+             {
+                float ratio;
+                unsigned char r,g,b;
+                for(uint8_t ii=0; ii<25; ii++)
+                {
+                    ratio = (float)ii / 24.0f;
+                    r = frame.payload.grad_start_rgb[0] + (frame.payload.grad_end_rgb[0] - frame.payload.grad_start_rgb[0]) * ratio;
+                    g = frame.payload.grad_start_rgb[1] + (frame.payload.grad_end_rgb[1] - frame.payload.grad_start_rgb[1]) * ratio;
+                    b = frame.payload.grad_start_rgb[2] + (frame.payload.grad_end_rgb[2] - frame.payload.grad_start_rgb[2]) * ratio;
+                    RGBdataArray[ii] = (r<<16)|(g<<8) |(b<<0) ;
+                }
+             }
+        }
     }
 
     // 根据 Mode3 选择动态效果
@@ -274,6 +280,14 @@ void RGB_Effects_Update(void)
 	    }
 	        break;
 
+	    case MODE_SPEED:
+	    {
+	        uint8_t effect = frame.payload.flicker_freq;
+	        if(effect > 3u) effect = 0u;
+	        Effect_Speed_TriFlow(effect);
+	    }
+	        break;
+
 	    default:
 	        break;
     }
@@ -311,6 +325,9 @@ void ModeControl_Init(void)
     frame.payload.grad_start_rgb[2] = 0xFF;
     frame.payload.grad_end_rgb[1] = 0xFF;
 
+    frame.payload.race_mode    = RACE_MODE_OFF;
+    frame.payload.flicker_freq = SPEED_EFFECT_METEOR;
+
     Tframe.touchAction = TOUCH_ACTION_No_PRESS;
 
     /* 上电恢复断电前状态（若无有效记录，则保持默认值）。 */
@@ -339,30 +356,47 @@ void ModeControl_LoadState(void)
                      (unsigned)rec.payload_len,
                      (unsigned)rec.crc16);
 
-    if(rec.magic == BYD_STATE_STORE_MAGIC && rec.payload_len == 16u)
+    if(rec.magic == BYD_STATE_STORE_MAGIC && rec.payload_len == 18u)
+    {
+        if(rec.version == 0x03u)
+        {
+            /* v0x03: CRC 覆盖 payload18 + custom_name */
+            calc = state_crc16_modbus((const uint8_t *)rec.payload18, 18u + CUSTOM_NAME_LEN);
+            if(rec.crc16 == calc)
+            {
+                state_payload_to_frame(rec.payload18);
+                tmos_memcpy(g_custom_name, rec.custom_name, CUSTOM_NAME_LEN);
+                valid = 1u;
+                BYD_TLOG_PERSIST("Persist v0x03 restore OK: name=%s\n", g_custom_name);
+            }
+        }
+    }
+    else if(rec.magic == BYD_STATE_STORE_MAGIC && rec.payload_len == 16u)
     {
         if(rec.version == 0x02u)
         {
-            /* v0x02: CRC 覆盖 payload16 + custom_name */
-            calc = state_crc16_modbus((const uint8_t *)rec.payload16, 16u + CUSTOM_NAME_LEN);
+            /* v0x02: CRC 覆盖 payload16 + custom_name，迁移到 v0x03 */
+            calc = state_crc16_modbus((const uint8_t *)rec.payload18, 16u + CUSTOM_NAME_LEN);
             if(rec.crc16 == calc)
             {
-                state_payload_to_frame(rec.payload16);
+                /* 前16字节有效，后2字节(race_mode/flicker_freq)已由 memset 清零 */
+                state_payload_to_frame(rec.payload18);
                 tmos_memcpy(g_custom_name, rec.custom_name, CUSTOM_NAME_LEN);
                 valid = 1u;
-                BYD_TLOG_PERSIST("Persist v0x02 restore OK: name=%s\n", g_custom_name);
+                ModeControl_SaveState();  /* 迁移写回 v0x03 */
+                BYD_TLOG_PERSIST("Persist v0x02→v0x03 migrate OK\n");
             }
         }
         else if(rec.version == 0x01u)
         {
-            /* v0x01: CRC 仅覆盖 payload16，迁移为 v0x02 */
-            calc = state_crc16_modbus((const uint8_t *)rec.payload16, 16u);
+            /* v0x01: CRC 仅覆盖前16字节，迁移为 v0x03 */
+            calc = state_crc16_modbus((const uint8_t *)rec.payload18, 16u);
             if(rec.crc16 == calc)
             {
-                state_payload_to_frame(rec.payload16);
+                state_payload_to_frame(rec.payload18);
                 tmos_memset(g_custom_name, 0, CUSTOM_NAME_LEN);
                 valid = 1u;
-                BYD_TLOG_PERSIST("Persist v0x01 migrate -> v0x02\n");
+                BYD_TLOG_PERSIST("Persist v0x01 migrate -> v0x03\n");
                 ModeControl_SaveState();  /* 迁移写回 */
             }
         }
@@ -372,10 +406,14 @@ void ModeControl_LoadState(void)
     {
         if(frame.payload.color_mode < LIGHT_EFFECT_SPORTS || frame.payload.color_mode > LIGHT_EFFECT_GRADIENT)
             frame.payload.color_mode = LIGHT_EFFECT_MONOCHROME;
-        if(frame.payload.run_mode > MODE_SOUND_PICKUP)
+        if(frame.payload.run_mode > MODE_SPEED)
             frame.payload.run_mode = MODE_CONSTANT_ON;
         if(frame.payload.light_dir > MODE_SOUND_PICKUP_4)
             frame.payload.light_dir = MODE_SOUND_PICKUP_1;
+        if(frame.payload.race_mode > RACE_MODE_ON)
+            frame.payload.race_mode = RACE_MODE_OFF;
+        if(frame.payload.flicker_freq > FLICKER_FREQ_MAX)
+            frame.payload.flicker_freq = SPEED_EFFECT_METEOR;
         if(frame.payload.auto_bright_switch > BRIGHTNESS_MODE_AUTO)
             frame.payload.auto_bright_switch = BRIGHTNESS_MODE_MANUAL;
         if(frame.payload.auto_bright_val > 100u)
@@ -393,9 +431,9 @@ void ModeControl_LoadState(void)
         const char *reason = "unknown";
         if(rec.magic != BYD_STATE_STORE_MAGIC)
             reason = "magic_mismatch";
-        else if(rec.payload_len != 16u)
+        else if(rec.payload_len != 18u && rec.payload_len != 16u)
             reason = "length_mismatch";
-        else if(rec.version != 0x01u && rec.version != 0x02u)
+        else if(rec.version != 0x01u && rec.version != 0x02u && rec.version != 0x03u)
             reason = "version_unknown";
         else
             reason = "crc_mismatch";
@@ -417,10 +455,10 @@ void ModeControl_SaveState(void)
     tmos_memset(&verify, 0, sizeof(verify));
     rec.magic = BYD_STATE_STORE_MAGIC;
     rec.version = BYD_STATE_STORE_VER;
-    rec.payload_len = 16u;
-    state_payload_from_frame(rec.payload16);
+    rec.payload_len = 18u;
+    state_payload_from_frame(rec.payload18);
     tmos_memcpy(rec.custom_name, g_custom_name, CUSTOM_NAME_LEN);
-    rec.crc16 = state_crc16_modbus((const uint8_t *)rec.payload16, 16u + CUSTOM_NAME_LEN);
+    rec.crc16 = state_crc16_modbus((const uint8_t *)rec.payload18, 18u + CUSTOM_NAME_LEN);
 
     BYD_TLOG_PERSIST("Persist save: mode=%u color=%u name=%s crc=0x%04X\n",
                      (unsigned)frame.payload.run_mode, (unsigned)frame.payload.color_mode,
@@ -430,7 +468,7 @@ void ModeControl_SaveState(void)
     EEPROM_WRITE(BYD_STATE_STORE_ADDR, (uint32_t *)&rec, sizeof(rec));
 
     EEPROM_READ(BYD_STATE_STORE_ADDR, (uint32_t *)&verify, sizeof(verify));
-    verifyCalc = state_crc16_modbus((const uint8_t *)verify.payload16, 16u + CUSTOM_NAME_LEN);
+    verifyCalc = state_crc16_modbus((const uint8_t *)verify.payload18, 18u + CUSTOM_NAME_LEN);
     BYD_TLOG_PERSIST("Persist verify: crc=0x%04X calc=0x%04X match=%u\n",
                      (unsigned)verify.crc16, (unsigned)verifyCalc,
                      (unsigned)(verify.crc16 == verifyCalc));
@@ -500,11 +538,13 @@ void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue)
     }
     else if (eventType == TOUCH_EVENT_LONG_PRESS)
     {
-        /* 长按：切换运行模式 常亮→呼吸→拾音→常亮 */
+        /* 长按：切换运行模式 常亮→呼吸→拾音→竞速→常亮 */
         if (frame.payload.run_mode == MODE_CONSTANT_ON)
             frame.payload.run_mode = MODE_BREATH;
         else if (frame.payload.run_mode == MODE_BREATH)
             frame.payload.run_mode = MODE_SOUND_PICKUP;
+        else if (frame.payload.run_mode == MODE_SOUND_PICKUP)
+            frame.payload.run_mode = MODE_SPEED;
         else
             frame.payload.run_mode = MODE_CONSTANT_ON;
         changed = 1;
@@ -532,6 +572,11 @@ void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue)
             else if(frame.payload.run_mode==MODE_BREATH)
             {
                 frame.payload.run_mode =MODE_SOUND_PICKUP;
+                changed = 1;
+            }
+            else if(frame.payload.run_mode==MODE_SOUND_PICKUP)
+            {
+                frame.payload.run_mode =MODE_SPEED;
                 changed = 1;
             }
             else
@@ -594,7 +639,7 @@ void ModeControl_SyncSettings(LightFrame_t *frame, uint8_t seq)
     frame->flags    = 0x00;         // 无应答、不加密
     frame->seq_id   = seq;          // 自增序号
     frame->opcode   = OPCODE_LIGHT_ALL;
-    frame->payload_len = 0x0012;    // 16+2=18 (大端)
+    frame->payload_len = 0x0014;    // 18+2=20 (大端)
 
     // 2. 自动计算CRC
     frame->crc16 = crc16_calc((uint8_t*)&frame->payload, sizeof(LightPayload_t));

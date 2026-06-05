@@ -290,6 +290,23 @@ BYD_TEST_TOUCH_LOCAL_CONTROL=0     (1=触摸条直控灯光，测试用)
 
 gain=50, EMA alpha=25%, attack step=4, release step=1, debug log divider=20
 
+### Speed mode parameters (CONFIG.h)
+
+```
+SPEED_PULSE_R/G/B = 128/0/255          // 脉冲色（紫色）
+SPEED_PULSE_BG_R/G/B = 0/0/128         // 底色（蓝色）
+SPEED_PULSE_TRANS_LEN = 3               // 过渡区宽度（灯珠数）
+SPEED_PULSE_SUBPIXEL_SHIFT = 7           // 亚像素精度（7=128级, 4=16级, 3=8级）
+SPEED_PULSE_TICK_F0~F3 = 4/3/2/1       // 4 档速度（tick数）
+```
+
+### Breathing parameters (CONFIG.h)
+
+```
+BYD_BREATH_STEP = 7                     // 呼吸步进量（越大越快）
+BYD_BREATH_BRIGHTNESS_BOOST_PCT = 40    // 呼吸亮度增强%
+```
+
 ### Crypto protocol summary
 
 Handshake: GW_INIT_CHL(0x2001) → DEV_AUTH_RESP(0x2002) → AUTH_RESULT(0x2006)
@@ -319,7 +336,7 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ---
 
-## Current Status（截至 2026-05-29）
+## Current Status（截至 2026-06-05）
 
 ### 已完成
 
@@ -391,6 +408,31 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 - **cross-slide 快速滑动阻断**：`prev_had_slide` 重置从 ST_DEBOUNCE 移到 ST_IDLE，快速滑动中间短暂松手不再误触发 cross-slide。新增 `last_slide_direction` 追踪上次 SLIDE 实际方向
 - **GitNexus 替代 graphify**：graphify 不解析 `#define`/`enum`/`typedef`，嵌入式项目核心概念缺失。GitNexus 用 tree-sitter 完整解析 C 预处理器，12,479 nodes vs graphify 的 1,713
 - **GitNexus 自动更新 hook**：PostToolUse hook 检测 Edit/Write 后索引是否过期，自动在独立进程中重建（5分钟防抖，不阻塞编辑）
+- **SG3259M INT 引脚检查**：`Touch_GetCurrPos()` 读 I2C 前检查 INT(PB6) 引脚，INT=HIGH 时不读，防止读到残留旧键值
+- **触摸状态机 ST_DEBOUNCE2**：双击窗口内第二次按压新增消抖状态，防止传感器噪声误触发双击
+- **双击参数调优**：DCLICK_WAIT_MS=800ms，ST_DEBOUNCE2 debounce=2tick(10ms)，adiff<=1u，press_moved 仅在 adiff>1 时设置
+- **长按锁缩短**：LONG_LOCK_TIMEOUT=30(300ms)，UNLOCK_COOLDOWN=3(30ms)，长按后快速恢复
+- **KeyToPosFine 三键噪声处理**：新增相邻三键组合映射（SG3259M 过渡期噪声），映射到对应单键位置
+- **双击 press_moved 修复**：`press_moved` 仅在位置变化超过 1 半步时设置，传感器在同键区域的微小抖动不再阻断双击
+- **车机模拟器滑动条可视化**：新增垂直进度条，SlideUp/SlideDn 事件实时显示亮度变化，双击事件切换主题/自定义
+- **CHAR11 echo 恢复**：CHAR11 echo 恢复发送（已有 `memcmp` 变化检查），提供即时颜色确认。之前移除导致车机 UI 颜色回弹
+- **ECHO 冷却合并 1000ms**：`ECHO_COALESCE_DELAY_MS=1000u`，快速 CHAR 写入合并为一次 echo，减少 BLE 流量
+- **CHAR3 同步回复无条件化**：移除 `memcmp(syncPayload, oldPayload)` 守卫，CHAR3 写入始终触发回复（State2 + 6参数 fanout + CHAR1）。冷却机制已防止回环淹没
+- **车机模拟器同步触发**：`set_sync` 开启时 Read 0x0018，触发设备发送 State2 Notify，`_on_state2_notify` 自动转发给对侧灯
+- **车机模拟器 tab 切换发送**：switchTab 切到"自定义"发 CHAR9(6/7)，切到"主题"发 CHAR9(当前选中主题或默认1)
+- **模拟器 set_custom_name/read_custom_name 漏注册**：pywebview API 未 expose 导致写入按钮无响应 → 已修复
+- **CHAR3 同步 race_mode/flicker_freq 补发**：CHAR3 同步后 GATT 属性更新 + notify 补发 CHAR5(0x0199)/CHAR6(0x01AA)，解决车机 UI 竞速开关不更新
+- **State2 冷却 250ms→1000ms**：快速切换主题时合并发送，减少 BLE 流量
+- **Save 冷却 250ms→1000ms**：与 State2/echo 冷却对齐
+- **Save 机制 fallback 移除**：`schedule_deferred_save()` 的 fallback（tmos_start_task 失败时立即写 Flash）导致冷却无效 → 移除 fallback
+- **Save memcmp 守卫**：State2 同步时 `memcmp(old,rx)=0` 跳过 save，避免每秒写 Flash
+- **Save handler else 分支 re-save**：冷却到期时 `g_saveCoalesced=1` 触发 re-save，防止数据丢失
+- **模拟器日志区清空按钮**：UI 事件日志区右侧加"清空"按钮
+- **HAL_LED_POLLING_VALUE 10→60ms**：WS2812B bit-banging 频率降低，解决空闲时 BLE 断连（根因：10ms 轮询阻塞 CPU 5-10%）
+- **竞速模式灯效重设计**：从"蓝底红追光"改为"中心扩散脉冲"（紫色从中间向两边扩散→蓝色从中间扩散推走紫色→循环），CONFIG.h 全参数可调
+- **竞速模式亚像素插值**：`frontier` 用定点数（`SPEED_PULSE_SUBPIXEL_SHIFT` 位小数），边界灯珠亮度插值，视觉分辨率从 12 步提升到 12×2^shift 步
+- **竞速模式过渡区**：紫蓝交界处 `SPEED_PULSE_TRANS_LEN` 灯珠渐变，CONFIG.h 可调
+- **呼吸灯步进参数化**：`BYD_BREATH_STEP` 宏控制呼吸速度，补偿 `HAL_LED_POLLING_VALUE` 变化
 
 ### ECC 握手性能（.highcode 优化后）
 
@@ -404,26 +446,32 @@ HEAD detached at `c9871a7`（基于 main）。本地分支：77, 11, 111, 12, 33
 
 ### 未提交的改动
 
+- `HAL/include/LED.h`：`HAL_LED_POLLING_VALUE=60`
+- `HAL/include/CONFIG.h`：竞速模式参数宏（SPEED_PULSE_*）、呼吸步进（BYD_BREATH_STEP）
+- `HAL/Touch_Key/LED.c`：竞速模式中心扩散脉冲 + 亚像素插值、呼吸步进参数化
+- `APP/peripheral.c`：CHAR3 race/flicker 同步、save 机制修复、State2/Save 冷却 1000ms
+- `Profile/modestate1_service.c`：CHAR5/CHAR6 notify
+- `tools/test_tools/car_simulator/`：set_custom_name 注册、日志清空按钮
+- `CLAUDE.md`：状态更新
 - IDE/构建产物：`BackupUpgrade_OTA.wvproj`、`.mrs/`、`car_sim_debug.log`
 - 规划文件：`task_plan.md`、`findings.md`、`progress.md`
-- `APP/peripheral.c.tmp`：临时文件
 - `Hardware/预设颜色的效果图/`：设计参考图
 
 ### 已知问题
 
-- ~~**渐变色调色同步**：自定义渐变色（CHAR11）修改后右灯不更新。→ **已定位根因：APP只发CHAR11不发CHAR9设mode，firmware mode卡在单色导致。车机模拟器已修复 set_custom_color/set_gradient_color 补发CHAR9，手机APP需同样处理。**~~
-- ~~**快速点击同步偶发漏同步**：快速连点时右灯可能漏掉一次颜色更新（与State2冷却合并有关）→ **已修复：CHAR9/CHAR11不再重置冷却状态，让250ms冷却机制正常工作**~~
-- ~~**State2 同步失效**：冷却期间 CHAR 写入不调度 STATE2 事件，coalesced 数据丢失。→ **已修复：时间戳替代 flag + CHAR9 值变化检查**~~
-- ~~**CHAR9 回弹**：同值重复写入无条件发 State2，车机 UI 回刷。→ **已修复：State2 仅在值变化时发送**~~
-- ~~**快速点击断连**（reason 0x28）：20+ echo notify/s 淹没 BLE 栈。→ **已修复：State2 只在值变化时发送，大幅减少 BLE 流量**~~
-- ~~**车机模拟器 UI 回弹**：快速切换主题后点自定义闪回主题。→ **已修复：`_guardColorMode` 守卫机制阻断不匹配的 State2 更新**~~
-- **断连后设备不广播**：握手成功 → 断连 → 长时间 "Device not found"，原因待查
+- **SG3259M 自动校准假按**：松手后 ~800ms 开始，持续数秒，每 ~250ms 产生不同键值的 INT 脉冲。软件层面无法完全区分校准假按和真实按压，是芯片固有行为
+- **BLE 空闲断连（reason 0x08/0x28）**：模拟器连接后空闲状态频繁断连。根因：`HAL_LED_POLLING_VALUE=10ms` 导致 WS2812B bit-banging 阻塞 CPU 5-10%。已改为 60ms，需进一步验证
+- **滑动事件 BLE 断连**：快速滑动时大量加密通知（53B）发送失败，BLE 栈缓冲区溢出导致 supervision timeout 断连。需限制滑动事件发送频率
+- **Save handler coalesce 无限循环风险**：coalesce 路径有 `tmos_start_task` reschedule，State2 RX 每秒触发可能导致 save task 不断循环
+- **Echo handler 0-delay 空转**：冷却窗口内 `tmos_start_task(0u)` 反复触发，1000ms 内可能空转 500-1000 次
 
 ### 待办
 
-- **滑动触摸条硬件验证**：方案B v4（last_pos立即更新 + prev_had_slide + SLIDE方向修正 + cross-slide阻断），需编译烧录验证
-- **断连压力测试**：快速点击 20+ 次确认不再断连
-- **主题渐变效果硬件验证**：编译烧录确认 5 主题多色渐变显示正确
+- **滑动事件发送频率限制**：100ms 内只发一次 SLIDE 通知，防止 BLE 栈溢出断连
+- **BLE 空闲断连验证**：HAL_LED_POLLING_VALUE=60ms 后是否稳定，需长时间测试
+- **竞速模式灯效硬件验证**：中心扩散脉冲 + 亚像素插值效果确认
+- **Save handler 无限循环修复**：coalesce 路径移除 reschedule，由 `schedule_deferred_save()` 负责调度
+- **Echo handler 0-delay 修复**：改为计算精确剩余时间 reschedule
 
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence

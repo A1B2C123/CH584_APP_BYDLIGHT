@@ -27,6 +27,8 @@
 // Position of MODESTATE1char1 value in attribute array
 #define MODESTATE1_CHAR1_VALUE_POS    2
 #define MODESTATE1_CHAR3_VALUE_POS    7
+#define MODESTATE1_CHAR5_VALUE_POS    12
+#define MODESTATE1_CHAR6_VALUE_POS    15
 
 /*********************************************************************
  * TYPEDEFS
@@ -54,6 +56,14 @@ const uint8_t MODESTATE1char3UUID[ATT_UUID_SIZE] = {
 // Characteristic 4 UUID: 0xFFF4
 const uint8_t MODESTATE1char4UUID[ATT_UUID_SIZE] = {
       0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x18,0x10,0x00,0x00 };
+
+// Characteristic 5 UUID: Race Mode (0x0199)
+const uint8_t MODESTATE1char5UUID[ATT_UUID_SIZE] = {
+      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x99,0x01,0x00,0x00 };
+
+// Characteristic 6 UUID: Flicker Frequency (0x01AA)
+const uint8_t MODESTATE1char6UUID[ATT_UUID_SIZE] = {
+      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0xAA,0x01,0x00,0x00 };
 
 /*********************************************************************
  * EXTERNAL VARIABLES
@@ -116,6 +126,16 @@ static uint8_t MODESTATE1Char4[MODESTATE1_CHAR4_LEN] = {0};
 
 // Simple Profile Characteristic 4 User Description
 static uint8_t MODESTATE1Char4UserDesp[] = "Characteristic 4\0";
+
+// Characteristic 5: Race Mode
+static uint8_t MODESTATE1Char5Props = GATT_PROP_WRITE | GATT_PROP_READ | GATT_PROP_NOTIFY;
+static gattCharCfg_t MODESTATE1Char5Config[PERIPHERAL_MAX_CONNECTION];
+static uint8_t MODESTATE1Char5[MODESTATE1_CHAR5_LEN] = {0};
+
+// Characteristic 6: Flicker Frequency
+static uint8_t MODESTATE1Char6Props = GATT_PROP_WRITE | GATT_PROP_READ | GATT_PROP_NOTIFY;
+static gattCharCfg_t MODESTATE1Char6Config[PERIPHERAL_MAX_CONNECTION];
+static uint8_t MODESTATE1Char6[MODESTATE1_CHAR6_LEN] = {0};
 
 /*********************************************************************
  * Profile Attributes - Table
@@ -228,6 +248,48 @@ static gattAttribute_t MODESTATE1AttrTbl[] = {
     //     GATT_PERMIT_READ,
     //     0,
     //     MODESTATE1Char4UserDesp},
+
+    // Characteristic 5 Declaration (Race Mode)
+    {
+        {ATT_BT_UUID_SIZE, characterUUID},
+        GATT_PERMIT_READ,
+        0,
+        &MODESTATE1Char5Props},
+
+    // Characteristic Value 5
+    {
+        {ATT_UUID_SIZE, MODESTATE1char5UUID},
+        GATT_PERMIT_WRITE | GATT_PERMIT_READ,
+        0,
+        MODESTATE1Char5},
+
+    // Characteristic 5 CCCD
+    {
+        {ATT_BT_UUID_SIZE, clientCharCfgUUID},
+        GATT_PERMIT_READ | GATT_PERMIT_WRITE,
+        0,
+        (uint8_t *)MODESTATE1Char5Config},
+
+    // Characteristic 6 Declaration (Flicker Frequency)
+    {
+        {ATT_BT_UUID_SIZE, characterUUID},
+        GATT_PERMIT_READ,
+        0,
+        &MODESTATE1Char6Props},
+
+    // Characteristic Value 6
+    {
+        {ATT_UUID_SIZE, MODESTATE1char6UUID},
+        GATT_PERMIT_WRITE | GATT_PERMIT_READ,
+        0,
+        MODESTATE1Char6},
+
+    // Characteristic 6 CCCD
+    {
+        {ATT_BT_UUID_SIZE, clientCharCfgUUID},
+        GATT_PERMIT_READ | GATT_PERMIT_WRITE,
+        0,
+        (uint8_t *)MODESTATE1Char6Config},
 };
 
 /*********************************************************************
@@ -273,6 +335,8 @@ bStatus_t MODESTATE1_AddService(uint32_t services)
 
     GATTServApp_InitCharCfg(INVALID_CONNHANDLE, MODESTATE1Char1Config);
     GATTServApp_InitCharCfg(INVALID_CONNHANDLE, MODESTATE1Char3Config);
+    GATTServApp_InitCharCfg(INVALID_CONNHANDLE, MODESTATE1Char5Config);
+    GATTServApp_InitCharCfg(INVALID_CONNHANDLE, MODESTATE1Char6Config);
 
     // Register with Link DB to receive link status change callback
     linkDB_Register(MODESTATE1_HandleConnStatusCB);
@@ -333,9 +397,10 @@ bStatus_t MODESTATE1_SetParameter(uint8_t param, uint8_t len, void *value)
     switch(param)
     {
         case MODESTATE1_CHAR1:
-            if(len == MODESTATE1_CHAR1_LEN)
+            if(len > 0 && len <= MODESTATE1_CHAR1_LEN)
             {
-                tmos_memcpy(MODESTATE1Char1, value, MODESTATE1_CHAR1_LEN);
+                tmos_memset(MODESTATE1Char1, 0, MODESTATE1_CHAR1_LEN);
+                tmos_memcpy(MODESTATE1Char1, value, len);
             }
             else
             {
@@ -371,6 +436,28 @@ bStatus_t MODESTATE1_SetParameter(uint8_t param, uint8_t len, void *value)
             if(len == MODESTATE1_CHAR4_LEN)
             {
                 tmos_memcpy(MODESTATE1Char4, value, MODESTATE1_CHAR4_LEN);
+            }
+            else
+            {
+                ret = bleInvalidRange;
+            }
+            break;
+
+        case MODESTATE1_CHAR5:
+            if(len == MODESTATE1_CHAR5_LEN)
+            {
+                tmos_memcpy(MODESTATE1Char5, value, MODESTATE1_CHAR5_LEN);
+            }
+            else
+            {
+                ret = bleInvalidRange;
+            }
+            break;
+
+        case MODESTATE1_CHAR6:
+            if(len == MODESTATE1_CHAR6_LEN)
+            {
+                tmos_memcpy(MODESTATE1Char6, value, MODESTATE1_CHAR6_LEN);
             }
             else
             {
@@ -418,6 +505,14 @@ bStatus_t MODESTATE1_GetParameter(uint8_t param, void *value)
 
         case MODESTATE1_CHAR4:
             tmos_memcpy(value, MODESTATE1Char4, MODESTATE1_CHAR4_LEN);
+            break;
+
+        case MODESTATE1_CHAR5:
+            tmos_memcpy(value, MODESTATE1Char5, MODESTATE1_CHAR5_LEN);
+            break;
+
+        case MODESTATE1_CHAR6:
+            tmos_memcpy(value, MODESTATE1Char6, MODESTATE1_CHAR6_LEN);
             break;
 
         default:
@@ -493,6 +588,38 @@ uint16_t MODESTATE1_GetChar3NotifyCfg(uint16_t connHandle)
     return GATTServApp_ReadCharCfg(connHandle, MODESTATE1Char3Config);
 }
 
+bStatus_t MODESTATE1_Notify_CHAR5(uint16_t connHandle, attHandleValueNoti_t *pNoti)
+{
+    uint16_t value = GATTServApp_ReadCharCfg(connHandle, MODESTATE1Char5Config);
+    if(value & GATT_CLIENT_CFG_NOTIFY)
+    {
+        pNoti->handle = MODESTATE1AttrTbl[MODESTATE1_CHAR5_VALUE_POS].handle;
+        return GATT_Notification(connHandle, pNoti, FALSE);
+    }
+    return bleIncorrectMode;
+}
+
+bStatus_t MODESTATE1_Notify_CHAR6(uint16_t connHandle, attHandleValueNoti_t *pNoti)
+{
+    uint16_t value = GATTServApp_ReadCharCfg(connHandle, MODESTATE1Char6Config);
+    if(value & GATT_CLIENT_CFG_NOTIFY)
+    {
+        pNoti->handle = MODESTATE1AttrTbl[MODESTATE1_CHAR6_VALUE_POS].handle;
+        return GATT_Notification(connHandle, pNoti, FALSE);
+    }
+    return bleIncorrectMode;
+}
+
+uint16_t MODESTATE1_GetChar5NotifyCfg(uint16_t connHandle)
+{
+    return GATTServApp_ReadCharCfg(connHandle, MODESTATE1Char5Config);
+}
+
+uint16_t MODESTATE1_GetChar6NotifyCfg(uint16_t connHandle)
+{
+    return GATTServApp_ReadCharCfg(connHandle, MODESTATE1Char6Config);
+}
+
 /*********************************************************************
  * @fn          MODESTATE1_ReadAttrCB
  *
@@ -525,30 +652,59 @@ static bStatus_t MODESTATE1_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAt
     {
         if(offset == 0)
         {
-            uint8_t notiBuf[30];
+            uint8_t notiBuf[32];
             attHandleValueNoti_t noti;
             bStatus_t st;
 
-            /* Prefer cached 30B frame if available; overwrite flag to 0x01.
-             * CRC is calculated over payload16 only, so flag change won't affect CRC.
-             */
-            if(MODESTATE1Char3DataLen >= 30u &&
+            /* Prefer cached 32B frame if available; overwrite flag to 0x01. */
+            if(MODESTATE1Char3DataLen >= 32u &&
                MODESTATE1Char3[0] == 0xA9u && MODESTATE1Char3[1] == 0xCEu && MODESTATE1Char3[2] == 0x31u)
             {
+                tmos_memcpy(notiBuf, MODESTATE1Char3, 32u);
+                notiBuf[5] = 0x01u;
+            }
+            else if(MODESTATE1Char3DataLen >= 30u &&
+                    MODESTATE1Char3[0] == 0xA9u && MODESTATE1Char3[1] == 0xCEu && MODESTATE1Char3[2] == 0x31u)
+            {
+                /* 30B 旧帧 → 扩展为 32B */
                 tmos_memcpy(notiBuf, MODESTATE1Char3, 30u);
                 notiBuf[5] = 0x01u;
+                /* Recalculate CRC over payload18 and extend to 32B */
+                {
+                    uint16_t crc = 0xFFFFu;
+                    uint8_t i, j;
+                    for(i = 0; i < 18u; i++)
+                    {
+                        crc ^= notiBuf[11 + i];
+                        for(j = 0; j < 8u; j++)
+                        {
+                            if(crc & 1u) crc = (uint16_t)((crc >> 1) ^ 0xA001u);
+                            else crc >>= 1;
+                        }
+                    }
+                    notiBuf[29] = (uint8_t)(crc >> 8);
+                    notiBuf[30] = (uint8_t)(crc & 0xFFu);
+                    notiBuf[31] = 0x4Eu;
+                }
+                /* Fix payload_len to 20 (18+2) */
+                notiBuf[9] = 0x00u;
+                notiBuf[10] = 0x14u;
             }
             else
             {
-                /* Fallback: if cache not ready, notify raw16 (best effort). */
-                tmos_memset(notiBuf, 0, 30u);
+                /* Fallback: if cache not ready, notify 32B zero frame (best effort). */
+                tmos_memset(notiBuf, 0, 32u);
                 notiBuf[0] = 0xA9u; notiBuf[1] = 0xCEu; notiBuf[2] = 0x31u;
                 notiBuf[3] = 0x10u; notiBuf[4] = 0x02u;
                 notiBuf[5] = 0x01u;
-                notiBuf[29] = 0x4Eu;
+                notiBuf[7] = 0x00u; notiBuf[8] = 0x01u;
+                notiBuf[9] = 0x00u; notiBuf[10] = 0x14u;
+                /* CRC16-Modbus over 18 zero bytes = 0xE471 */
+                notiBuf[29] = 0xE4u; notiBuf[30] = 0x71u;
+                notiBuf[31] = 0x4Eu;
             }
 
-            noti.len = 30u;
+            noti.len = 32u;
             noti.pValue = GATT_bm_alloc(connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
             if(noti.pValue)
             {
@@ -601,8 +757,9 @@ static bStatus_t MODESTATE1_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAt
             case MODESTATE1_CHAR2_UUID:
                 {
                     char jsonBuf[128];
+                    uint8_t curVal = MODESTATE1Char1[0] & 0x01;
                     int jsonLen = snprintf(jsonBuf, sizeof(jsonBuf),
-                        "{\"name\":\"Virtual button\",\"format\":\"uint8\",\"min\":\"0\",\"max\":\"1\",\"values\":\"0~1\"}");
+                        "{\"name\":\"Virtual button\",\"format\":\"uint8\",\"min\":\"0\",\"max\":\"1\",\"values\":\"%u\"}", curVal);
                     if(jsonLen > 0 && jsonLen <= maxLen)
                     {
                         *pLen = jsonLen;
@@ -690,8 +847,9 @@ static bStatus_t MODESTATE1_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAt
             case MODESTATE1_CHAR2_UUID:
                 {
                     char jsonBuf[128];
+                    uint8_t curVal = MODESTATE1Char1[0] & 0x01;
                     int jsonLen = snprintf(jsonBuf, sizeof(jsonBuf),
-                        "{\"name\":\"Virtual button\",\"format\":\"uint8\",\"min\":\"0\",\"max\":\"1\",\"values\":\"0~1\"}");
+                        "{\"name\":\"Virtual button\",\"format\":\"uint8\",\"min\":\"0\",\"max\":\"1\",\"values\":\"%u\"}", curVal);
                     if(jsonLen > 0 && jsonLen <= maxLen)
                     {
                         *pLen = jsonLen;
@@ -741,6 +899,26 @@ static bStatus_t MODESTATE1_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAt
                         }
                         tmos_memcpy(pValue, pAttr->pValue, *pLen);
                     }
+                    break;
+                }
+
+            case MODESTATE1_CHAR5_UUID:
+                {
+                    if(maxLen > MODESTATE1_CHAR5_LEN)
+                        *pLen = MODESTATE1_CHAR5_LEN;
+                    else
+                        *pLen = maxLen;
+                    tmos_memcpy(pValue, pAttr->pValue, *pLen);
+                    break;
+                }
+
+            case MODESTATE1_CHAR6_UUID:
+                {
+                    if(maxLen > MODESTATE1_CHAR6_LEN)
+                        *pLen = MODESTATE1_CHAR6_LEN;
+                    else
+                        *pLen = maxLen;
+                    tmos_memcpy(pValue, pAttr->pValue, *pLen);
                     break;
                 }
 
@@ -853,7 +1031,9 @@ static bStatus_t MODESTATE1_WriteAttrCB(uint16_t connHandle, gattAttribute_t *pA
                 status = GATTServApp_ProcessCCCWriteReq(connHandle, pAttr, pValue, len,
                                                         offset, GATT_CLIENT_CFG_NOTIFY);
                 PRINT("MODESTATE1 CCCD write: owner=%s val=%02X %02X status=0x%02X (16bit)\n",
-                      (pAttr->pValue == (uint8_t *)MODESTATE1Char3Config) ? "CHAR3(0018)" : "CHAR1(0017)",
+                      (pAttr->pValue == (uint8_t *)MODESTATE1Char3Config) ? "CHAR3(0018)" :
+                      (pAttr->pValue == (uint8_t *)MODESTATE1Char5Config) ? "CHAR5(0199)" :
+                      (pAttr->pValue == (uint8_t *)MODESTATE1Char6Config) ? "CHAR6(01AA)" : "CHAR1(0017)",
                       (unsigned)((len > 0u) ? pValue[0] : 0u),
                       (unsigned)((len > 1u) ? pValue[1] : 0u),
                       (unsigned)status);
@@ -926,11 +1106,51 @@ static bStatus_t MODESTATE1_WriteAttrCB(uint16_t connHandle, gattAttribute_t *pA
                 }
                 break;
 
+            case MODESTATE1_CHAR5_UUID:
+                if(offset == 0)
+                {
+                    if(len > MODESTATE1_CHAR5_LEN)
+                        status = ATT_ERR_INVALID_VALUE_SIZE;
+                    else if(pValue[0] > 1)
+                        status = ATT_ERR_INVALID_VALUE;
+                }
+                else
+                {
+                    status = ATT_ERR_ATTR_NOT_LONG;
+                }
+                if(status == SUCCESS)
+                {
+                    tmos_memcpy(pAttr->pValue, pValue, MODESTATE1_CHAR5_LEN);
+                    notifyApp = MODESTATE1_CHAR5;
+                }
+                break;
+
+            case MODESTATE1_CHAR6_UUID:
+                if(offset == 0)
+                {
+                    if(len > MODESTATE1_CHAR6_LEN)
+                        status = ATT_ERR_INVALID_VALUE_SIZE;
+                    else if(pValue[0] > 3)
+                        status = ATT_ERR_INVALID_VALUE;
+                }
+                else
+                {
+                    status = ATT_ERR_ATTR_NOT_LONG;
+                }
+                if(status == SUCCESS)
+                {
+                    tmos_memcpy(pAttr->pValue, pValue, MODESTATE1_CHAR6_LEN);
+                    notifyApp = MODESTATE1_CHAR6;
+                }
+                break;
+
             case GATT_CLIENT_CHAR_CFG_UUID:
                 status = GATTServApp_ProcessCCCWriteReq(connHandle, pAttr, pValue, len,
                                                         offset, GATT_CLIENT_CFG_NOTIFY);
                 PRINT("MODESTATE1 CCCD write: owner=%s val=%02X %02X status=0x%02X (128bit)\n",
-                      (pAttr->pValue == (uint8_t *)MODESTATE1Char3Config) ? "CHAR3(0018)" : "CHAR1(0017)",
+                      (pAttr->pValue == (uint8_t *)MODESTATE1Char3Config) ? "CHAR3(0018)" :
+                      (pAttr->pValue == (uint8_t *)MODESTATE1Char5Config) ? "CHAR5(0199)" :
+                      (pAttr->pValue == (uint8_t *)MODESTATE1Char6Config) ? "CHAR6(01AA)" : "CHAR1(0017)",
                       (unsigned)((len > 0u) ? pValue[0] : 0u),
                       (unsigned)((len > 1u) ? pValue[1] : 0u),
                       (unsigned)status);
@@ -975,6 +1195,8 @@ static void MODESTATE1_HandleConnStatusCB(uint16_t connHandle, uint8_t changeTyp
 
             GATTServApp_InitCharCfg(connHandle, MODESTATE1Char1Config);
             GATTServApp_InitCharCfg(connHandle, MODESTATE1Char3Config);
+            GATTServApp_InitCharCfg(connHandle, MODESTATE1Char5Config);
+            GATTServApp_InitCharCfg(connHandle, MODESTATE1Char6Config);
         }
     }
 }

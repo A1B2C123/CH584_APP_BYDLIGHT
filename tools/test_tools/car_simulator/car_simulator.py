@@ -41,8 +41,20 @@ CHAR_AUTO_BRIGHT  = mg1_char(0x0013)
 CHAR_MANUAL_BRIGHT= mg1_char(0x0014)
 CHAR_SLEEP_SWITCH = mg1_char(0x0017)
 CHAR_STATE2_SYNC  = mg1_char(0x0018)
+CHAR_RACE_MODE    = mg1_char(0x0199)
+CHAR_FLICKER_FREQ = mg1_char(0x01AA)
+CHAR_CUSTOM_NAME  = mg1_char(0x000D)   # 自定义名称 (72B)
 
-# 6个参数通道UUID列表（用于订阅notify）
+# JSON 描述符通道（Read 返回 JSON，含 values 字段）
+JSON_SLEEP_SWITCH = mg1_char(0x1017)   # CHAR2: sleep_switch JSON
+JSON_RUN_MODE     = mg1_char(0x100F)   # CHAR6: run_mode JSON
+JSON_PICKUP_DIR   = mg1_char(0x1010)   # CHAR8: light_dir JSON
+JSON_COLOR_MODE   = mg1_char(0x1011)   # CHAR10: color_mode JSON
+JSON_COLOR_HEX    = mg1_char(0x1012)   # CHAR12: color_hex JSON
+JSON_AUTO_BRIGHT  = mg1_char(0x1013)   # CHAR14: auto_bright_switch JSON
+JSON_MANUAL_BRIGHT= mg1_char(0x1014)   # CHAR16: manual_bright_val JSON
+
+# 参数通道UUID列表（用于订阅notify）
 SYNC_PARAM_CHARS = [
     (CHAR_RUN_MODE, "run_mode"),
     (CHAR_PICKUP_DIR, "light_dir"),
@@ -51,6 +63,9 @@ SYNC_PARAM_CHARS = [
     (CHAR_AUTO_BRIGHT, "auto_bright_switch"),
     (CHAR_MANUAL_BRIGHT, "manual_bright_val"),
     (CHAR_SLEEP_SWITCH, "sleep_switch"),
+    (CHAR_RACE_MODE, "race_mode"),
+    (CHAR_FLICKER_FREQ, "flicker_freq"),
+    (CHAR_CUSTOM_NAME, "custom_name"),
 ]
 MODEL_NUMBER_UUID = "00002a24-0000-1000-8000-00805f9b34fb"
 
@@ -198,6 +213,10 @@ class DeviceConn:
             p["manual_bright_val"] = data[0]
         elif param_name == "sleep_switch":
             p["sleep_switch"] = data[0]
+        elif param_name == "race_mode":
+            p["race_mode"] = data[0]
+        elif param_name == "flicker_freq":
+            p["flicker_freq"] = data[0]
         elif param_name == "color_hex":
             # 18字节hex string，解析为9字节RGB
             try:
@@ -207,6 +226,12 @@ class DeviceConn:
                     p["custom_rgb"] = list(rgb9[0:3])
                     p["grad_start_rgb"] = list(rgb9[3:6])
                     p["grad_end_rgb"] = list(rgb9[6:9])
+            except:
+                pass
+        elif param_name == "custom_name":
+            try:
+                name = data.decode('utf-8', errors='replace').rstrip('\x00')
+                p["custom_name"] = name
             except:
                 pass
         if p:
@@ -272,6 +297,14 @@ class DeviceConn:
                 self.device_name = self.model_id or addr
                 self._log(f"[8] Ready! Device: {self.device_name}")
                 self._notify("onConnected", self.side, self.device_name, self.model_id)
+
+                # 读取自定义名称
+                try:
+                    name_data = await client.read_gatt_char(CHAR_CUSTOM_NAME)
+                    name = name_data.decode('utf-8', errors='replace').rstrip('\x00')
+                    self._notify("onStateSync", self.side, {"custom_name": name})
+                except Exception as e:
+                    dbg.info(f"read custom_name failed: {e}")
 
                 # Stay connected (same as ble_gcm_test.py)
                 while client.is_connected:
@@ -430,21 +463,51 @@ class Backend:
         self._write(side, CHAR_AUTO_BRIGHT, bytes([int(on)&1]))
     def set_custom_color(self, side, r, g, b):
         dbg.info(f"set_custom_color({side}, {r},{g},{b})")
-        self.set_color_mode(side, 6)
         rgb9 = bytes([int(r),int(g),int(b),int(r),int(g),int(b),int(r),int(g),int(b)])
         self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
     def set_gradient_color(self, side, sr, sg, sb, er, eg, eb):
         dbg.info(f"set_gradient_color({side}, {sr},{sg},{sb},{er},{eg},{eb})")
-        self.set_color_mode(side, 7)
         rgb9 = bytes([int(sr),int(sg),int(sb),int(sr),int(sg),int(sb),int(er),int(eg),int(eb)])
         self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
+    def set_custom_name(self, side, name):
+        dbg.info(f"set_custom_name({side}, {name})")
+        encoded = name.encode('utf-8')[:71]  # 72B max, leave 1 for null
+        self._write(side, CHAR_CUSTOM_NAME, encoded)
+    def read_custom_name(self, side):
+        dbg.info(f"read_custom_name({side})")
+        conn = self._get_conn(side)
+        if conn and conn.client and conn.client.is_connected:
+            async def _read():
+                try:
+                    data = await conn.client.read_gatt_char(CHAR_CUSTOM_NAME)
+                    name = data.decode('utf-8', errors='replace').rstrip('\x00')
+                    self._notify("onStateSync", side, {"custom_name": name})
+                except Exception as e:
+                    dbg.info(f"read_custom_name failed: {e}")
+            asyncio.run_coroutine_threadsafe(_read(), conn._loop)
     def set_virtual_button(self, side, on):
         dbg.info(f"set_virtual_button({side}, {on})")
         self._write(side, CHAR_SLEEP_SWITCH, bytes([int(on)&1]))
     def set_sync(self, side, on):
         dbg.info(f"set_sync({side}, {on})")
         conn = self._get_conn(side)
-        if conn: conn.sync_enabled = bool(int(on))
+        if conn:
+            conn.sync_enabled = bool(int(on))
+            if int(on) and conn.client and conn.client.is_connected:
+                # 车机同步逻辑：Read 0x0018 → 设备发 State2 Notify → _on_state2_notify 转发
+                async def _trigger():
+                    try:
+                        await conn.client.read_gatt_char(CHAR_STATE2_SYNC)
+                        dbg.info(f"set_sync: read 0x0018 triggered on {side}")
+                    except Exception as e:
+                        dbg.info(f"set_sync read failed: {e}")
+                asyncio.run_coroutine_threadsafe(_trigger(), conn._loop)
+    def set_race_mode(self, side, on):
+        dbg.info(f"set_race_mode({side}, {on})")
+        self._write(side, CHAR_RACE_MODE, bytes([int(on)&1]))
+    def set_flicker_freq(self, side, freq):
+        dbg.info(f"set_flicker_freq({side}, {freq})")
+        self._write(side, CHAR_FLICKER_FREQ, bytes([int(freq)&3]))
 
 # ============================================================
 # Main
@@ -474,6 +537,10 @@ def main():
     window.expose(backend.set_gradient_color)
     window.expose(backend.set_virtual_button)
     window.expose(backend.set_sync)
+    window.expose(backend.set_race_mode)
+    window.expose(backend.set_flicker_freq)
+    window.expose(backend.set_custom_name)
+    window.expose(backend.read_custom_name)
 
     webview.start(debug=False)
 

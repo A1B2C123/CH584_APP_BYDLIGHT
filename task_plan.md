@@ -1,57 +1,91 @@
-# 任务计划：滑动触摸条 SLIDE 检测 + 双击误触修复
+# 任务计划：竞速模式 (MODE_SPEED) 实现
 
 ## 目标
-修复滑动触摸条时不触发 SLIDE、误触双击、长按误触滑动等问题。
+新增 run_mode=3（竞速模式），包含4种灯效效果。State Group1 Service 新增 Race Mode 和 Flicker Frequency 两个 GATT CHAR。State2 payload 从 16 字节扩展到 18 字节。
 
-## 最终参数（2026-05-28）
+## 协议更新
 
-| 参数 | 值 | 说明 |
-|------|-----|------|
-| `MIN_SLIDE_DISPLACEMENT` | 2 | 2个半步触发（1太敏感噪声误触发） |
-| `SLIDE_DEBOUNCE_TICKS` | 5 | 50ms冷却防抖 |
-| `RELEASE_CONFIRM` | 10 | 100ms松手确认（过滤SG3259M过渡间隙） |
-| `DCLICK_WAIT_MS` | 120 | 120ms双击窗口 |
-| `SLIDE timer guard` | <550ms | 超过不检测SLIDE（长按600ms） |
-| 跨按压SLIDE阈值 | 5 | 2.5个物理键位移触发 |
-| SLIDE时`timer=0` | — | 重置timer，连续滑动不被守卫阻断 |
+| 新 CHAR | UUID | 值域 | 含义 |
+|---------|------|------|------|
+| Race Mode | 0x0199 | 0/1 | 竞速开关 |
+| Flicker Frequency | 0x01AA | 0~3 | 灯效选择(流星/双色扫描/三色流水/双区追逐) |
+
+State2 payload 扩展：原 16 字节 + race_mode[16] + flicker_freq[17] = 18 字节
+帧总长：30B → 32B，payloadLen: 18 → 20
 
 ## 修改文件清单
 
-### `HAL/Touch_Key/protocol.h`
-- `RELEASE_CONFIRM`: 3→10
-- `DCLICK_WAIT_MS`: 220→120
-- `MIN_SLIDE_DISPLACEMENT`: 2（保持不变）
+### 1. `APP/include/mode_control.h`
+- AmbientLightMode 枚举新增 `MODE_SPEED = 3`
+- 新增 SpeedEffectType 枚举（SPEED_EFFECT_METEOR/DUAL_GRADIENT/TRI_FLOW/CHASE）
+- 新增 RACE_MODE_OFF/ON、FLICKER_FREQ_MIN/MAX 宏
+- LightPayload_t 扩展到 18 字节（新增 race_mode + flicker_freq）
 
-### `HAL/Touch_Key/protocol.c`
-1. **KeyToPosFine 扩展**：增加三键/四键相邻组合映射（SG3259M过渡期间的多键组合不再返回0）
-2. **pos=0 保留 debounce 状态**：无效多键组合不中断位置追踪
-3. **press_moved debounce 重置时设置**：位置变化即标记有位移
-4. **SLIDE 去抖阈值 3→2**：20ms确认位置（原30ms）
-5. **SLIDE timer 守卫 <550ms**：防止长按期间噪声触发SLIDE
-6. **SLIDE 触发时 timer=0**：重置timer，连续滑动不被守卫阻断
-7. **跨按压SLIDE检测**（新增）：ST_IDLE和ST_RELEASE中，比较上次松手位置与本次按压位置，位移≥5触发SLIDE
-8. **press_moved 跨按压保留**：不在ST_IDLE→ST_DEBOUNCE清零，改在ST_RELEASE超时/DCLICK时清零
-9. **last_release_pos / release_timer**（新增变量）：记录松手位置和时间
-10. **I2C 失败重试**：Touch_GetCurrPos 首次返回0时重试一次
-11. **诊断日志**：每100ms打印kv/pos/anchor/debounce（可移除）
+### 2. `Profile/include/modestate1_service.h`
+- 新增 MODESTATE1_CHAR5/CHAR6 索引
+- 新增 UUID 0x0199/0x01AA
+- 新增长度宏 CHAR5_LEN=1, CHAR6_LEN=1
+- 新增 Notify/GetNotifyCfg 函数声明
 
-### `tools/test_tools/touch_fsm_simulator.py`
-- 同步所有固件修改
-- 39个测试用例全部通过
+### 3. `Profile/modestate1_service.c`
+- 新增 UUID 数组 (char5UUID, char6UUID)
+- 新增变量 (Char5Props, Char5Config, Char5[], Char6Props, Char6Config, Char6[])
+- GATT 属性表扩展 6 行（CHAR5/CHAR6 各: Declaration + Value + CCCD）
+- AddService: InitCharCfg CHAR5/CHAR6
+- SetParameter/GetParameter: 新增 CHAR5/CHAR6 case
+- WriteAttrCB: 新增 UUID 0x0199/0x01AA 处理（值域校验 0~1 / 0~3）
+- ReadAttrCB: 新增 CHAR5/CHAR6 读取
+- Notify 函数: CHAR5/CHAR6 Notify + GetNotifyCfg
+- HandleConnStatusCB: CCCD 重置 CHAR5/CHAR6
 
-## 测试用例覆盖
+### 4. `HAL/include/LED.h`
+- 新增 4 个函数声明
 
-| 类别 | 测试 | 说明 |
-|------|------|------|
-| 长按 | T01, T02, T14, T15 | 600ms触发、冷却期 |
-| 双击 | T03-T06, T17, T22 | 标准/偏差/边界 |
-| 滑动 | T07-T10, T13, T16, T18 | 实时/大跨度/反向 |
-| 噪声 | T12, S03, S09 | 抖动/微抖/三键 |
-| 快速操作 | T19-T21, T23-T24 | 快速滑动/跨按压SLIDE |
-| SG3259M | T25 | 多键过渡组合 |
-| 场景 | S01-S10, F01-F03 | 全行程/双击混合 |
+### 5. `HAL/Touch_Key/LED.c`
+- 4 个速度效果函数（.highcode）：
+  - Effect_Speed_Meteor: 暖橙流星，3颗尾迹，亮度梯度 25%/60%/100%
+  - Effect_Speed_DualGradient: 橙紫渐变往返扫描，中心=橙，边缘=紫
+  - Effect_Speed_TriFlow: 紫→粉→橙三色渐变单向流水
+  - Effect_Speed_Chase: 红→橙→黄双区追逐，左右半区反向
+- 公共 tick_divider 控制帧率（flicker_freq 0~3 → 80ms/60ms/40ms/20ms）
+
+### 6. `APP/mode_control.c`
+- BydStateStore_t: v0x02→v0x03, payload16→payload18
+- state_payload_from_frame/to_frame: 扩展到 18 字节
+- LoadState: v0x03 + v0x02 向后兼容迁移
+- SaveState: 18 字节 CRC
+- ModeControl_Init: race_mode=OFF, flicker_freq=0 默认值
+- RGB_Effects_Update: 新增 MODE_SPEED case
+- OnUserAction: run_mode 循环加入 MODE_SPEED（测试+正常两处）
+- ModeControl_SyncSettings: payload_len 0x0012→0x0014
+
+### 7. `APP/peripheral.c`
+- 前向声明: fill_state2_payload_from_runtime(out18[18])
+- sync_crc16_payload18: 新增 18 字节 CRC 函数
+- parse_state2_sync_payload: 向后兼容 16B/18B 帧
+- build_state2_sync_response_frame: 18B payload, 32B 帧
+- build_state2_sync_frame: 18B payload
+- refresh_state2_read_cache: payload18[18], frameBuf[32]
+- notify_state2_sync_snapshot: payload18[18], frameBuf[32]
+- fill_state2_payload_from_runtime: 新增 race_mode/flicker_freq
+- MODESTATE1ChangeCB CHAR3: syncPayload/appliedPayload 18B, 解析 race_mode/flicker_freq
+- MODESTATE1ChangeCB CHAR5/CHAR6: 新增竞速开关/闪烁频率处理
+- Char5Notify/Char6Notify: 新增 notify 函数
+- CHAR_ECHO_DEFERRED_EVT: 新增 CHAR5/CHAR6 echo 分发
+
+## 向后兼容策略
+
+| 场景 | 处理 |
+|------|------|
+| 新固件 ↔ 新车机 | 18B payload，竞速参数正常同步 |
+| 新固件 ↔ 旧车机 | 旧字段正常，新字段被忽略 |
+| 旧灯 ↔ 新车机 | 收到 16B 旧帧，race_mode/flicker_freq 默认 0 |
+| DataFlash v0x02 → v0x03 | 自动迁移，新字段置 0，写回 v0x03 |
 
 ## 验证方法
-```bash
-python tools/test_tools/touch_fsm_simulator.py
-```
+
+1. MRS IDE 编译（CLI 工具链版本不匹配，需 IDE 环境）
+2. BLE 测试：CHAR5=0x03 进入竞速，CHAR7=0x00~0x03 切换效果
+3. 触摸测试：双击循环 常亮→呼吸→拾音→竞速→常亮
+4. 持久化：竞速模式下断电重启恢复
+5. State2 同步：左右灯竞速参数同步

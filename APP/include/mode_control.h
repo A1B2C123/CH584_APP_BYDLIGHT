@@ -17,9 +17,22 @@
 typedef enum {
     MODE_CONSTANT_ON = 0,// 常亮
     MODE_BREATH,        // 呼吸
-    MODE_SOUND_PICKUP   	// 拾音
-                	  			
+    MODE_SOUND_PICKUP,  // 拾音
+    MODE_SPEED          // 竞速
 } AmbientLightMode;
+
+// 竞速灯效子模式（对应 flicker_freq 字段）
+typedef enum {
+    SPEED_EFFECT_METEOR = 0,     // 流星灯
+    SPEED_EFFECT_DUAL_GRADIENT,  // 双色渐变扫描
+    SPEED_EFFECT_TRI_FLOW,       // 三色渐变流水
+    SPEED_EFFECT_CHASE,          // 双区追逐
+} SpeedEffectType;
+
+#define RACE_MODE_OFF    0u
+#define RACE_MODE_ON     1u
+#define FLICKER_FREQ_MIN 0u
+#define FLICKER_FREQ_MAX 3u
 
 typedef enum {
     MODE_SOUND_PICKUP_1=0,  // 拾音/音乐(1)：底部->顶部渐显
@@ -58,19 +71,23 @@ typedef struct {
     // 基础控制
     uint8_t sleep_switch;       // 0=休眠（关灯） 1=唤醒（亮灯）
     LightEffect color_mode;         // 颜色方式 1-7
-    AmbientLightMode run_mode;  // 运行模式 1-3
-    uint8_t light_dir;          // 光效方向(仅拾音) 1-4
-    
+    AmbientLightMode run_mode;  // 运行模式 0-3
+    uint8_t light_dir;          // 光效方向(仅拾音) 0-3
+
     // 亮度控制
     uint8_t auto_bright_switch; // 自动亮度开关 0=关 1=开
     uint8_t auto_bright_val;    // 自动亮度值 0~255
     uint8_t manual_bright_val;  // 手动亮度值 0~255
-    
+
     // 颜色参数
     uint8_t custom_rgb[3];      // 自定义RGB R/G/B
     uint8_t grad_start_rgb[3];  // 渐变起始RGB
     uint8_t grad_end_rgb[3];    // 渐变结束RGB
-} __attribute__((packed)) LightPayload_t; // 紧凑对齐 16字节
+
+    // 竞速模式
+    uint8_t race_mode;          // 竞速开关 0=关 1=开
+    uint8_t flicker_freq;       // 闪烁频率 0~3
+} __attribute__((packed)) LightPayload_t; // 紧凑对齐 18字节
 
 /*****************************************
  * 三、完整协议帧结构体
@@ -83,7 +100,7 @@ typedef struct {
     uint8_t  flags;
     uint8_t  seq_id;
     uint16_t opcode;           // 大端序
-    uint16_t payload_len;      // 大端序 = payload(16) + crc(2)
+    uint16_t payload_len;      // 大端序 = payload(18) + crc(2)
     
     // 数据区
     LightPayload_t payload;
@@ -101,7 +118,7 @@ typedef struct {
     uint8_t  flags;
     uint8_t  seq_id;
     uint16_t opcode;           // 大端序
-    uint16_t payload_len;      // 大端序 = payload(16) + crc(2)
+    uint16_t payload_len;      // 大端序 = payload(18) + crc(2)
     
     // 数据区
     ALLTouchAction         touchAction;    // 触摸行为配置

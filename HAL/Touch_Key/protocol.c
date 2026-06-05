@@ -36,6 +36,7 @@ static uint8_t     debounce_pos = 0;
 static uint8_t     debounce_cnt = 0;
 static uint8_t     release_cnt = 0;
 static uint8_t     press_moved = 0;   /* 按压期间是否发生过位置变化（排除短滑误触双击） */
+static uint16_t    press_moved_cooldown = 0; /* 滑动后冷却：阻止双击，之后自动重置 */
 static uint8_t     prev_had_slide = 0;   /* 上次交互是否触发过SLIDE，用于ST_IDLE cross-slide阻塞 */
 static uint8_t     last_slide_direction = 0; /* 上次SLIDE的实际方向：0x00=DOWN, 0x01=UP */
 static uint8_t     last_release_pos = 0;  /* 上次松手时的位置（跨按压SLIDE检测） */
@@ -65,6 +66,12 @@ static uint8_t KeyToPosFine(uint8_t key)
     if(key == (KEY_3+KEY_4)) return 7;   /* pos 3.5 */
     if(key == (KEY_2+KEY_3)) return 9;   /* pos 4.5 */
     if(key == (KEY_1+KEY_2)) return 11;  /* pos 5.5 */
+
+    /* 相邻三键中点（SG3259M 过渡期噪声） */
+    if(key == (KEY_4+KEY_5+KEY_6)) return 4;   /* pos 2.0 */
+    if(key == (KEY_3+KEY_4+KEY_5)) return 6;   /* pos 3.0 */
+    if(key == (KEY_2+KEY_3+KEY_4)) return 8;   /* pos 4.0 */
+    if(key == (KEY_1+KEY_2+KEY_3)) return 10;  /* pos 5.0 */
 
     return 0;  /* 无效 */
 }
@@ -138,8 +145,12 @@ void Protocol_Init(const uint8_t *key, const uint8_t *iv) {
  *   ST_PRESS → (位移步数变化) → 实时发出 OP_SLIDE
  *   ST_PRESS → (timer>=600ms 且位移≤1) → OP_LONG → ST_LOCK
  *   ST_PRESS → (松手确认) → ST_RELEASE
- *   ST_RELEASE → (120ms内再按) → OP_DCLICK → ST_IDLE
+ *   ST_RELEASE → (检测到按压) → ST_DEBOUNCE2
  *   ST_RELEASE → (超时) → ST_IDLE
+ *   ST_DEBOUNCE2 → (2tick确认 + 同位置 + 无位移) → OP_DCLICK → ST_IDLE
+ *   ST_DEBOUNCE2 → (2tick确认 + 大位移) → OP_SLIDE (cross-slide)
+ *   ST_DEBOUNCE2 → (2tick确认 + 其他) → ST_PRESS (新按压)
+ *   ST_DEBOUNCE2 → (松手/噪声) → ST_RELEASE
  *   ST_LOCK → (超时+冷却) → ST_IDLE
  */
 uint8_t Touch_Process(uint8_t key_val)
@@ -147,6 +158,14 @@ uint8_t Touch_Process(uint8_t key_val)
     uint8_t op = OP_NONE;
     timer += TICK_MS;
     if(timer > 65000u) timer = 65000u;  /* 防止uint16_t溢出回绕 */
+
+    /* 滑动冷却：300ms后自动重置 press_moved，允许正常双击 */
+    if(press_moved_cooldown > 0u)
+    {
+        press_moved_cooldown--;
+        if(press_moved_cooldown == 0u)
+            press_moved = 0;
+    }
 
     switch (state)
     {
@@ -166,6 +185,12 @@ uint8_t Touch_Process(uint8_t key_val)
                 if(key_val == 0)
                 {
                     dclick_pending_release = 0;  /* 手指已抬起，恢复 */
+                    timer     = 0;  /* 重置timer，清除旧DCLICK窗口 */
+                    press_cnt = 0;  /* 重置DCLICK计数 */
+                }
+                else
+                {
+                    printf("[DROP] dclick_block kv=0x%02X\n", key_val);
                 }
                 break;  /* 阻塞期间忽略所有按键 */
             }
@@ -193,7 +218,12 @@ uint8_t Touch_Process(uint8_t key_val)
                     max_pos       = pos;
                     min_pos       = pos;
                     press_moved   = 0;
+                    press_cnt     = 0;   /* 重置DCLICK计数，防止旧窗口干扰新按压 */
                     timer         = 0;
+                }
+                else
+                {
+                    printf("[DROP] pos=0 kv=0x%02X\n", key_val);
                 }
             }
             else if(long_locked)
@@ -205,6 +235,11 @@ uint8_t Touch_Process(uint8_t key_val)
                     lock_timer  = 0;
                     cooldown    = UNLOCK_COOLDOWN;
                 }
+                printf("[DROP] long_locked kv=0x%02X\n", key_val);
+            }
+            else if(key_val != 0 && cooldown > 0)
+            {
+                printf("[DROP] cooldown=%d kv=0x%02X\n", cooldown, key_val);
             }
             break;
         }
@@ -218,38 +253,41 @@ uint8_t Touch_Process(uint8_t key_val)
             if(key_val != 0)
             {
                 uint8_t pos = KeyToPosFine(key_val);
-                if(pos != 0)
+                if(pos == 0)
                 {
-                    if(pos == debounce_pos)
+                    /* 无效多键组合（SG3259M 过渡噪声），跳过不打断 debounce */
+                    break;
+                }
+                if(pos == debounce_pos)
+                {
+                    debounce_cnt++;
+                    if(debounce_cnt >= 2u)
                     {
-                        debounce_cnt++;
-                        if(debounce_cnt >= 2u)
-                        {
-                            /* 确认按压 */
-                            state = ST_PRESS;
-                            start_pos = pos;
-                            last_pos  = pos;
-                            max_pos   = pos;
-                            min_pos   = pos;
-                            last_slide_pos = pos;
-                            printf("press at fine=%d\n", pos);
-                        }
+                        /* 确认按压 */
+                        state = ST_PRESS;
+                        start_pos = pos;
+                        last_pos  = pos;
+                        max_pos   = pos;
+                        min_pos   = pos;
+                        last_slide_pos = pos;
+                        printf("press at fine=%d\n", pos);
                     }
-                    else
-                    {
-                        /* 位置变化，重新消抖 */
-                        debounce_pos = pos;
-                        debounce_cnt = 1;
-                        start_pos    = pos;
-                        last_pos     = pos;
-                        max_pos      = pos;
-                        min_pos      = pos;
-                    }
+                }
+                else
+                {
+                    /* 位置变化，重新消抖 */
+                    debounce_pos = pos;
+                    debounce_cnt = 1;
+                    start_pos    = pos;
+                    last_pos     = pos;
+                    max_pos      = pos;
+                    min_pos      = pos;
                 }
             }
             else
             {
                 /* 消抖中松手 */
+                printf("[DROP] debounce_release cnt=%d pos=%d\n", debounce_cnt, debounce_pos);
                 state = ST_IDLE;
             }
             break;
@@ -281,8 +319,13 @@ uint8_t Touch_Process(uint8_t key_val)
                         debounce_cnt = 1;
                     }
 
-                    /* press_moved：任何位置变化即标记（用于阻断DCLICK，不需要debounce） */
-                    if(pos != start_pos) press_moved = 1;
+                    /* press_moved：位置变化超过1半步才标记（过滤传感器抖动） */
+                    if(pos != start_pos)
+                    {
+                        int8_t _d = (int8_t)pos - (int8_t)start_pos;
+                        uint8_t _ad = (_d < 0) ? (uint8_t)(-_d) : (uint8_t)_d;
+                        if(_ad > 1u) { press_moved = 1; press_moved_cooldown = PRESS_MOVED_COOLDOWN_TICKS; }
+                    }
                 }
             }
 
@@ -305,7 +348,9 @@ uint8_t Touch_Process(uint8_t key_val)
                 {
                     slide_cooldown = SLIDE_DEBOUNCE_TICKS;
                     last_slide_pos = last_pos;  /* 更新锚点 */
+                    timer = 0;                  /* 重置timer，550ms窗口从本次SLIDE重新开始 */
                     press_moved = 1;            /* SLIDE触发即标记有位移，阻止后续DCLICK */
+                    press_moved_cooldown = PRESS_MOVED_COOLDOWN_TICKS; /* 1000ms冷却：阻止滑动后立即触发双击 */
                     prev_had_slide = 1;         /* 标记本次交互有SLIDE，阻止下次cross-slide */
 
                     {
@@ -375,6 +420,7 @@ uint8_t Touch_Process(uint8_t key_val)
 
         /* ============================================================
          * ST_RELEASE: 松手，等待双击窗口
+         * 第二次按压进入 ST_DEBOUNCE2 消抖后再判定
          * ============================================================ */
         case ST_RELEASE:
         {
@@ -385,53 +431,12 @@ uint8_t Touch_Process(uint8_t key_val)
                 uint8_t pos2 = KeyToPosFine(key_val);
                 if(pos2 != 0)
                 {
-                    /* 跨按压SLIDE检测：上次松手位置 → 本次按压位置
-                     * 阈值=5(2.5个物理键)：大位移才是跨按压滑动
-                     * 上次交互有SLIDE时跳过，防止连续下滑误触发cross-slide */
-                    if(last_release_pos != 0 && release_timer <= 300u && !prev_had_slide)
-                    {
-                        int8_t cross_diff = (int8_t)pos2 - (int8_t)last_release_pos;
-                        int8_t cross_abs = (cross_diff >= 0) ? cross_diff : (int8_t)(-cross_diff);
-                        if(cross_abs >= 5 && slide_cooldown == 0)
-                        {
-                            slide_cooldown = SLIDE_DEBOUNCE_TICKS;
-                            press_moved = 1;
-                            prev_had_slide = 1;
-                            last_slide_pos = pos2;
-                            {
-                                uint8_t scaled = (uint8_t)((cross_abs + 1) / 2);
-                                if(scaled > 5u) scaled = 5u;
-                                if(scaled < 1u) scaled = 1u;
-                                slide_V = scaled;
-                            }
-                            if(cross_diff > 0) { slide_T = 0x01; op = OP_SLIDE; }  /* fine_pos增大=物理下滑 */
-                            else               { slide_T = 0x00; op = OP_SLIDE; }  /* fine_pos减小=物理上滑 */
-                            /* 直接进入消抖态继续追踪，不等双击窗口 */
-                            state = ST_DEBOUNCE;
-                            debounce_pos  = pos2;
-                            debounce_cnt  = 1;
-                            start_pos     = pos2;
-                            last_pos      = pos2;
-                            max_pos       = pos2;
-                            min_pos       = pos2;
-                            timer         = 0;
-                            printf("cross-slide: %d->%d V=%d\n", last_release_pos, pos2, slide_V);
-                            break;
-                        }
-                    }
-
-                    /* 双击检测：偏差≤1个半步（同键区域）且第一次按压无位移 */
-                    int8_t  diff  = (int8_t)pos2 - (int8_t)start_pos;
-                    uint8_t adiff = (diff < 0) ? (uint8_t)(-diff) : (uint8_t)diff;
-                    if(adiff <= 1u && !press_moved)
-                    {
-                        op = OP_DCLICK;
-                        state = ST_IDLE;
-                        dclick_pending_release = 1;
-                        press_cnt++;
-                        printf("double click\n");
-                        break;
-                    }
+                    /* 进入第二次按压消抖，不直接判定 */
+                    state = ST_DEBOUNCE2;
+                    debounce_pos = pos2;
+                    debounce_cnt = 1;
+                    timer = 0;  /* 重置timer，从第二次按压开始计DCLICK窗口 */
+                    break;
                 }
             }
 
@@ -439,7 +444,112 @@ uint8_t Touch_Process(uint8_t key_val)
             {
                 state = ST_IDLE;
                 press_cnt = 0;
+                press_moved = 0;   /* DCLICK窗口结束，清除位移标记 */
                 prev_had_slide = 0;  /* 完全闲置后才重置 */
+            }
+            break;
+        }
+
+        /* ============================================================
+         * ST_DEBOUNCE2: 双击窗口内第二次按压消抖
+         * 连续5tick(50ms)同键值确认后才判定双击/cross-slide/新按压
+         * SG3259M自动校准产生250ms脉冲但键值不断变化，稳定同键值才是真按压
+         * ============================================================ */
+        case ST_DEBOUNCE2:
+        {
+            if(key_val != 0)
+            {
+                uint8_t pos = KeyToPosFine(key_val);
+                if(pos == 0)
+                {
+                    /* 无效多键组合，跳过不打断 debounce */
+                    break;
+                }
+                if(pos == debounce_pos || debounce_cnt == 0u)
+                {
+                    /* ST_DEBOUNCE2: 立即确认（SG3259M硬件已消抖，无需软件debounce） */
+                    {
+                        /* 消抖确认，开始判定 */
+
+                        /* 跨按压SLIDE检测 */
+                        if(last_release_pos != 0 && release_timer <= 300u && !prev_had_slide)
+                        {
+                            int8_t cross_diff = (int8_t)pos - (int8_t)last_release_pos;
+                            int8_t cross_abs = (cross_diff >= 0) ? cross_diff : (int8_t)(-cross_diff);
+                            if(cross_abs >= 5 && slide_cooldown == 0)
+                            {
+                                slide_cooldown = SLIDE_DEBOUNCE_TICKS;
+                                press_moved = 1;
+                                press_moved_cooldown = PRESS_MOVED_COOLDOWN_TICKS;
+                                prev_had_slide = 1;
+                                last_slide_pos = pos;
+                                {
+                                    uint8_t scaled = (uint8_t)((cross_abs + 1) / 2);
+                                    if(scaled > 5u) scaled = 5u;
+                                    if(scaled < 1u) scaled = 1u;
+                                    slide_V = scaled;
+                                }
+                                if(cross_diff > 0) { slide_T = 0x01; op = OP_SLIDE; }
+                                else               { slide_T = 0x00; op = OP_SLIDE; }
+                                state = ST_DEBOUNCE;
+                                debounce_pos  = pos;
+                                debounce_cnt  = 1;
+                                start_pos     = pos;
+                                last_pos      = pos;
+                                max_pos       = pos;
+                                min_pos       = pos;
+                                timer         = 0;
+                                printf("cross-slide: %d->%d V=%d\n", last_release_pos, pos, slide_V);
+                                break;
+                            }
+                        }
+
+                        /* 双击检测：位置±3半步内 + 第一次无位移 */
+                        int8_t  diff  = (int8_t)pos - (int8_t)start_pos;
+                        uint8_t adiff = (diff < 0) ? (uint8_t)(-diff) : (uint8_t)diff;
+                        printf("[DCHK] pos=%d start=%d adiff=%d pm=%d\n", pos, start_pos, adiff, press_moved);
+                        if(adiff <= 3u && !press_moved)
+                        {
+                            op = OP_DCLICK;
+                            state = ST_IDLE;
+                            dclick_pending_release = 1;
+                            press_cnt++;
+                            printf("double click\n");
+                            break;
+                        }
+
+                        /* 不是双击也不是cross-slide，当作新按压 */
+                        state = ST_PRESS;
+                        start_pos     = pos;
+                        last_pos      = pos;
+                        max_pos       = pos;
+                        min_pos       = pos;
+                        last_slide_pos = pos;
+                        timer         = 0;
+                        printf("press at fine=%d\n", pos);
+                    }
+                }
+                else
+                {
+                    /* 位置变化，重新消抖 */
+                    debounce_pos = pos;
+                    debounce_cnt = 1;
+                }
+            }
+            else
+            {
+                /* 消抖中松手（噪声），回到ST_RELEASE继续等 */
+                printf("[DROP] release_debounce_release cnt=%d pos=%d\n", debounce_cnt, debounce_pos);
+                state = ST_RELEASE;
+            }
+
+            /* 超时：双击窗口结束 */
+            if(timer >= DCLICK_WAIT_MS)
+            {
+                state = ST_IDLE;
+                press_cnt = 0;
+                press_moved = 0;   /* DCLICK窗口结束，清除位移标记 */
+                prev_had_slide = 0;
             }
             break;
         }
@@ -492,7 +602,23 @@ uint8_t Touch_GetSlideV(void)
 
 uint8_t Touch_GetCurrPos(void)
 {
-    return Touch_Word_Read(0xA7);
+    uint8_t int_ready = Touch_INT_IsReady();
+    uint8_t key_val = 0;
+
+    if(int_ready)
+    {
+        key_val = Touch_Word_Read(0xA7);
+    }
+
+    /* 每次读取都打印 INT 状态和键值，用于调试 */
+    static uint8_t dbg_div = 0;
+    if(++dbg_div >= 20u)  /* 每200ms打印一次，避免刷屏 */
+    {
+        dbg_div = 0;
+        //printf("TOUCH: INT=%d key=0x%02X\n", int_ready, key_val);
+    }
+
+    return key_val;
 }
 
 void UART_Send(const uint8_t *buf, uint16_t len) {

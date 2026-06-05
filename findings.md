@@ -101,3 +101,30 @@ BLE 写入队列竞态：
 ### UI 侧修复
 
 `_guardColorMode` 守卫：用户切换 tab/theme 后阻断不匹配的 State2 color_mode 更新。关键：`return` 不能跳出整个 `onStateSync`。
+
+## 2026-06-01 竞速模式 (MODE_SPEED) 协议分析
+
+### 协议截图分析（`Hardware/速度模式蓝牙协议更新/`）
+
+客户提供的协议更新定义了2个新 GATT CHAR，位于 State Group1 Service (0x300B)：
+
+| CHAR | UUID | 值域 | 属性 | 说明 |
+|------|------|------|------|------|
+| Race Mode | 0x0199 | 0~1 | W/R/N | 竞速模式开关 |
+| Flicker Frequency | 0x01AA | 0~3 | W/R/N | 闪烁频率（对应4种灯效） |
+
+### 关键设计决策
+
+1. **不是 run_mode=3**：虽然协议预留了 run_mode=3 给"速度"，但实际协议用独立 CHAR 控制。竞速模式通过 Race Mode CHAR 开关，灯效选择通过 Flicker Frequency CHAR。
+2. **State2 扩展到 18 字节**：race_mode + flicker_freq 追加到 State2 payload 末尾。帧总长 30B→32B。
+3. **向后兼容**：parse_state2_sync_payload 同时识别旧帧(payloadLen=18, 30B)和新帧(payloadLen=20, 32B)。旧帧解析时新字段默认 0。
+4. **DataFlash v0x02→v0x03**：结构体大小不变(102字节)，旧数据自动迁移。
+
+### 速度模式效果图分析（`Hardware/速度模式/1~4/`）
+
+| 组 | 效果 | 颜色 | 亮区 | 运动 |
+|---|------|------|------|------|
+| 1 | 流星灯 | 暖橙(0xFF,0x78,0) | 12%(3颗) | 短亮区循环流动 |
+| 2 | 双色渐变扫描 | 橙+紫渐变 | 100% | 渐变往返扫描 |
+| 3 | 三色渐变流水 | 紫→粉→橙 | 100% | 渐变单向流动 |
+| 4 | 双区追逐 | 红→橙→黄 | 分区 | 左右半区交替 |

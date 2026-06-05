@@ -64,3 +64,26 @@
   - 3秒超时自动清除
 - 关键：守卫 `return` 不能跳出整个 `onStateSync`
 - 涉及文件：car_simulator_ui.html
+
+### 会话4：竞速模式 (MODE_SPEED) 实现
+
+#### 协议分析
+- 客户提供2张协议截图：State Group1 Service 新增 Race Mode (UUID 0x0199) + Flicker Frequency (UUID 0x01AA)
+- 4组速度模式效果图分析：流星灯/双色渐变扫描/三色渐变流水/双区追逐
+- 确认：State2 payload 扩展到 18 字节
+
+#### 实现
+- **mode_control.h**: MODE_SPEED 枚举、SpeedEffectType 枚举、LightPayload_t 扩展 18B
+- **modestate1_service.h/c**: CHAR5/CHAR6 GATT 服务扩展（UUID/变量/属性表/回调/Notify）
+- **LED.h/c**: 4个速度效果函数（.highcode，纯整数运算，tick_divider 帧率控制）
+- **mode_control.c**: DataFlash v0x03 迁移、LoadState/SaveState 扩展、RGB_Effects_Update + MODE_SPEED、OnUserAction 循环更新
+- **peripheral.c**: State2 18B payload、32B 帧、向后兼容解析、CHAR5/CHAR6 ChangeCB + Notify + echo
+
+#### 向后兼容
+- State2 解析同时支持旧帧(16B payload, 30B)和新帧(18B payload, 32B)
+- DataFlash v0x02→v0x03 自动迁移，新字段默认 0
+
+#### 待验证
+- MRS IDE 编译（CLI 工具链版本不匹配）
+- 硬件验证4种速度效果
+- 左右灯竞速参数同步

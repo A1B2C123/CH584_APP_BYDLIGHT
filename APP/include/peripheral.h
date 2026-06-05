@@ -33,7 +33,7 @@ extern "C"
 #define TOUCH_CRYPTO_HANDSHAKE_EVT                        0x1000 /* Async crypto handshake (ECDH+ECDSA+HKDF, defer from GATT callback) */
 #define TOUCH_GCM_TEST_EVT                                0x2000 /* GCM test: auto-trigger 3 encrypted slide events after handshake */
 #define STATE2_DEFERRED_SYNC_EVT                          0x4000 /* Deferred State2 sync notify: batch consecutive CHAR writes into single snapshot */
-#define CHAR_ECHO_DEFERRED_EVT                            0x8000 /* Deferred CHAR echo: send notify outside GATT callback to avoid blePending */
+#define CHAR_ECHO_DEFERRED_EVT                            0x0002 /* Deferred CHAR echo: send notify outside GATT callback to avoid blePending */
 
 // 触摸事件类型定义（文档 5.3：TV 格式，大端）
 // - 单击/双击/长按：仅上报 1 字节 [T]

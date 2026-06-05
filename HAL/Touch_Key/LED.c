@@ -384,17 +384,23 @@ void Effect_Breath(void)
 
   if (breath_dir == 0)
   {
-      if (breath_val > 0)
-      	breath_val--;
+      if (breath_val > BYD_BREATH_STEP)
+      	breath_val -= BYD_BREATH_STEP;
       else
+      {
+      	breath_val = 0;
       	breath_dir = 1;
+      }
   }
   else
   {
-      if (breath_val < 255)
-      	breath_val++;
+      if (breath_val < 255u - BYD_BREATH_STEP)
+      	breath_val += BYD_BREATH_STEP;
       else
+      {
+      	breath_val = 255;
       	breath_dir = 0;
+      }
   }
 
 
@@ -460,35 +466,53 @@ void Effect_Breath(void)
    }
 }
 
-/* ---- Theme multi-color static gradient ---- */
+/* ---- Theme multi-color static gradient (progress-based) ---- */
 
-typedef struct { uint8_t r, g, b; } ColorStop_t;
+typedef struct { uint8_t pos; uint8_t r, g, b; } ColorStop_t;
+/* pos: 0~255 对应进度 0.0~1.0，支持非均匀分布 */
 
-/* 运动赛场: red → yellow → white → light blue → deep blue */
+/* 运动赛场: red → yellow → white → sky blue → deep blue */
 static const ColorStop_t g_sports[] = {
-    {0xF2,0x0D,0x28}, {0xFF,0xFF,0x00}, {0xFF,0xFF,0xFF}, {0x4E,0xC0,0xFB}, {0x15,0x52,0xF4}
+    {  0, 0xF2,0x00,0x28},  /* 0.00 red */
+    { 77, 0xFF,0xFF,0x00},  /* 0.30 yellow */
+    {128, 0xFF,0xFF,0xFF},  /* 0.50 white */
+    {179, 0x4E,0xC0,0xFB},  /* 0.70 sky blue */
+    {255, 0x19,0x52,0xF4}   /* 1.00 deep blue */
 };
-/* 浪漫节日: gold → pink → purple → blue-purple → deep indigo */
+/* 浪漫节日: gold → pink → purple → medium purple → deep indigo */
 static const ColorStop_t g_romantic[] = {
-    {0xFF,0xDE,0x76}, {0xF2,0x99,0xEF}, {0xD5,0x72,0xED}, {0x76,0x71,0xDB}, {0x34,0x45,0xAD}
+    {  0, 0xFF,0xDE,0x76},  /* 0.00 gold */
+    { 66, 0xF2,0x99,0xEF},  /* 0.26 pink */
+    { 94, 0xD5,0x72,0xED},  /* 0.37 purple */
+    {166, 0x76,0x71,0xDB},  /* 0.65 medium purple */
+    {255, 0x34,0x45,0xAD}   /* 1.00 deep indigo */
 };
 /* 冥想山林: cream → ice blue → teal → light green */
 static const ColorStop_t g_meditation[] = {
-    {0xF2,0xE4,0xAA}, {0xDF,0xF8,0xFD}, {0x71,0xCC,0xB6}, {0x88,0xDD,0x92}
+    {  0, 0xF2,0xE4,0xAA},  /* 0.00 cream */
+    { 84, 0xDF,0xF8,0xFD},  /* 0.33 ice blue */
+    {168, 0x71,0xCC,0xB6},  /* 0.66 teal */
+    {255, 0x8B,0xDD,0x92}   /* 1.00 light green */
 };
-/* 奇幻绮梦: light purple → cyan → blue-purple → deep blue */
+/* 奇幻绮梦: light purple → cyan → blue → deep blue */
 static const ColorStop_t g_fantasy[] = {
-    {0xE0,0xA2,0xEF}, {0x3F,0xFA,0xDE}, {0x5C,0x3E,0xF9}, {0x13,0x4E,0xEB}
+    {  0, 0xE0,0xA2,0xEF},  /* 0.00 light purple */
+    { 84, 0x23,0xF6,0xDE},  /* 0.33 cyan */
+    {168, 0x61,0xC2,0xF9},  /* 0.66 blue */
+    {255, 0x13,0x4E,0xEB}   /* 1.00 deep blue */
 };
 /* 自然森林: orange → gold → green */
 static const ColorStop_t g_forest[] = {
-    {0xE2,0x66,0x30}, {0xEC,0xC2,0x41}, {0x25,0xB7,0x51}
+    {  0, 0xE2,0x66,0x30},  /* 0.00 orange */
+    { 71, 0xEC,0xC2,0x41},  /* 0.28 gold */
+    {222, 0x25,0xB7,0x51},  /* 0.87 green */
+    {255, 0x25,0xB7,0x51}   /* 1.00 green */
 };
 
 static const ColorStop_t * const g_theme_stops[5] = {
     g_sports, g_romantic, g_meditation, g_forest, g_fantasy
 };
-static const uint8_t g_theme_count[5] = { 5, 5, 4, 3, 4 };
+static const uint8_t g_theme_count[5] = { 5, 5, 4, 4, 4 };
 
 __attribute__((section(".highcode")))
 void Effect_Wave(void)
@@ -507,17 +531,16 @@ void Effect_Wave(void)
     for(i = 0; i < 25u; i++)
     {
         uint16_t pos = (uint16_t)i * 255u / 24u;
-        uint16_t seg_len = 255u / (nstops - 1u);
-        uint8_t seg = (uint8_t)(pos / seg_len);
+        uint8_t seg = 0;
         uint16_t frac;
+        uint16_t range;
         uint8_t r, g, b;
 
-        if(seg >= nstops - 1u) {
-            seg = nstops - 2u;
-            frac = 255u;
-        } else {
-            frac = (pos - (uint16_t)seg * seg_len) * 256u / seg_len;
+        for(uint8_t s = 0; s < nstops - 1u; s++) {
+            if(pos >= stops[s].pos && pos <= stops[s+1].pos) { seg = s; break; }
         }
+        range = (uint16_t)stops[seg+1].pos - (uint16_t)stops[seg].pos;
+        frac = (range == 0) ? 256u : (uint16_t)(pos - stops[seg].pos) * 256u / range;
 
         r = stops[seg].r + (int16_t)(stops[seg+1].r - stops[seg].r) * (int16_t)frac / 256;
         g = stops[seg].g + (int16_t)(stops[seg+1].g - stops[seg].g) * (int16_t)frac / 256;
@@ -570,17 +593,16 @@ static void audio_fill_theme_gradient(uint8_t color_mode, uint32_t out[25])
     for(uint8_t i = 0; i < 25u; i++)
     {
         uint16_t pos = (uint16_t)i * 255u / 24u;
-        uint16_t seg_len = 255u / (nstops - 1u);
-        uint8_t seg = (uint8_t)(pos / seg_len);
+        uint8_t seg = 0;
         uint16_t frac;
+        uint16_t range;
         uint8_t r, g, b;
 
-        if(seg >= nstops - 1u) {
-            seg = nstops - 2u;
-            frac = 255u;
-        } else {
-            frac = (pos - (uint16_t)seg * seg_len) * 256u / seg_len;
+        for(uint8_t s = 0; s < nstops - 1u; s++) {
+            if(pos >= stops[s].pos && pos <= stops[s+1].pos) { seg = s; break; }
         }
+        range = (uint16_t)stops[seg+1].pos - (uint16_t)stops[seg].pos;
+        frac = (range == 0) ? 256u : (uint16_t)(pos - stops[seg].pos) * 256u / range;
 
         r = stops[seg].r + (int16_t)(stops[seg+1].r - stops[seg].r) * (int16_t)frac / 256;
         g = stops[seg].g + (int16_t)(stops[seg+1].g - stops[seg].g) * (int16_t)frac / 256;
@@ -720,6 +742,90 @@ void Audio_light_side_To_middle(void)
     audio_build_color_lut(lut);
     audio_apply_by_order(order, active, lut);
 }
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////
+// 速度模式灯效 (MODE_SPEED) — 中心扩散脉冲
+// 紫色从中间向两边扩散 → 满后蓝色反向扩散 → 循环
+// 参数在 CONFIG.h 中定义：SPEED_PULSE_*
+
+static const uint8_t g_speed_tick[4] = { SPEED_PULSE_TICK_F0, SPEED_PULSE_TICK_F1,
+                                          SPEED_PULSE_TICK_F2, SPEED_PULSE_TICK_F3 };
+
+__attribute__((section(".highcode")))
+void Effect_Speed_TriFlow(uint8_t flicker_freq)
+{
+    static uint16_t tick_cnt = 0;
+    static uint16_t frontier_fp = 0; /* 定点数，SPEED_PULSE_SUBPIXEL_SHIFT 位小数 */
+    static uint8_t phase = 0;        /* 0=紫色扩散(蓝底), 1=蓝色扩散(紫底) */
+    #define FP_ONE       (1u << SPEED_PULSE_SUBPIXEL_SHIFT)
+    #define FP_MASK      (FP_ONE - 1u)
+    #define FP_MAX       (12u * FP_ONE)
+
+    uint8_t tick_limit = g_speed_tick[flicker_freq & 3u];
+
+    if(++tick_cnt < tick_limit) return;
+    tick_cnt = 0;
+
+    /* 每步 +FP_ONE (= 1.0 定点)，12步到头 */
+    frontier_fp += FP_ONE;
+    if(frontier_fp > FP_MAX)
+    {
+        frontier_fp = 0u;
+        phase ^= 1u;
+    }
+
+    /* 拆分整数和小数部分 */
+    uint8_t frontier_int = (uint8_t)(frontier_fp >> SPEED_PULSE_SUBPIXEL_SHIFT);
+    uint8_t frontier_frac = (uint8_t)(frontier_fp & FP_MASK);
+
+    /* 根据阶段决定扩散色和底色 */
+    uint8_t exp_r, exp_g, exp_b;
+    uint8_t bg_r, bg_g, bg_b;
+    if(phase == 0u)
+    {
+        exp_r = SPEED_PULSE_R;     exp_g = SPEED_PULSE_G;     exp_b = SPEED_PULSE_B;
+        bg_r  = SPEED_PULSE_BG_R;  bg_g = SPEED_PULSE_BG_G;  bg_b = SPEED_PULSE_BG_B;
+    }
+    else
+    {
+        exp_r = SPEED_PULSE_BG_R;  exp_g = SPEED_PULSE_BG_G;  exp_b = SPEED_PULSE_BG_B;
+        bg_r  = SPEED_PULSE_R;     bg_g = SPEED_PULSE_G;     bg_b = SPEED_PULSE_B;
+    }
+
+    uint8_t center = 12u;
+
+    uint8_t trans = SPEED_PULSE_TRANS_LEN;
+
+    for(uint8_t i = 0; i < 25u; i++)
+    {
+        uint8_t dist = (i > center) ? (i - center) : (center - i);
+
+        if(dist + trans <= frontier_int)
+        {
+            /* 纯扩散色 */
+            RGBdataArray[i] = pack_rgb(exp_r, exp_g, exp_b);
+        }
+        else if(dist <= frontier_int)
+        {
+            /* 过渡区：扩散色→底色 渐变 + 亚像素插值 */
+            uint8_t t = frontier_int - dist; /* 1 ~ trans */
+            /* 基础混合比 = t/trans，加上亚像素微调 */
+            uint16_t blend = (uint16_t)t * 256u / trans
+                           + (uint16_t)frontier_frac * 256u / (trans * FP_ONE);
+            if(blend > 255u) blend = 255u;
+            uint8_t r = bg_r + (int16_t)(exp_r - bg_r) * (int16_t)blend / 256;
+            uint8_t g = bg_g + (int16_t)(exp_g - bg_g) * (int16_t)blend / 256;
+            uint8_t b = bg_b + (int16_t)(exp_b - bg_b) * (int16_t)blend / 256;
+            RGBdataArray[i] = pack_rgb(r, g, b);
+        }
+        else
+        {
+            /* 底色 */
+            RGBdataArray[i] = pack_rgb(bg_r, bg_g, bg_b);
+        }
+    }
+}
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////
 /*********************************************************************
  * @fn      HAL_LedInit

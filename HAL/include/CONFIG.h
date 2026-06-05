@@ -306,6 +306,49 @@ typedef  enum{
  #define RGB_LED_NAME                 "5050-RGB(Default)"
 #endif
 
+/*===========================================================================
+ * 竞速模式灯效参数 (MODE_SPEED) — 中心扩散脉冲
+ * 效果：紫色从中间向两边扩散 → 满后蓝色反向扩散 → 循环
+ * flicker_freq=0~3 对应 4 档速率
+ * 实际步进时间 = tick × HAL_LED_POLLING_VALUE (ms)
+ *===========================================================================*/
+#ifndef SPEED_PULSE_TICK_F0
+#define SPEED_PULSE_TICK_F0             4u    /* flicker_freq=0: 最慢档 */
+#endif
+#ifndef SPEED_PULSE_TICK_F1
+#define SPEED_PULSE_TICK_F1             3u    /* flicker_freq=1 */
+#endif
+#ifndef SPEED_PULSE_TICK_F2
+#define SPEED_PULSE_TICK_F2             2u    /* flicker_freq=2 */
+#endif
+#ifndef SPEED_PULSE_TICK_F3
+#define SPEED_PULSE_TICK_F3             1u    /* flicker_freq=3: 最快档 */
+#endif
+#ifndef SPEED_PULSE_BG_R
+#define SPEED_PULSE_BG_R                0u    /* 底色 R（蓝色） */
+#endif
+#ifndef SPEED_PULSE_BG_G
+#define SPEED_PULSE_BG_G                0u    /* 底色 G */
+#endif
+#ifndef SPEED_PULSE_BG_B
+#define SPEED_PULSE_BG_B                128u  /* 底色 B */
+#endif
+#ifndef SPEED_PULSE_R
+#define SPEED_PULSE_R                   128u  /* 脉冲色 R（紫色） */
+#endif
+#ifndef SPEED_PULSE_G
+#define SPEED_PULSE_G                   0u    /* 脉冲色 G */
+#endif
+#ifndef SPEED_PULSE_B
+#define SPEED_PULSE_B                   255u  /* 脉冲色 B */
+#endif
+#ifndef SPEED_PULSE_TRANS_LEN
+#define SPEED_PULSE_TRANS_LEN           3u    /* 紫蓝交界过渡区长度（灯珠数），越大边界越柔和 */
+#endif
+#ifndef SPEED_PULSE_SUBPIXEL_SHIFT
+#define SPEED_PULSE_SUBPIXEL_SHIFT      7     /* 亚像素精度位数：4=16级(丝滑), 3=8级(流畅), 2=4级(略卡), 1=2级(卡顿) */
+#endif
+
 #ifndef BYD_FEATURE_TOUCH_BAR_ENABLE
 #define BYD_FEATURE_TOUCH_BAR_ENABLE        1
 #endif
@@ -517,7 +560,7 @@ typedef  enum{
  * 攻击（上升）建议大于释放（下降），获得“上升快，回落慢”的观感
  */
 #ifndef BYD_MIC_ATTACK_STEP
-#define BYD_MIC_ATTACK_STEP                 4
+#define BYD_MIC_ATTACK_STEP                 14
 #endif
 #ifndef BYD_MIC_RELEASE_STEP
 #define BYD_MIC_RELEASE_STEP                1
@@ -570,7 +613,15 @@ typedef  enum{
  * 建议范围：100~160
  */
 #ifndef BYD_BREATH_BRIGHTNESS_BOOST_PCT
-#define BYD_BREATH_BRIGHTNESS_BOOST_PCT     120
+#define BYD_BREATH_BRIGHTNESS_BOOST_PCT     40
+#endif
+
+/* 呼吸灯步进量：每次 Effect_Breath 调用时 breath_val 增减的值
+ * 全周期 = 510 / BREATH_STEP × HAL_LED_POLLING_VALUE (ms)
+ * 例: STEP=7, POLLING=70ms → 510/7×70 ≈ 5.1s
+ * 建议范围：1~10，越大呼吸越快 */
+#ifndef BYD_BREATH_STEP
+#define BYD_BREATH_STEP                     7
 #endif
 
 /* 氛围灯状态断电记忆：

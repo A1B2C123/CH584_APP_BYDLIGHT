@@ -26,11 +26,12 @@ extern "C" {
  */
 
 // Profile Parameters
-#define MODESTATE1_CHAR1         0           // RW uint8_t - Profile Characteristic 1 value
-#define MODESTATE1_CHAR2         1           // RW uint8_t - Profile Characteristic 2 value
-#define MODESTATE1_CHAR3         2           // RW uint8_t - Profile Characteristic 3 value
-#define MODESTATE1_CHAR4         3           // RW uint8_t - Profile Characteristic 4 value
-#define MODESTATE1_CHAR5         4           // RW uint8_t - Profile Characteristic 4 value
+#define MODESTATE1_CHAR1         0           // RW uint8_t - Virtual Button (sleep_switch)
+#define MODESTATE1_CHAR2         1           // R  JSON   - CHAR1 descriptor
+#define MODESTATE1_CHAR3         2           // RW uint8_t - State2 sync
+#define MODESTATE1_CHAR4         3           // R  JSON   - CHAR3 descriptor
+#define MODESTATE1_CHAR5         4           // RW uint8_t - Race Mode (竞速开关)
+#define MODESTATE1_CHAR6         5           // RW uint8_t - Flicker Frequency (闪烁频率)
 
 // Simple Profile Service UUID
 #define MODESTATE1_SERV_UUID     0x300B
@@ -40,6 +41,8 @@ extern "C" {
 #define MODESTATE1_CHAR2_UUID    0x1017
 #define MODESTATE1_CHAR3_UUID    0x0018
 #define MODESTATE1_CHAR4_UUID    0x1018
+#define MODESTATE1_CHAR5_UUID    0x0199   // Race Mode
+#define MODESTATE1_CHAR6_UUID    0x01AA   // Flicker Frequency
 
 // Simple Keys Profile Services bit fields
 #define MODESTATE1_SERVICE       0x00000001
@@ -49,7 +52,8 @@ extern "C" {
 #define MODESTATE1_CHAR2_LEN     20
 #define MODESTATE1_CHAR3_LEN     64
 #define MODESTATE1_CHAR4_LEN     20
-#define MODESTATE1_CHAR5_LEN     20
+#define MODESTATE1_CHAR5_LEN     1      // Race Mode (uint8_t)
+#define MODESTATE1_CHAR6_LEN     1      // Flicker Frequency (uint8_t)
 
 /*********************************************************************
  * TYPEDEFS
@@ -125,8 +129,12 @@ extern bStatus_t MODESTATE1_GetParameter(uint8_t param, void *value);
 extern bStatus_t MODESTATE1_Notify_CHAR1(uint16_t connHandle, attHandleValueNoti_t *pNoti);
 
 extern bStatus_t MODESTATE1_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *pNoti);
+extern bStatus_t MODESTATE1_Notify_CHAR5(uint16_t connHandle, attHandleValueNoti_t *pNoti);
+extern bStatus_t MODESTATE1_Notify_CHAR6(uint16_t connHandle, attHandleValueNoti_t *pNoti);
 extern uint16_t MODESTATE1_GetChar1NotifyCfg(uint16_t connHandle);
 extern uint16_t MODESTATE1_GetChar3NotifyCfg(uint16_t connHandle);
+extern uint16_t MODESTATE1_GetChar5NotifyCfg(uint16_t connHandle);
+extern uint16_t MODESTATE1_GetChar6NotifyCfg(uint16_t connHandle);
 /*********************************************************************
 *********************************************************************/
 
