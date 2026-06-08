@@ -79,57 +79,59 @@ void WDOG_BAT_IRQHandler(void)
  * CONSTANTS
  */
 
-// State2 fanout timing
-#define MODEGROUP1_FANOUT_NOTIFY_GAP_MS      8u
-#define MODEGROUP1_FANOUT_RETRY_MS           15u
-#define MODEGROUP1_FANOUT_RETRY_MAX          12u
-#define MODEGROUP1_FANOUT_START_DELAY_MS     20u
-#define BYD_STATE2_CONNECT_SYNC_DELAY_MS     1200u
-#define BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS 300u
-#define STATE2_DEFERRED_SYNC_DELAY_MS        50u /* Batch window: merge consecutive CHAR writes within 50ms into single State2 snapshot */
-#define ECHO_COALESCE_DELAY_MS             1000u /* Echo cooling window: rapid CHAR writes coalesce into single echo */
-#define STATE2_MIN_INTERVAL_MS               1000u /* Minimum interval between State2 sends: rapid writes coalesce, no flooding */
-#define STATE_SAVE_DEFERRED_DELAY_MS         50u /* Delay EEPROM save to let State2 notify go out first (EEPROM blocks CPU ~ms) */
-#define SAVE_MIN_INTERVAL_MS                 1000u /* Minimum interval between DataFlash saves: coalesce rapid writes */
+/* State2 fanout 扇出通知时序参数 */
+#define MODEGROUP1_FANOUT_NOTIFY_GAP_MS      8u   /* 扇出通知间隔：6 个参数 notify 之间的发送间隔 */
+#define MODEGROUP1_FANOUT_RETRY_MS           15u  /* 扇出重试间隔：blePending 时的重试等待时间 */
+#define MODEGROUP1_FANOUT_RETRY_MAX          12u  /* 扇出最大重试次数：超过则丢弃该 notify */
+#define MODEGROUP1_FANOUT_START_DELAY_MS     20u  /* 扇出启动延迟：State2 发送后多久开始扇出 6 参数 */
+#define BYD_STATE2_CONNECT_SYNC_DELAY_MS     1200u /* 连接同步延迟：连接建立后多久开始轮询 CCCD 发送 State2 */
+#define BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS 300u /* CCCD 轮询间隔：CCCD 未就绪时的重试间隔 */
+#define STATE2_DEFERRED_SYNC_DELAY_MS        10u  /* State2 合并窗口：50ms 内的连续 CHAR 写入合并为一次 State2 */
+#define ECHO_COALESCE_DELAY_MS             1u  /* Echo 冷却窗口：快速写入合并为一次 notify 回显 */
+#define STATE2_MIN_INTERVAL_MS               10u /* State2 最小发送间隔：防止 notify 洪泛 */
+#define STATE_SAVE_DEFERRED_DELAY_MS        300u  /* DataFlash 保存延迟：4KB 擦除阻塞 CPU ~271ms，推离用户交互时刻 */
+#define SAVE_MIN_INTERVAL_MS                 1000u /* DataFlash 最小保存间隔：快速写入合并为一次擦写 */
 
 
-// What is the advertising interval when device is discoverable (units of 625us, 160=100ms)
+/* 广播间隔（单位 625us，160 = 100ms） */
 #define DEFAULT_ADVERTISING_INTERVAL         160
 
-// Limited discoverable mode advertises for 30.72s, and then stops
-// General discoverable mode advertises indefinitely
-
+/* 广播模式：
+ * GAP_ADTYPE_FLAGS_LIMITED — 有限可发现模式，30.72s 后停止广播
+ * GAP_ADTYPE_FLAGS_GENERAL — 通用可发现模式，持续广播 */
 #define DEFAULT_DISCOVERABLE_MODE            GAP_ADTYPE_FLAGS_GENERAL
 
-// Minimum connection interval (units of 1.25ms, 80=100ms) if automatic parameter update request is enabled
+/* 期望的最小连接间隔（单位 1.25ms，6 = 7.5ms）
+ * 注：实际值由主机协商决定，此处仅为请求值 */
 #define DEFAULT_DESIRED_MIN_CONN_INTERVAL    6
 
-// Maximum connection interval (units of 1.25ms, 800=1000ms) if automatic parameter update request is enabled
+/* 期望的最大连接间隔（单位 1.25ms，12 = 15ms） */
 #define DEFAULT_DESIRED_MAX_CONN_INTERVAL    12
 
-// Slave latency to use if automatic parameter update request is enabled
+/* 期望的从机延迟（跳过的连接事件数，0 = 不跳过） */
 #define DEFAULT_DESIRED_SLAVE_LATENCY        0
 
-// Supervision timeout value (units of 10ms, 1000=10s) if automatic parameter update request is enabled
-// Increased to 3000 (30s) to survive long crypto operations:
-//   - ECDH calc_secret: ~15s
-//   - ECDSA signature:   ~6s
-//   - Total blocking:    ~32s (with .highcode optimization)
-// Note: The central (car machine) may reject or negotiate a smaller value.
+/* 期望的监督超时（单位 10ms，5000 = 50s）
+ * 注：实际值由主机协商决定，车机通常分配 5s（500ms）。
+ * 连接参数更新请求已禁用（见 GAPROLE_CONNECTED 处理），
+ * 无法主动协商更长的超时。 */
 #define DEFAULT_DESIRED_CONN_TIMEOUT         5000
 
-// Whether to enable automatic parameter update request when a connection is formed
+/* 连接后是否自动发送连接参数更新请求
+ * 注：当前代码已禁用参数更新请求（车机拒绝且阻塞 BLE 栈），
+ * 此宏定义仅用于初始化结构体，实际不生效。 */
 #define DEFAULT_ENABLE_UPDATE_REQUEST        TRUE
 
-// Connection Pause Peripheral time value (in seconds)
+/* 连接暂停从机时间（单位 秒）：从机无数据发送时，等待多久后进入低占空比模式 */
 #define DEFAULT_CONN_PAUSE_PERIPHERAL        6
 
-// Company Identifier: WCH
+/* 芯片厂商标识：WCH (南京沁恒) */
 #define WCH_COMPANY_ID                       0x07D7
 
+/* 无效连接句柄 */
 #define INVALID_CONNHANDLE                   0xFFFF
 
-// Length of bd addr as a string
+/* 蓝牙地址字符串长度（"XX:XX:XX:XX:XX:XX" = 17 字符 + null，实际 15 字节 hex） */
 #define B_ADDR_STR_LEN                       15
 
 /*********************************************************************
@@ -3511,36 +3513,57 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("[DBG] CHAR11 parsed: custom=[%02X%02X%02X] grad_start=[%02X%02X%02X] grad_end=[%02X%02X%02X]\n",
               rgb9[0], rgb9[1], rgb9[2], rgb9[3], rgb9[4], rgb9[5], rgb9[6], rgb9[7], rgb9[8]);
 
-        /* 值变化检查：比较 9 字节 RGB */
-        if (memcmp(rgb9, frame.payload.custom_rgb, 3) != 0 ||
-            memcmp(rgb9 + 3, frame.payload.grad_start_rgb, 3) != 0 ||
-            memcmp(rgb9 + 6, frame.payload.grad_end_rgb, 3) != 0)
+        /* 值变化检查：按 color_mode 只比较对应字段 */
         {
-            frame.payload.custom_rgb[0] = rgb9[0];
-            frame.payload.custom_rgb[1] = rgb9[1];
-            frame.payload.custom_rgb[2] = rgb9[2];
-            frame.payload.grad_start_rgb[0] = rgb9[3];
-            frame.payload.grad_start_rgb[1] = rgb9[4];
-            frame.payload.grad_start_rgb[2] = rgb9[5];
-            frame.payload.grad_end_rgb[0] = rgb9[6];
-            frame.payload.grad_end_rgb[1] = rgb9[7];
-            frame.payload.grad_end_rgb[2] = rgb9[8];
+            BOOL changed = FALSE;
+            if (frame.payload.color_mode == LIGHT_EFFECT_GRADIENT)
+                changed = (memcmp(rgb9 + 3, frame.payload.grad_start_rgb, 3) != 0 ||
+                           memcmp(rgb9 + 6, frame.payload.grad_end_rgb, 3) != 0);
+            else
+                changed = (memcmp(rgb9, frame.payload.custom_rgb, 3) != 0);
 
-            PRINT("Color values: custom_rgb=[0x%02X, 0x%02X, 0x%02X], grad_start=[0x%02X, 0x%02X, 0x%02X], grad_end=[0x%02X, 0x%02X, 0x%02X]\n",
-                  frame.payload.custom_rgb[0], frame.payload.custom_rgb[1], frame.payload.custom_rgb[2],
-                  frame.payload.grad_start_rgb[0], frame.payload.grad_start_rgb[1], frame.payload.grad_start_rgb[2],
-                  frame.payload.grad_end_rgb[0], frame.payload.grad_end_rgb[1], frame.payload.grad_end_rgb[2]);
+            if (changed)
+            {
+                if (frame.payload.color_mode == LIGHT_EFFECT_GRADIENT) {
+                    frame.payload.grad_start_rgb[0] = rgb9[3];
+                    frame.payload.grad_start_rgb[1] = rgb9[4];
+                    frame.payload.grad_start_rgb[2] = rgb9[5];
+                    frame.payload.grad_end_rgb[0] = rgb9[6];
+                    frame.payload.grad_end_rgb[1] = rgb9[7];
+                    frame.payload.grad_end_rgb[2] = rgb9[8];
+                } else {
+                    frame.payload.custom_rgb[0] = rgb9[0];
+                    frame.payload.custom_rgb[1] = rgb9[1];
+                    frame.payload.custom_rgb[2] = rgb9[2];
+                }
 
-            char11_encode_hex18(rgb9, rgb_hex18);
-            tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
-            tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
+                PRINT("Color values: custom_rgb=[0x%02X, 0x%02X, 0x%02X], grad_start=[0x%02X, 0x%02X, 0x%02X], grad_end=[0x%02X, 0x%02X, 0x%02X]\n",
+                      frame.payload.custom_rgb[0], frame.payload.custom_rgb[1], frame.payload.custom_rgb[2],
+                      frame.payload.grad_start_rgb[0], frame.payload.grad_start_rgb[1], frame.payload.grad_start_rgb[2],
+                      frame.payload.grad_end_rgb[0], frame.payload.grad_end_rgb[1], frame.payload.grad_end_rgb[2]);
 
-            /* CHAR11 echo: change-guarded (memcmp above), only fires on actual value change.
-             * Provides immediate feedback to car before State2 snapshot arrives. */
-            schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
-            schedule_deferred_save();
-            g_state2DeferredPending = 1u;
-            tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
+                /* 用 frame.payload 构造完整 9 字节，保证 GATT 属性与实际状态一致 */
+                {
+                    uint8_t gatt9[9];
+                    gatt9[0] = frame.payload.custom_rgb[0];
+                    gatt9[1] = frame.payload.custom_rgb[1];
+                    gatt9[2] = frame.payload.custom_rgb[2];
+                    gatt9[3] = frame.payload.grad_start_rgb[0];
+                    gatt9[4] = frame.payload.grad_start_rgb[1];
+                    gatt9[5] = frame.payload.grad_start_rgb[2];
+                    gatt9[6] = frame.payload.grad_end_rgb[0];
+                    gatt9[7] = frame.payload.grad_end_rgb[1];
+                    gatt9[8] = frame.payload.grad_end_rgb[2];
+                    char11_encode_hex18(gatt9, rgb_hex18);
+                }
+                tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
+                tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
+
+                schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
+                schedule_deferred_save();
+                g_state2DeferredPending = 1u;
+                tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
+            }
         }
 
         break;
@@ -3753,6 +3776,12 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 				    frame.payload.auto_bright_switch  = syncPayload[4]; // 自动亮度开关
 				    frame.payload.auto_bright_val     = syncPayload[5]; // 自动亮度值
 				    frame.payload.manual_bright_val   = syncPayload[6]; // 手动亮度值
+				    if(frame.payload.auto_bright_switch > BRIGHTNESS_MODE_AUTO)
+				        frame.payload.auto_bright_switch = BRIGHTNESS_MODE_MANUAL;
+				    if(frame.payload.auto_bright_val > 100u)
+				        frame.payload.auto_bright_val = 100u;
+				    if(frame.payload.manual_bright_val > 100u)
+				        frame.payload.manual_bright_val = 100u;
 				    
 				    // 自定义单色
 				    frame.payload.custom_rgb[0] 			= syncPayload[7];
@@ -3834,11 +3863,7 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 schedule_char_echo(MODESTATE1_CHAR3 | ECHO_MODESTATE1_FLAG, appliedPayload, 18);
             }
 
-            /* 只在状态实际变化时才保存，避免每秒 State2 同步都触发 Flash 擦写 */
-            if(memcmp(syncPayload, oldPayload, 18u) != 0)
-            {
-                schedule_deferred_save();
-            }
+
             notify_modegroup1_sync_params_all();
             /* CHAR1 (sleep_switch) GATT 属性更新 + notify，否则车机 UI 灯效开关不更新 */
             {
@@ -3854,6 +3879,12 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                 MODESTATE1_SetParameter(MODESTATE1_CHAR6, 1, &ff);
                 MODESTATE1_Char5Notify(&rm, 1);
                 MODESTATE1_Char6Notify(&ff, 1);
+            }
+
+            /* 只在状态实际变化时才保存，避免每秒 State2 同步都触发 Flash 擦写 */
+            if(memcmp(syncPayload, oldPayload, 18u) != 0)
+            {
+                schedule_deferred_save();
             }
             break;
         }
