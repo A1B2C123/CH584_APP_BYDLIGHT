@@ -54,6 +54,17 @@ JSON_COLOR_HEX    = mg1_char(0x1012)   # CHAR12: color_hex JSON
 JSON_AUTO_BRIGHT  = mg1_char(0x1013)   # CHAR14: auto_bright_switch JSON
 JSON_MANUAL_BRIGHT= mg1_char(0x1014)   # CHAR16: manual_bright_val JSON
 
+# JSON 通道列表（连接后主动读取，用于初始状态同步）
+JSON_PARAM_CHANNELS = [
+    (JSON_SLEEP_SWITCH, "sleep_switch"),
+    (JSON_RUN_MODE, "run_mode"),
+    (JSON_PICKUP_DIR, "light_dir"),
+    (JSON_COLOR_MODE, "color_mode"),
+    (JSON_COLOR_HEX, "color_hex"),
+    (JSON_AUTO_BRIGHT, "auto_bright_switch"),
+    (JSON_MANUAL_BRIGHT, "manual_bright_val"),
+]
+
 # 参数通道UUID列表（用于订阅notify）
 SYNC_PARAM_CHARS = [
     (CHAR_RUN_MODE, "run_mode"),
@@ -68,6 +79,7 @@ SYNC_PARAM_CHARS = [
     (CHAR_CUSTOM_NAME, "custom_name"),
 ]
 MODEL_NUMBER_UUID = "00002a24-0000-1000-8000-00805f9b34fb"
+FIRMWARE_REV_UUID = "00002a26-0000-1000-8000-00805f9b34fb"
 
 # Protocol
 FRAME_HDR = bytes([0xA9, 0xCE, 0x31])
@@ -142,6 +154,7 @@ class DeviceConn:
         self.connected = False
         self.device_name = ""
         self.model_id = ""
+        self.firmware_rev = ""
         self.sync_enabled = False
         self.last_forwarded = None  # Last payload forwarded TO the other side (prevents loop)
 
@@ -159,6 +172,7 @@ class DeviceConn:
         self._eval(f"{fn}({', '.join(a)})")
 
     def _on_disconnect(self, client):
+        self._log(f"[BLE] Disconnected by remote (callback fired)")
         self.connected = False
         self._notify("onDisconnected", self.side)
 
@@ -167,21 +181,29 @@ class DeviceConn:
         if not frm: return
         op = frm["opcode"]
         if op == OP_DEV_AUTH:
+            self._log(f"[HANDSHAKE] AUTH_RESP received: {len(data)} bytes, opcode=0x{op:04X}")
+            self._log(f"[HANDSHAKE] Raw hex: {data.hex()}")
+            self._log(f"[HANDSHAKE] TLV types present: {[f'0x{t:02X}' for t in frm['tlvs'].keys()]}")
             self.session["_auth_resp"] = frm
             self.session["_auth_event"].set()
         elif op == OP_DEV_PUSH:
             tlvs = frm["tlvs"]
+            self._log(f"[EVENT] OP_DEV_PUSH: {len(data)} bytes, TLVs={[f'0x{t:02X}' for t in tlvs.keys()]}")
             if self.session.get("k_enc") and (data[5] if len(data)>5 else 0) & FLAG_ENC:
                 if TLV_IV in tlvs and TLV_TAG in tlvs and TLV_CIPHER in tlvs:
                     try:
                         pt = gcm_dec(self.session["k_enc"],tlvs[TLV_IV],tlvs[TLV_TAG],tlvs[TLV_CIPHER])
+                        self._log(f"[EVENT] GCM decrypted: {EVENT_NAMES.get(pt[0],f'0x{pt[0]:02X}')} val={pt[1] if len(pt)>1 else 0}")
                         self._notify("onDeviceEvent",self.side,EVENT_NAMES.get(pt[0],f"0x{pt[0]:02X}"),pt[1] if len(pt)>1 else 0)
-                    except: pass
+                    except Exception as e:
+                        self._log(f"[EVENT] GCM decrypt ERROR: {e}")
                 elif TLV_CIPHER in tlvs:
                     try:
                         pt = ecb_dec(self.session["k_enc"][:16],tlvs[TLV_CIPHER])
+                        self._log(f"[EVENT] ECB decrypted: {EVENT_NAMES.get(pt[0],f'0x{pt[0]:02X}')} val={pt[1] if len(pt)>1 else 0}")
                         self._notify("onDeviceEvent",self.side,EVENT_NAMES.get(pt[0],f"0x{pt[0]:02X}"),pt[1] if len(pt)>1 else 0)
-                    except: pass
+                    except Exception as e:
+                        self._log(f"[EVENT] ECB decrypt ERROR: {e}")
 
     def _on_state2_notify(self, sender, data):
         """Forward State2 notify to the other lamp (no parsing needed)."""
@@ -294,9 +316,18 @@ class DeviceConn:
                     self._log(f"[7] Model ID read failed: {e}")
                     self.model_id = ""
 
+                # Read Firmware Revision
+                try:
+                    fw = await client.read_gatt_char(FIRMWARE_REV_UUID)
+                    self.firmware_rev = fw.decode('utf-8',errors='replace').strip('\x00')
+                    self._log(f"[7] Firmware Rev: {self.firmware_rev}")
+                except Exception as e:
+                    self._log(f"[7] Firmware Rev read failed: {e}")
+                    self.firmware_rev = ""
+
                 self.device_name = self.model_id or addr
                 self._log(f"[8] Ready! Device: {self.device_name}")
-                self._notify("onConnected", self.side, self.device_name, self.model_id)
+                self._notify("onConnected", self.side, self.device_name, self.model_id, self.firmware_rev)
 
                 # 读取自定义名称
                 try:
@@ -305,6 +336,9 @@ class DeviceConn:
                     self._notify("onStateSync", self.side, {"custom_name": name})
                 except Exception as e:
                     dbg.info(f"read custom_name failed: {e}")
+
+                # 读取 JSON 通道获取初始状态
+                await self._read_initial_state(client)
 
                 # Stay connected (same as ble_gcm_test.py)
                 while client.is_connected:
@@ -325,20 +359,81 @@ class DeviceConn:
         dbg.info(f"[{self.side}] {msg}")
         self._notify("onDeviceEvent", self.side, msg, "")
 
+    async def _read_initial_state(self, client):
+        """连接后主动读取 JSON 通道获取设备初始状态，更新 UI。"""
+        state = {}
+        for uuid, param_name in JSON_PARAM_CHANNELS:
+            try:
+                data = await client.read_gatt_char(uuid)
+                json_str = data.decode('utf-8', errors='replace').strip('\x00')
+                self._log(f"[INIT] {param_name} JSON: {json_str}")
+                # 解析 JSON 提取 values 字段
+                try:
+                    obj = json.loads(json_str)
+                    values = obj.get("values", "")
+                    # 根据参数类型解析 values
+                    if param_name == "sleep_switch":
+                        state["sleep_switch"] = int(values) if values else 0
+                    elif param_name == "run_mode":
+                        state["run_mode"] = int(values) if values else 0
+                    elif param_name == "light_dir":
+                        state["light_dir"] = int(values) if values else 0
+                    elif param_name == "color_mode":
+                        state["color_mode"] = int(values) if values else 0
+                    elif param_name == "color_hex":
+                        # 18字节hex string，解析为9字节RGB
+                        if len(values) >= 18:
+                            rgb9 = bytes.fromhex(values[:18])
+                            state["custom_rgb"] = list(rgb9[0:3])
+                            state["grad_start_rgb"] = list(rgb9[3:6])
+                            state["grad_end_rgb"] = list(rgb9[6:9])
+                    elif param_name == "auto_bright_switch":
+                        state["auto_bright_switch"] = int(values) if values else 0
+                    elif param_name == "manual_bright_val":
+                        state["manual_bright_val"] = int(values) if values else 0
+                except json.JSONDecodeError as e:
+                    self._log(f"[INIT] JSON parse failed for {param_name}: {e}")
+            except Exception as e:
+                self._log(f"[INIT] Read {param_name} failed: {e}")
+        if state:
+            self._log(f"[INIT] Initial state: {state}")
+            self._notify("onStateSync", self.side, state)
+
     async def _do_handshake(self):
         gw_priv, gw_pub, gw_nonce = gen_keypair()
+        self._log(f"[HANDSHAKE] Sending GW_INIT (0x2001)")
+        self._log(f"[HANDSHAKE] GW Nonce: {gw_nonce.hex()}")
+        self._log(f"[HANDSHAKE] GW PubKey: {gw_pub[:8].hex()}...{gw_pub[-8:].hex()}")
         tlv = build_tlv(TLV_NONCE_GW, gw_nonce) + build_tlv(TLV_PUB_GW_EPH, gw_pub) + build_tlv(TLV_SUITES, bytes([0x01]))
-        await self.client.write_gatt_char(CHAR1_WRITE, build_frame(0, OP_GW_INIT, 0x00, tlv), response=True)
+        frame = build_frame(0, OP_GW_INIT, 0x00, tlv)
+        self._log(f"[HANDSHAKE] GW_INIT frame: {frame.hex()}")
+        await self.client.write_gatt_char(CHAR1_WRITE, frame, response=True)
+        self._log(f"[HANDSHAKE] Waiting for AUTH_RESP (timeout=15s)...")
         try: await asyncio.wait_for(self.session["_auth_event"].wait(), timeout=15)
         except: raise TimeoutError("Handshake timeout")
         frm = self.session["_auth_resp"]; tlvs = frm["tlvs"]
+        self._log(f"[HANDSHAKE] Parsing AUTH_RESP TLVs...")
         dn=tlvs.get(TLV_NONCE_DEV); dp=tlvs.get(TLV_PUB_DEV_EPH)
         sn=tlvs.get(TLV_SN); pid=tlvs.get(TLV_PID); sig=tlvs.get(TLV_SIG_DEV)
+        self._log(f"[HANDSHAKE] Nonce_DEV: {'found' if dn else 'MISSING'} ({dn.hex() if dn else 'N/A'})")
+        self._log(f"[HANDSHAKE] PUB_DEV_EPH: {'found' if dp else 'MISSING'} ({dp[:8].hex()+'...' if dp else 'N/A'})")
+        self._log(f"[HANDSHAKE] SN: {'found' if sn else 'MISSING'} ({sn.decode() if sn else 'N/A'})")
+        self._log(f"[HANDSHAKE] PID: {'found' if pid else 'MISSING'} ({pid.hex() if pid else 'N/A'})")
+        self._log(f"[HANDSHAKE] SIG_DEV: {'found' if sig else 'MISSING'} ({len(sig)} bytes)" if sig else f"[HANDSHAKE] SIG_DEV: MISSING")
         if not dn or not dp: raise ValueError("Missing TLVs")
-        if sig and sn and pid: verify_sig(gw_nonce,gw_pub,dp,dn,sn,pid,sig)
+        if sig and sn and pid:
+            ok, err = verify_sig(gw_nonce,gw_pub,dp,dn,sn,pid,sig)
+            self._log(f"[HANDSHAKE] Signature verify: {'OK' if ok else 'FAILED'} ({err})")
+            if not ok: self._log(f"[WARNING] Signature verification failed!")
+        else:
+            self._log(f"[HANDSHAKE] Signature verification skipped (missing sig/sn/pid)")
         _,k_enc = derive_key(gw_priv,gw_nonce,dp,dn)
         self.session["k_enc"] = k_enc
-        await self.client.write_gatt_char(CHAR1_WRITE, build_frame(0, OP_AUTH_RESULT, 0x00, build_tlv(TLV_AUTH_RESULT,bytes([0x01]))), response=True)
+        self._log(f"[HANDSHAKE] Session key derived: {k_enc[:8].hex()}...")
+        auth_frame = build_frame(0, OP_AUTH_RESULT, 0x00, build_tlv(TLV_AUTH_RESULT,bytes([0x01])))
+        self._log(f"[HANDSHAKE] Sending AUTH_RESULT (0x2006): {auth_frame.hex()}")
+        await self.client.write_gatt_char(CHAR1_WRITE, auth_frame, response=True)
+        self._log(f"[HANDSHAKE] Handshake complete!")
 
     async def _do_write(self, char_uuid, data):
         if not self.client or not self.client.is_connected:
@@ -358,11 +453,14 @@ class DeviceConn:
             loop.run_until_complete(self.client.write_gatt_char(char_uuid, data, response=True))
 
     async def _do_disconnect(self):
+        self._log(f"[BLE] Initiating disconnect (k_enc={'set' if self.session.get('k_enc') else 'not set'}, connected={self.connected})")
         try:
             if self.client and self.client.is_connected: await self.client.disconnect()
-        except: pass
+        except Exception as e:
+            self._log(f"[BLE] Disconnect error: {e}")
         self.connected = False
         self._notify("onDisconnected", self.side)
+        self._log(f"[BLE] Disconnect complete")
 
 # ============================================================
 # Backend
