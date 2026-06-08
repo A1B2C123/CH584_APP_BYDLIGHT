@@ -218,13 +218,13 @@ typedef  enum{
 #define BLE_BUFF_MAX_LEN                    512
 #endif
 #ifndef BLE_BUFF_NUM
-#define BLE_BUFF_NUM                        5
+#define BLE_BUFF_NUM                        6
 #endif
 #ifndef BLE_TX_NUM_EVENT
-#define BLE_TX_NUM_EVENT                    1
+#define BLE_TX_NUM_EVENT                    3
 #endif
 #ifndef BLE_TX_POWER
-#define BLE_TX_POWER                        LL_TX_POWEER_0_DBM
+#define BLE_TX_POWER                        LL_TX_POWEER_4_DBM
 #endif
 #ifndef PERIPHERAL_MAX_CONNECTION
 #define PERIPHERAL_MAX_CONNECTION           1
@@ -363,7 +363,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              1
+#define BYD_AMBIENT_RIGHT_SIDE              0
 #endif
 
 /* State2(0x0018) 同步通知开关：
@@ -575,6 +575,24 @@ typedef  enum{
 #endif
 #ifndef BYD_MIC_DEBUG_LOG_DIV
 #define BYD_MIC_DEBUG_LOG_DIV               20
+#endif
+
+/* 拾音底噪保护带（自适应阈值）：
+ * 底噪估计器在 raw < noise_floor + GUARD_BAND 时缓慢上升，
+ * 防止音乐信号污染底噪估计。
+ * 建议范围：20~100
+ */
+#ifndef BYD_MIC_NOISE_GUARD_BAND
+#define BYD_MIC_NOISE_GUARD_BAND            50u
+#endif
+
+/* 拾音最小动态范围（自适应阈值）：
+ * dynamic_max = ADC_MAX - noise_floor，若小于该值则钳位，
+ * 防止底噪估计过高时归一化除零或过度放大。
+ * 建议范围：200~800
+ */
+#ifndef BYD_MIC_MIN_DYNAMIC_RANGE
+#define BYD_MIC_MIN_DYNAMIC_RANGE           500u
 #endif
 
 /* DET 温度保护（依据原理图标注点）：

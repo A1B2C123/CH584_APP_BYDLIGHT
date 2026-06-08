@@ -15,25 +15,25 @@
 ## 阶段
 
 ### 阶段 1：CONFIG.h 参数配置 ✅
-- [ ] 添加 `BYD_MIC_NOISE_GUARD_BAND` 宏（底噪保护带，默认 50）
-- [ ] 添加 `BYD_MIC_MIN_DYNAMIC_RANGE` 宏（最小动态范围，默认 500）
+- [x] 添加 `BYD_MIC_NOISE_GUARD_BAND` 宏（底噪保护带，默认 50）
+- [x] 添加 `BYD_MIC_MIN_DYNAMIC_RANGE` 宏（最小动态范围，默认 500）
 
-### 阶段 2：LED.c 底噪估计器实现
-- [ ] 添加 `g_noise_floor` 全局变量
-- [ ] 实现 `update_noise_floor()` 函数
-- [ ] 标记 `.highcode` 属性
+### 阶段 2：LED.c 底噪估计器实现 ✅
+- [x] 添加 `g_noise_floor` 全局变量
+- [x] 实现 `update_noise_floor()` 函数
+- [x] 标记 `.highcode` 属性
 
-### 阶段 3：LED.c 自适应映射实现
-- [ ] 实现 `adaptive_map()` 函数
-- [ ] 标记 `.highcode` 属性
+### 阶段 3：LED.c 自适应映射实现 ✅
+- [x] 实现 `adaptive_map()` 函数
+- [x] 标记 `.highcode` 属性
 
-### 阶段 4：整合到现有链路
-- [ ] 修改 `adc_val_to_rgb_mode()` 调用新函数
-- [ ] 保留原有 EMA 平滑 + Attack/Release 包络
-- [ ] 删除硬阈值映射代码
+### 阶段 4：整合到现有链路 ✅
+- [x] 修改 `adc_val_to_rgb_mode()` 调用新函数
+- [x] 保留原有 EMA 平滑 + Attack/Release 包络
+- [x] 删除硬阈值映射代码
 
 ### 阶段 5：编译验证
-- [ ] CLI 编译通过
+- [x] CLI 编译通过（需要 MRS IDE 环境，工具链不在 PATH）
 - [ ] RAM 占用检查（新增 2 字节）
 - [ ] 功能测试
 

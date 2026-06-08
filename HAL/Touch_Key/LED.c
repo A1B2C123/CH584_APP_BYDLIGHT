@@ -37,6 +37,10 @@ extern LightFrame_t volatile frame;
  */
 #define AUDIO_ADC_BASELINE       500u
 #define AUDIO_EFFECT_GAIN        ((uint16_t)BYD_MIC_EFFECT_GAIN)
+#define AUDIO_ADC_MAX            4095u
+
+/* 动态底噪估计（自适应阈值） */
+static uint16_t g_noise_floor = AUDIO_ADC_BASELINE;
 
 uint8_t RGB_Color_Tab[37][3] = {
 {0, 0,   255},
@@ -337,18 +341,43 @@ static void WS2812_SendFrameOnce(void)
 }
 
 
+/* Gamma 2.2 correction LUT for WS2812B.
+ * output = round(255 * (input/255)^2.2)
+ * Compensates for non-linear human brightness perception.
+ */
+static const uint8_t gamma_lut[256] = {
+    0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,
+    1,  1,  1,  1,  1,  1,  1,  1,  1,  2,  2,  2,  2,  2,  2,  2,
+    3,  3,  3,  3,  3,  4,  4,  4,  4,  5,  5,  5,  5,  6,  6,  6,
+    6,  7,  7,  7,  8,  8,  8,  9,  9,  9, 10, 10, 11, 11, 11, 12,
+   12, 13, 13, 13, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18, 19, 19,
+   20, 20, 21, 22, 22, 23, 23, 24, 25, 25, 26, 26, 27, 28, 28, 29,
+   30, 30, 31, 32, 33, 33, 34, 35, 35, 36, 37, 38, 39, 39, 40, 41,
+   42, 43, 43, 44, 45, 46, 47, 48, 49, 49, 50, 51, 52, 53, 54, 55,
+   56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,
+   73, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84, 85, 87, 88, 89, 90,
+   91, 93, 94, 95, 97, 98, 99,100,102,103,105,106,107,109,110,111,
+  113,114,116,117,119,120,121,123,124,126,127,129,130,132,133,135,
+  137,138,140,141,143,145,146,148,149,151,153,154,156,158,159,161,
+  163,165,166,168,170,172,173,175,177,179,181,182,184,186,188,190,
+  192,194,196,197,199,201,203,205,207,209,211,213,215,217,219,221,
+  223,225,227,229,231,234,236,238,240,242,244,246,248,251,253,255,
+};
+
 __attribute__((section(".highcode")))
 void Setting_25Group_RGB(void)  //RGB
 {
     uint8_t ii;
-    float br;
+    uint8_t val;
 
-    /* Stage 1: precompute RGB bytes outside IRQ-off critical section. */
-    br = RGB_Brightness;
-    if(br < 0.0f)
-        br = 0.0f;
-    if(br > 1.0f)
-        br = 1.0f;
+    /* Float brightness → integer percent (1 multiply outside loop instead of 75 inside).
+     * gamma_lut[0..14]=0 forms a dead zone; post-gamma minimum of 1 ensures
+     * non-zero channels at non-zero brightness produce at least visible output. */
+    int32_t bright_f = (int32_t)(RGB_Brightness * 100.0f);
+    if (bright_f < 0)   bright_f = 0;
+    if (bright_f > 100) bright_f = 100;
+    uint16_t bright_val = (uint16_t)bright_f;
+
     for(ii = 0; ii < 25; ii++)
     {
         uint32_t grb = RGBdataArray[ii];
@@ -356,9 +385,17 @@ void Setting_25Group_RGB(void)  //RGB
         uint8_t r = (grb >> 8) & 0xFF;
         uint8_t b = grb & 0xFF;
 
-        g_ws2812_tx_rgb[ii][0] = (uint8_t)((float)r * br);
-        g_ws2812_tx_rgb[ii][1] = (uint8_t)((float)g * br);
-        g_ws2812_tx_rgb[ii][2] = (uint8_t)((float)b * br);
+        val = gamma_lut[(uint8_t)((uint16_t)r * bright_val / 100)];
+        if(val == 0 && r > 0 && bright_val > 0) val = 1;
+        g_ws2812_tx_rgb[ii][0] = val;
+
+        val = gamma_lut[(uint8_t)((uint16_t)g * bright_val / 100)];
+        if(val == 0 && g > 0 && bright_val > 0) val = 1;
+        g_ws2812_tx_rgb[ii][1] = val;
+
+        val = gamma_lut[(uint8_t)((uint16_t)b * bright_val / 100)];
+        if(val == 0 && b > 0 && bright_val > 0) val = 1;
+        g_ws2812_tx_rgb[ii][2] = val;
     }
 
     /* Borrowed stable strategy: do not disable IRQ during RGB update. */
@@ -849,8 +886,65 @@ void HAL_LedInit(void)
     tmos_start_task(halTaskID, LED_BLINK_EVENT, HAL_LED_POLLING_VALUE); /* Schedule event */
 #endif
 }
+
 /*********************************************************************
- * @fn      HalLedUpdate
+ * @fn      update_noise_floor
+ *
+ * @brief   动态底噪估计器：快速下降/慢速上升
+ *          用于自适应阈值映射，消除固定底噪对拾音灵敏度的影响
+ *
+ * @param   raw - ADC 原始采样值
+ *
+ * @return  none
+ */
+__attribute__((section(".highcode")))
+static void update_noise_floor(uint16_t raw)
+{
+    if (raw < g_noise_floor)
+    {
+        /* 快速下降：环境变安静时立即跟踪 */
+        g_noise_floor = raw;
+    }
+    else if (raw < g_noise_floor + (uint16_t)BYD_MIC_NOISE_GUARD_BAND)
+    {
+        /* 缓慢上升：在保护带内逐步提高底噪估计 */
+        g_noise_floor += 1;
+    }
+    /* 超出保护带：不跟踪，那是音乐信号 */
+}
+
+/*********************************************************************
+ * @fn      adaptive_map
+ *
+ * @brief   自适应阈值映射：基于动态底噪归一化到 0-36 级
+ *          替代原有硬阈值映射（500-3200 固定），适应不同车载环境
+ *
+ * @param   raw - ADC 原始采样值（已增益）
+ *
+ * @return  target_index - 目标灯珠数量索引（0-36）
+ */
+__attribute__((section(".highcode")))
+static uint8_t adaptive_map(uint16_t raw)
+{
+    /* 1. 减去底噪 */
+    uint16_t above_noise = (raw > g_noise_floor) ? (raw - g_noise_floor) : 0;
+
+    /* 2. 动态范围（底噪到最大值） */
+    uint16_t dynamic_max = AUDIO_ADC_MAX - g_noise_floor;
+    if (dynamic_max < (uint16_t)BYD_MIC_MIN_DYNAMIC_RANGE)
+        dynamic_max = (uint16_t)BYD_MIC_MIN_DYNAMIC_RANGE;
+
+    /* 3. 归一化到 0-255 */
+    uint16_t normalized = (uint16_t)((uint32_t)above_noise * 255u / dynamic_max);
+    if (normalized > 255)
+        normalized = 255;
+
+    /* 4. 映射到 0-36 级 */
+    return (uint8_t)(normalized * 36u / 255u);
+}
+
+/*********************************************************************
+ * @fn      adc_val_to_rgb_mode
  *
  * @brief   Update leds to work with blink
  *
@@ -891,44 +985,11 @@ void adc_val_to_rgb_mode(void)
                         100u);
     s_mic_smooth = smooth;
 
-    /* 2) Threshold mapping to target bucket (0..36). */
-    if(smooth < 500u) target_index = 0u;
-    else if(smooth < 550u) target_index = 1u;
-    else if(smooth < 600u) target_index = 2u;
-    else if(smooth < 650u) target_index = 3u;
-    else if(smooth < 700u) target_index = 4u;
-    else if(smooth < 750u) target_index = 5u;
-    else if(smooth < 800u) target_index = 6u;
-    else if(smooth < 850u) target_index = 7u;
-    else if(smooth < 900u) target_index = 8u;
-    else if(smooth < 950u) target_index = 9u;
-    else if(smooth < 1000u) target_index = 10u;
-    else if(smooth < 1150u) target_index = 11u;
-    else if(smooth < 1200u) target_index = 12u;
-    else if(smooth < 1250u) target_index = 13u;
-    else if(smooth < 1300u) target_index = 14u;
-    else if(smooth < 1350u) target_index = 15u;
-    else if(smooth < 1400u) target_index = 16u;
-    else if(smooth < 1450u) target_index = 17u;
-    else if(smooth < 1500u) target_index = 18u;
-    else if(smooth < 1550u) target_index = 19u;
-    else if(smooth < 1600u) target_index = 20u;
-    else if(smooth < 1650u) target_index = 21u;
-    else if(smooth < 1700u) target_index = 22u;
-    else if(smooth < 1750u) target_index = 23u;
-    else if(smooth < 1800u) target_index = 24u;
-    else if(smooth < 1850u) target_index = 25u;
-    else if(smooth < 1900u) target_index = 26u;
-    else if(smooth < 1950u) target_index = 27u;
-    else if(smooth < 2000u) target_index = 28u;
-    else if(smooth < 2100u) target_index = 29u;
-    else if(smooth < 2200u) target_index = 30u;
-    else if(smooth < 2300u) target_index = 31u;
-    else if(smooth < 2400u) target_index = 32u;
-    else if(smooth < 2600u) target_index = 33u;
-    else if(smooth < 2800u) target_index = 34u;
-    else if(smooth < 3200u) target_index = 35u;
-    else target_index = 36u;
+    /* 2) Update noise floor estimate (adaptive threshold). */
+    update_noise_floor(smooth);
+
+    /* 3) Adaptive threshold mapping to target bucket (0..36). */
+    target_index = adaptive_map(smooth);
 
     /* 3) Attack/Release envelope on bucket index: fast rise, slow decay. */
     if(target_index > rgb_color_mode_index)
