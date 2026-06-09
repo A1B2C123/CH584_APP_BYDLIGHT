@@ -34,6 +34,14 @@ extern "C"
 #define TOUCH_GCM_TEST_EVT                                0x2000 /* GCM test: auto-trigger 3 encrypted slide events after handshake */
 #define STATE2_DEFERRED_SYNC_EVT                          0x4000 /* Deferred State2 sync notify: batch consecutive CHAR writes into single snapshot */
 #define CHAR_ECHO_DEFERRED_EVT                            0x0002 /* Deferred CHAR echo: send notify outside GATT callback to avoid blePending */
+#define ECC_PRECOMPUTE_EVT                                0x0010 /* ECC k*G precompute: async recompute after cache used/corrupted */
+#define ECC_CRC_CHECK_EVT                                 0x0020 /* ECC CRC check: periodic verify cache integrity every 1s */
+#define AUTH_RESP_RETRY_EVT                               0x8000 /* AUTH_RESP timeout retry: resend if AUTH_RESULT not received */
+
+// ECC 预计算触发源
+#define PRECOMPUTE_TRIGGER_HANDSHAKE                      0x01   /* 签名用完缓存后触发 */
+#define PRECOMPUTE_TRIGGER_DISCONNECT                     0x02   /* 断连后触发 */
+#define PRECOMPUTE_TRIGGER_CRC_CHECK                      0x03   /* CRC 检测失败触发 */
 
 // 触摸事件类型定义（文档 5.3：TV 格式，大端）
 // - 单击/双击/长按：仅上报 1 字节 [T]

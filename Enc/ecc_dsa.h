@@ -80,13 +80,6 @@
 
 #include "ecc.h"
 
-/* Pre-compute k*G cache for ECDSA signing acceleration.
- * Call during idle (advertising) to prepare for next handshake.
- * Returns 1 on success, 0 on RNG failure.
- * ecc_invalidate_cache() clears the cache for fresh computation. */
-uint8_t ecc_precompute_kG(void);
-void ecc_invalidate_cache(void);
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -145,6 +138,11 @@ int uECC_verify(const uint8_t *p_public_key, const uint8_t *p_message_hash,
  * ecc_invalidate_cache() clears the cache for fresh computation. */
 uint8_t ecc_precompute_kG(void);
 void ecc_invalidate_cache(void);
+
+/* ECC 预计算缓存状态变量（定义在 ecc_dsa.c） */
+extern volatile uint16_t g_cached_crc;
+extern volatile uint8_t g_cache_valid;
+extern volatile uint8_t g_precomputeTrigger;
 
 #ifdef __cplusplus
 }

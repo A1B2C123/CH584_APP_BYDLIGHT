@@ -86,9 +86,9 @@ void WDOG_BAT_IRQHandler(void)
 #define MODEGROUP1_FANOUT_START_DELAY_MS     20u  /* 扇出启动延迟：State2 发送后多久开始扇出 6 参数 */
 #define BYD_STATE2_CONNECT_SYNC_DELAY_MS     1200u /* 连接同步延迟：连接建立后多久开始轮询 CCCD 发送 State2 */
 #define BYD_STATE2_CONNECT_SYNC_CHECK_DELAY_MS 300u /* CCCD 轮询间隔：CCCD 未就绪时的重试间隔 */
-#define STATE2_DEFERRED_SYNC_DELAY_MS        10u  /* State2 合并窗口：50ms 内的连续 CHAR 写入合并为一次 State2 */
-#define ECHO_COALESCE_DELAY_MS             1u  /* Echo 冷却窗口：快速写入合并为一次 notify 回显 */
-#define STATE2_MIN_INTERVAL_MS               10u /* State2 最小发送间隔：防止 notify 洪泛 */
+#define STATE2_DEFERRED_SYNC_DELAY_MS        1000u  /* State2 合并窗口：50ms 内的连续 CHAR 写入合并为一次 State2 */
+#define ECHO_COALESCE_DELAY_MS             0u  /* Echo 冷却窗口：快速写入合并为一次 notify 回显 */
+#define STATE2_MIN_INTERVAL_MS               500u /* State2 最小发送间隔：防止 notify 洪泛 */
 #define STATE_SAVE_DEFERRED_DELAY_MS        300u  /* DataFlash 保存延迟：4KB 擦除阻塞 CPU ~271ms，推离用户交互时刻 */
 #define SAVE_MIN_INTERVAL_MS                 1000u /* DataFlash 最小保存间隔：快速写入合并为一次擦写 */
 
@@ -205,6 +205,13 @@ static uint8_t  g_handshakeSeq = 0;
 static uint8_t  g_handshakePayload[128];
 static uint16_t g_handshakePayloadLen = 0;
 static uint8_t  g_ephemeralPrecomputed = 0;
+
+/* AUTH_RESP 超时重发 */
+#define AUTH_RESP_RETRY_MAX       2       /* 最大重试次数（总计 3 次发送） */
+#define AUTH_RESP_RETRY_TIMEOUT   300u    /* 超时时间 ms：车机正常 ~200ms 回复，500ms 未收到即重发 */
+static uint8_t  g_authRespRetryBuf[256];  /* 缓存 AUTH_RESP 帧 */
+static uint16_t g_authRespRetryLen = 0;   /* 缓存帧长度 */
+static uint8_t  g_authRespRetryCount = 0; /* 已重试次数 */
 #endif
 
 /* touch security protocol constants are provided by touch_security_proto.h */
@@ -564,6 +571,17 @@ static void touch_send_dev_auth_resp(uint8_t seq)
         PRINT("\n");
         EVENT_Char3Notify(out, n);
         PRINT("HANDSHAKE COMPLETE: DEV_AUTH_RESP sent via Char3 (%u bytes)\n", (unsigned)n);
+
+        /* 缓存 AUTH_RESP 帧，启动超时重发定时器 */
+        if(n <= sizeof(g_authRespRetryBuf))
+        {
+            tmos_memcpy(g_authRespRetryBuf, out, n);
+            g_authRespRetryLen = n;
+            g_authRespRetryCount = 0;
+            tmos_start_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT, AUTH_RESP_RETRY_TIMEOUT);
+            PRINT("AUTH RESP RETRY: cached (len=%u), timer started (%ums)\n",
+                  (unsigned)n, (unsigned)AUTH_RESP_RETRY_TIMEOUT);
+        }
     }
     else
     {
@@ -1196,6 +1214,9 @@ void Peripheral_Init()
         PRINT("TOUCH CRYPTO: k*G pre-computed at boot (fast ECDSA ready)\n");
     else
         PRINT("TOUCH CRYPTO: k*G pre-compute failed at boot\n");
+
+    /* 启动 CRC 周期性检测（每秒检查一次缓存完整性） */
+    tmos_start_task(Peripheral_TaskID, ECC_CRC_CHECK_EVT, 1000u);
 #endif
 #endif
 
@@ -1669,6 +1690,73 @@ echo_done:
     }
 #endif
 
+    /* ECC k*G 预计算异步重算 */
+    if(events & ECC_PRECOMPUTE_EVT)
+    {
+#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+        static uint8_t g_precomputeRunning = 0;
+        if(!g_precomputeRunning)
+        {
+            g_precomputeRunning = 1;
+            if(ecc_precompute_kG())
+            {
+                PRINT("ECC PRECOMPUTE: OK crc=0x%04X\n", (unsigned)g_cached_crc);
+                g_precomputeTrigger = 0;  /* 仅成功时清除，失败时保留由 CRC_CHECK 重试 */
+            }
+            else
+            {
+                PRINT("ECC PRECOMPUTE: FAIL (trigger=0x%02X, will retry)\n",
+                      (unsigned)g_precomputeTrigger);
+            }
+            g_precomputeRunning = 0;
+        }
+#endif
+        return (events ^ ECC_PRECOMPUTE_EVT);
+    }
+
+    /* ECC CRC 周期性检测（每秒一次） */
+    if(events & ECC_CRC_CHECK_EVT)
+    {
+#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+        /* 缓存无效且无其他触发源时启动重算（兜底）。
+         * HANDSHAKE/DISCONNECT 已直接启动 ECC_PRECOMPUTE_EVT，
+         * 此处仅覆盖它们遗漏的场景（tmos 队列满、ecc_precompute_kG 失败等）。 */
+        if(!g_cache_valid && !g_precomputeTrigger)
+        {
+            PRINT("ECC CRC CHECK: cache invalid, starting precompute\n");
+            g_precomputeTrigger = PRECOMPUTE_TRIGGER_CRC_CHECK;
+            tmos_start_task(Peripheral_TaskID, ECC_PRECOMPUTE_EVT, 0u);
+        }
+        /* 重新启动 1 秒定时器（在守卫内，加密禁用时不空转） */
+        tmos_start_task(Peripheral_TaskID, ECC_CRC_CHECK_EVT, 1000u);
+#endif
+        return (events ^ ECC_CRC_CHECK_EVT);
+    }
+
+    /* AUTH_RESP 超时重发 */
+    if(events & AUTH_RESP_RETRY_EVT)
+    {
+#if (BYD_TOUCH_CRYPTO_ENABLE)
+        if(g_authRespRetryLen > 0u && g_authRespRetryCount < AUTH_RESP_RETRY_MAX)
+        {
+            g_authRespRetryCount++;
+            PRINT("AUTH RESP RETRY: timeout, resending (attempt %u/%u, len=%u)\n",
+                  (unsigned)(g_authRespRetryCount + 1u),
+                  (unsigned)(AUTH_RESP_RETRY_MAX + 1u),
+                  (unsigned)g_authRespRetryLen);
+            EVENT_Char3Notify(g_authRespRetryBuf, g_authRespRetryLen);
+            tmos_start_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT, AUTH_RESP_RETRY_TIMEOUT);
+        }
+        else
+        {
+            PRINT("AUTH RESP RETRY: max retries reached or no data, giving up\n");
+            g_authRespRetryLen = 0;
+            g_authRespRetryCount = 0;
+        }
+#endif
+        return (events ^ AUTH_RESP_RETRY_EVT);
+    }
+
     return 0;
 }
 /*********************************************************************
@@ -1869,6 +1957,22 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
                 g_stateSaveDeferredPending = 0u;
                 ModeControl_SaveState();
             }
+
+            /* 断连后触发 k*G 重算（空闲期预计算）。
+             * 守卫避免覆盖 HANDSHAKE/CRC_CHECK 触发；ecc_precompute_kG() 内部
+             * g_cache_valid 守卫是主要保护，此处仅避免无用的 tmos_start_task。 */
+#if (BYD_TOUCH_CRYPTO_ENABLE) && (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+            if(!g_precomputeTrigger)
+            {
+                g_precomputeTrigger = PRECOMPUTE_TRIGGER_DISCONNECT;
+                tmos_start_task(Peripheral_TaskID, ECC_PRECOMPUTE_EVT, 500u);
+            }
+#endif
+
+            /* 断连时取消 AUTH_RESP 重发定时器 */
+            tmos_stop_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT);
+            g_authRespRetryLen = 0;
+            g_authRespRetryCount = 0;
 
             PRINT("Disconnected..\n");
         }
@@ -2216,6 +2320,17 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
     uint16_t effMtu = ATT_MTU_SIZE;
+
+    /* 调试：打印 LL 层未确认包数量 */
+    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+       peripheralConnList.connHandle != INVALID_CONNHANDLE)
+    {
+        uint32_t unacked = LL_GetNumberOfUnAckPacket(peripheralConnList.connHandle);
+        if(unacked > 0u)
+        {
+            PRINT("LL_UNACK: %lu (len=%u)\n", (unsigned long)unacked, (unsigned)len);
+        }
+    }
     if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
        peripheralConnList.connHandle != INVALID_CONNHANDLE)
     {
@@ -2344,6 +2459,10 @@ static void MODESTATE1_Char3Notify(uint8_t *pValue, uint16_t len)
     attHandleValueNoti_t noti;
     uint16_t effMtu = ATT_MTU_SIZE;
     bStatus_t st;
+    {
+        uint32_t _ua = LL_GetNumberOfUnAckPacket(peripheralConnList.connHandle);
+        if(_ua > 0u) PRINT("LL_UNACK[S2]: %lu len=%u\n", (unsigned long)_ua, (unsigned)len);
+    }
     if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
        peripheralConnList.connHandle != INVALID_CONNHANDLE)
     {
@@ -2523,12 +2642,28 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
                     {
                         g_touchSecureReady = 1u;
                         g_touchHandshakeDone = 1u;
+                        /* 取消 AUTH_RESP 重发定时器 */
+                        tmos_stop_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT);
+                        g_authRespRetryLen = 0;
+                        g_authRespRetryCount = 0;
                         PRINT("EVENT AUTH_RESULT: secure_ready=1\n");
-                        PRINT("FINAL AUTH_RESULT: READY=1\n");
+                        PRINT("FINAL AUTH_RESULT: READY=1 (retry cancelled)\n");
 #if (BYD_TOUCH_GCM_TEST_TRIGGER)
                         /* 握手完成，触发3次滑动加密事件测试 */
                         g_gcmTestCount = 3u;
                         tmos_start_task(Peripheral_TaskID, TOUCH_GCM_TEST_EVT, 200u);
+#endif
+#if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
+                        /* HANDSHAKE 触发：收到 AUTH_RESULT 确认握手成功后，
+                         * 检查缓存是否失效（签名已用完），启动重算。
+                         * 此时 BLE 队列已清空，延迟 500ms 足够。 */
+                        if(!g_cache_valid)
+                        {
+                            if(!g_precomputeTrigger)
+                                g_precomputeTrigger = PRECOMPUTE_TRIGGER_HANDSHAKE;
+                            PRINT("ECC HANDSHAKE TRIGGER: cache invalid, starting precompute\n");
+                            tmos_start_task(Peripheral_TaskID, ECC_PRECOMPUTE_EVT, 500u);
+                        }
 #endif
                     }
                     else
@@ -2871,6 +3006,10 @@ __attribute__((section(".highcode")))
 static bStatus_t modegroup1_notify_by_which(uint8_t which, uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
+    {
+        uint32_t _ua = LL_GetNumberOfUnAckPacket(peripheralConnList.connHandle);
+        if(_ua > 0u) PRINT("LL_UNACK[MG1]: %lu which=%u\n", (unsigned long)_ua, (unsigned)which);
+    }
     bStatus_t st;
     if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
         return bleNotConnected;
@@ -3513,58 +3652,28 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("[DBG] CHAR11 parsed: custom=[%02X%02X%02X] grad_start=[%02X%02X%02X] grad_end=[%02X%02X%02X]\n",
               rgb9[0], rgb9[1], rgb9[2], rgb9[3], rgb9[4], rgb9[5], rgb9[6], rgb9[7], rgb9[8]);
 
-        /* 值变化检查：按 color_mode 只比较对应字段 */
-        {
-            BOOL changed = FALSE;
-            if (frame.payload.color_mode == LIGHT_EFFECT_GRADIENT)
-                changed = (memcmp(rgb9 + 3, frame.payload.grad_start_rgb, 3) != 0 ||
-                           memcmp(rgb9 + 6, frame.payload.grad_end_rgb, 3) != 0);
-            else
-                changed = (memcmp(rgb9, frame.payload.custom_rgb, 3) != 0);
+        frame.payload.custom_rgb[0] = rgb9[0];
+        frame.payload.custom_rgb[1] = rgb9[1];
+        frame.payload.custom_rgb[2] = rgb9[2];
+        frame.payload.grad_start_rgb[0] = rgb9[3];
+        frame.payload.grad_start_rgb[1] = rgb9[4];
+        frame.payload.grad_start_rgb[2] = rgb9[5];
+        frame.payload.grad_end_rgb[0] = rgb9[6];
+        frame.payload.grad_end_rgb[1] = rgb9[7];
+        frame.payload.grad_end_rgb[2] = rgb9[8];
 
-            if (changed)
-            {
-                if (frame.payload.color_mode == LIGHT_EFFECT_GRADIENT) {
-                    frame.payload.grad_start_rgb[0] = rgb9[3];
-                    frame.payload.grad_start_rgb[1] = rgb9[4];
-                    frame.payload.grad_start_rgb[2] = rgb9[5];
-                    frame.payload.grad_end_rgb[0] = rgb9[6];
-                    frame.payload.grad_end_rgb[1] = rgb9[7];
-                    frame.payload.grad_end_rgb[2] = rgb9[8];
-                } else {
-                    frame.payload.custom_rgb[0] = rgb9[0];
-                    frame.payload.custom_rgb[1] = rgb9[1];
-                    frame.payload.custom_rgb[2] = rgb9[2];
-                }
+        PRINT("Color values: custom_rgb=[0x%02X, 0x%02X, 0x%02X], grad_start=[0x%02X, 0x%02X, 0x%02X], grad_end=[0x%02X, 0x%02X, 0x%02X]\n",
+              frame.payload.custom_rgb[0], frame.payload.custom_rgb[1], frame.payload.custom_rgb[2],
+              frame.payload.grad_start_rgb[0], frame.payload.grad_start_rgb[1], frame.payload.grad_start_rgb[2],
+              frame.payload.grad_end_rgb[0], frame.payload.grad_end_rgb[1], frame.payload.grad_end_rgb[2]);
 
-                PRINT("Color values: custom_rgb=[0x%02X, 0x%02X, 0x%02X], grad_start=[0x%02X, 0x%02X, 0x%02X], grad_end=[0x%02X, 0x%02X, 0x%02X]\n",
-                      frame.payload.custom_rgb[0], frame.payload.custom_rgb[1], frame.payload.custom_rgb[2],
-                      frame.payload.grad_start_rgb[0], frame.payload.grad_start_rgb[1], frame.payload.grad_start_rgb[2],
-                      frame.payload.grad_end_rgb[0], frame.payload.grad_end_rgb[1], frame.payload.grad_end_rgb[2]);
-
-                /* 用 frame.payload 构造完整 9 字节，保证 GATT 属性与实际状态一致 */
-                {
-                    uint8_t gatt9[9];
-                    gatt9[0] = frame.payload.custom_rgb[0];
-                    gatt9[1] = frame.payload.custom_rgb[1];
-                    gatt9[2] = frame.payload.custom_rgb[2];
-                    gatt9[3] = frame.payload.grad_start_rgb[0];
-                    gatt9[4] = frame.payload.grad_start_rgb[1];
-                    gatt9[5] = frame.payload.grad_start_rgb[2];
-                    gatt9[6] = frame.payload.grad_end_rgb[0];
-                    gatt9[7] = frame.payload.grad_end_rgb[1];
-                    gatt9[8] = frame.payload.grad_end_rgb[2];
-                    char11_encode_hex18(gatt9, rgb_hex18);
-                }
-                tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
-                tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
-
-                schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
-                schedule_deferred_save();
-                g_state2DeferredPending = 1u;
-                tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
-            }
-        }
+        char11_encode_hex18(rgb9, rgb_hex18);
+        tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
+        tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
+        schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
+        schedule_deferred_save();
+        g_state2DeferredPending = 1u;
+        tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
 
         break;
     }

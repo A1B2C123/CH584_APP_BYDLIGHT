@@ -212,16 +212,16 @@ typedef  enum{
 #define CLK_OSC32K                          1   // 该项请勿在此修改，必须在工程配置里的预处理中修改，如包含主机角色必须使用外部32K
 #endif
 #ifndef BLE_MEMHEAP_SIZE
-#define BLE_MEMHEAP_SIZE                    (1024*6)
+#define BLE_MEMHEAP_SIZE                    (1024*15)
 #endif
 #ifndef BLE_BUFF_MAX_LEN
 #define BLE_BUFF_MAX_LEN                    512
 #endif
 #ifndef BLE_BUFF_NUM
-#define BLE_BUFF_NUM                        6
+#define BLE_BUFF_NUM                        16
 #endif
 #ifndef BLE_TX_NUM_EVENT
-#define BLE_TX_NUM_EVENT                    3
+#define BLE_TX_NUM_EVENT                    10
 #endif
 #ifndef BLE_TX_POWER
 #define BLE_TX_POWER                        LL_TX_POWEER_4_DBM
@@ -363,7 +363,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              1
+#define BYD_AMBIENT_RIGHT_SIDE              0
 #endif
 
 /* State2(0x0018) 同步通知开关：

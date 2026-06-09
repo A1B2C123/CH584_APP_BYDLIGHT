@@ -63,8 +63,13 @@
  * hoist g_cache_valid into a register and never see the update. */
 static uECC_word_t g_cached_k[NUM_ECC_WORDS];
 static uECC_word_t g_cached_p[NUM_ECC_WORDS * 2];
-static volatile uint16_t g_cached_crc = 0;
-static volatile uint8_t g_cache_valid = 0;
+volatile uint16_t g_cached_crc = 0;
+volatile uint8_t g_cache_valid = 0;
+
+/* 触发源标志：签名用完缓存后设置，通知外层触发异步重算。
+ * 值必须与 peripheral.h: PRECOMPUTE_TRIGGER_HANDSHAKE 一致 */
+#define PRECOMPUTE_TRIGGER_HANDSHAKE  0x01
+volatile uint8_t g_precomputeTrigger = 0;
 
 static uint16_t cache_crc16(const uint8_t *data, uint16_t len)
 {
@@ -175,8 +180,10 @@ int uECC_sign_with_k(const uint8_t *private_key, const uint8_t *message_hash,
 		if (crc == g_cached_crc) {
 			uECC_vli_set(p, g_cached_p, NUM_ECC_WORDS * 2);
 			g_cache_valid = 0;
+			g_precomputeTrigger = PRECOMPUTE_TRIGGER_HANDSHAKE;  /* 缓存命中，需重算 */
 		} else {
 			g_cache_valid = 0; /* corrupted, discard */
+			/* CRC 不匹配：走软件计算，签名成功后由断连/CRC_CHECK 触发重算 */
 			EccPoint_mult(p, curve->G, k2[!carry], 0, num_n_bits + 1, curve);
 		}
 	} else {
@@ -226,21 +233,7 @@ int uECC_sign(const uint8_t *private_key, const uint8_t *message_hash,
 	      uECC_word_t k[NUM_ECC_WORDS];
 	      uECC_word_t tries;
 
-	{
-		uint16_t _crc_check = 0;
-		uint8_t  _crc_ok = 0;
 		if (g_cache_valid) {
-			_crc_check = cache_crc16((const uint8_t *)g_cached_k,
-				(uint16_t)(NUM_ECC_WORDS * uECC_WORD_SIZE));
-			_crc_check ^= cache_crc16((const uint8_t *)g_cached_p,
-				(uint16_t)(NUM_ECC_WORDS * 2 * uECC_WORD_SIZE));
-			_crc_ok = (_crc_check == g_cached_crc) ? 1u : 0u;
-		}
-		PRINT("uECC_sign: cache_valid=%u crc_match=%u (computed=0x%04X stored=0x%04X)\n",
-		      (unsigned)g_cache_valid, (unsigned)_crc_ok,
-		      (unsigned)_crc_check, (unsigned)g_cached_crc);
-	}
-	if (g_cache_valid) {
 		uint16_t crc = cache_crc16((const uint8_t *)g_cached_k,
 			(uint16_t)(NUM_ECC_WORDS * uECC_WORD_SIZE));
 		crc ^= cache_crc16((const uint8_t *)g_cached_p,
@@ -251,7 +244,9 @@ int uECC_sign(const uint8_t *private_key, const uint8_t *message_hash,
 				return 1;
 			g_cache_valid = 0;
 		} else {
-			g_cache_valid = 0; /* corrupted */
+			g_cache_valid = 0; /* corrupted, discard */
+			/* trigger 由 uECC_sign_with_k() 设置；CRC 不匹配时未调用，
+			 * 但缓存已失效，CRC_CHECK 兜底会在 1s 内触发重算 */
 		}
 	}
 

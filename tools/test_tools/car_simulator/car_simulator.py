@@ -10,7 +10,7 @@ Usage:
   python car_simulator.py
 """
 
-import asyncio, sys, struct, hashlib, hmac, os, threading, json
+import asyncio, sys, struct, hashlib, hmac, os, threading, json, time
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -157,6 +157,9 @@ class DeviceConn:
         self.firmware_rev = ""
         self.sync_enabled = False
         self.last_forwarded = None  # Last payload forwarded TO the other side (prevents loop)
+        self._confirm_events = {}   # param_name → {"event": Event, "matcher": fn}
+        self._suppress_next_sync = {}  # param_name → True: skip next onStateSync after rollback
+        self._last_write_time = 0  # Rate limit: last write timestamp
 
     def _eval(self, code):
         try: self.window.evaluate_js(code)
@@ -221,6 +224,17 @@ class DeviceConn:
     def _on_param_notify(self, param_name, sender, data):
         """Parse single parameter channel notify and update UI."""
         if not data:
+            return
+        # Check one-shot confirm event (write_with_confirm pattern)
+        ce_entry = self._confirm_events.get(param_name)
+        if ce_entry:
+            matcher = ce_entry.get("matcher")
+            if not matcher or matcher(data):
+                self._confirm_events.pop(param_name, None)
+                try: ce_entry["event"].set()
+                except: pass
+        # Skip onStateSync if this param was rolled back (prevent bounce)
+        if self._suppress_next_sync.pop(param_name, False):
             return
         p = {}
         if param_name == "run_mode":
@@ -541,36 +555,104 @@ class Backend:
         except Exception as e:
             dbg.error(f"_write EXCEPTION: {e}")
 
+    def _write_with_confirm(self, side, char, data, param_name, timeout=0.5, max_retries=3, matcher=None):
+        """Write BLE CHAR and wait for notify confirmation with retry.
+        timeout: per-attempt echo wait (default 500ms)
+        max_retries: total attempts including first (default 3 = 1 original + 2 retries)
+        matcher: optional fn(raw_data) → bool. If provided, confirm only fires
+                 when matcher returns True for the notify payload.
+        """
+        conn = self._get_conn(side)
+        if not conn:
+            return {"ok": False, "error": "not connected"}
+        if not conn.connected:
+            return {"ok": False, "error": "not connected"}
+
+        for attempt in range(max_retries):
+            # Rate limit: minimum 200ms between writes
+            now = time.time()
+            elapsed = now - conn._last_write_time if hasattr(conn, '_last_write_time') else 999
+            if elapsed < 0.2:
+                time.sleep(0.2 - elapsed)
+            conn._last_write_time = time.time()
+
+            # Create confirm event
+            confirm_event = asyncio.Event()
+            conn._confirm_events[param_name] = {"event": confirm_event, "matcher": matcher}
+            dbg.info(f"[{side}] WRITE+CONFIRM: {param_name} = {data.hex()} char={char[-4:]} attempt={attempt+1}/{max_retries}")
+
+            # Write to BLE
+            try:
+                future = asyncio.run_coroutine_threadsafe(conn._do_write(char, data), self.loop)
+                future.result(timeout=5)
+            except Exception as e:
+                conn._confirm_events.pop(param_name, None)
+                dbg.error(f"[{side}] WRITE FAIL: {param_name} = {data.hex()} - {e}")
+                return {"ok": False, "error": str(e)}
+
+            # Wait for notify confirm
+            try:
+                wait_future = asyncio.run_coroutine_threadsafe(
+                    asyncio.wait_for(confirm_event.wait(), timeout), self.loop)
+                wait_future.result(timeout + 0.5)
+                dbg.info(f"[{side}] CONFIRM OK: {param_name} attempt={attempt+1}")
+                return {"ok": True}
+            except Exception:
+                conn._confirm_events.pop(param_name, None)
+                if attempt < max_retries - 1:
+                    dbg.warning(f"[{side}] CONFIRM TIMEOUT: {param_name} attempt={attempt+1}, retrying in 200ms...")
+                    time.sleep(0.2)
+                else:
+                    conn._suppress_next_sync[param_name] = True
+                    dbg.warning(f"[{side}] CONFIRM TIMEOUT: {param_name} = {data.hex()} all {max_retries} attempts failed")
+                    return {"ok": False, "error": f"{param_name} notify timeout"}
+
     def set_sleep_switch(self, side, on):
         dbg.info(f"set_sleep_switch({side}, {on})")
-        self._write(side, CHAR_SLEEP_SWITCH, bytes([int(on)&1]))
+        v = int(on) & 1
+        return self._write_with_confirm(side, CHAR_SLEEP_SWITCH, bytes([v]), "sleep_switch",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_color_mode(self, side, m):
         dbg.info(f"set_color_mode({side}, {m})")
-        self._write(side, CHAR_COLOR_MODE, bytes([int(m)&7]))
+        v = int(m) & 7
+        return self._write_with_confirm(side, CHAR_COLOR_MODE, bytes([v]), "color_mode",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_run_mode(self, side, m):
         dbg.info(f"set_run_mode({side}, {m})")
-        self._write(side, CHAR_RUN_MODE, bytes([int(m)&3]))
+        v = int(m) & 3
+        return self._write_with_confirm(side, CHAR_RUN_MODE, bytes([v]), "run_mode",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_pickup_dir(self, side, d):
         dbg.info(f"set_pickup_dir({side}, {d})")
-        self._write(side, CHAR_PICKUP_DIR, bytes([int(d)&7]))
+        v = int(d) & 7
+        return self._write_with_confirm(side, CHAR_PICKUP_DIR, bytes([v]), "light_dir",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_brightness(self, side, v):
         dbg.info(f"set_brightness({side}, {v})")
-        self._write(side, CHAR_MANUAL_BRIGHT, bytes([min(100,max(0,int(v)))]))
+        v = min(100, max(0, int(v)))
+        return self._write_with_confirm(side, CHAR_MANUAL_BRIGHT, bytes([v]), "manual_bright_val",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_auto_brightness(self, side, on):
         dbg.info(f"set_auto_brightness({side}, {on})")
-        self._write(side, CHAR_AUTO_BRIGHT, bytes([int(on)&1]))
+        v = int(on) & 1
+        return self._write_with_confirm(side, CHAR_AUTO_BRIGHT, bytes([v]), "auto_bright_switch",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_custom_color(self, side, r, g, b):
         dbg.info(f"set_custom_color({side}, {r},{g},{b})")
         rgb9 = bytes([int(r),int(g),int(b),int(r),int(g),int(b),int(r),int(g),int(b)])
-        self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
+        sent_hex = rgb9.hex().encode('ascii')
+        return self._write_with_confirm(side, CHAR_COLOR_HEX, sent_hex, "color_hex",
+                                         matcher=lambda d, s=sent_hex: d[:len(s)] == s)
     def set_gradient_color(self, side, sr, sg, sb, er, eg, eb):
         dbg.info(f"set_gradient_color({side}, {sr},{sg},{sb},{er},{eg},{eb})")
         rgb9 = bytes([int(sr),int(sg),int(sb),int(sr),int(sg),int(sb),int(er),int(eg),int(eb)])
-        self._write(side, CHAR_COLOR_HEX, rgb9.hex().encode('ascii'))
+        sent_hex = rgb9.hex().encode('ascii')
+        return self._write_with_confirm(side, CHAR_COLOR_HEX, sent_hex, "color_hex",
+                                         matcher=lambda d, s=sent_hex: d[:len(s)] == s)
     def set_custom_name(self, side, name):
         dbg.info(f"set_custom_name({side}, {name})")
-        encoded = name.encode('utf-8')[:71]  # 72B max, leave 1 for null
-        self._write(side, CHAR_CUSTOM_NAME, encoded)
+        encoded = name.encode('utf-8')[:71]
+        return self._write_with_confirm(side, CHAR_CUSTOM_NAME, encoded, "custom_name")
     def read_custom_name(self, side):
         dbg.info(f"read_custom_name({side})")
         conn = self._get_conn(side)
@@ -585,7 +667,9 @@ class Backend:
             asyncio.run_coroutine_threadsafe(_read(), conn._loop)
     def set_virtual_button(self, side, on):
         dbg.info(f"set_virtual_button({side}, {on})")
-        self._write(side, CHAR_SLEEP_SWITCH, bytes([int(on)&1]))
+        v = int(on) & 1
+        return self._write_with_confirm(side, CHAR_SLEEP_SWITCH, bytes([v]), "sleep_switch",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_sync(self, side, on):
         dbg.info(f"set_sync({side}, {on})")
         conn = self._get_conn(side)
@@ -602,10 +686,14 @@ class Backend:
                 asyncio.run_coroutine_threadsafe(_trigger(), conn._loop)
     def set_race_mode(self, side, on):
         dbg.info(f"set_race_mode({side}, {on})")
-        self._write(side, CHAR_RACE_MODE, bytes([int(on)&1]))
+        v = int(on) & 1
+        return self._write_with_confirm(side, CHAR_RACE_MODE, bytes([v]), "race_mode",
+                                         matcher=lambda d, v=v: d[0] == v)
     def set_flicker_freq(self, side, freq):
         dbg.info(f"set_flicker_freq({side}, {freq})")
-        self._write(side, CHAR_FLICKER_FREQ, bytes([int(freq)&3]))
+        v = int(freq) & 3
+        return self._write_with_confirm(side, CHAR_FLICKER_FREQ, bytes([v]), "flicker_freq",
+                                         matcher=lambda d, v=v: d[0] == v)
 
 # ============================================================
 # Main

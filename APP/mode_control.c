@@ -5,6 +5,7 @@
 #include "HAL.h"
 #include "peripheral.h"
 #include "modegroup1_service.h"
+#include "modestate1_service.h"
 
 extern uint16_t crc16_calc(const uint8_t *data, uint16_t len);
 
@@ -256,11 +257,7 @@ void RGB_Effects_Update(void)
 	    case MODE_SOUND_PICKUP:
 	    {
 	        uint8_t pickup_dir = frame.payload.light_dir;
-	        /* BLE protocol side may send direction=0; runtime driver expects 1..4.
-	         * Map 0 to default direction 1 to avoid "no branch hit => LEDs dark".
-	         */
-	        if(pickup_dir == 0u)
-	            pickup_dir = MODE_SOUND_PICKUP_1;
+	        /* 枚举值 0~3 对应 4 个拾音方向，BLE 写入已用 &0x03 截断 */
 	        if(pickup_dir==MODE_SOUND_PICKUP_1)
 	        {
 	        	Audio_light_down_To_up();
@@ -425,6 +422,20 @@ void ModeControl_LoadState(void)
                          (unsigned)frame.payload.light_dir,
                          (unsigned)frame.payload.manual_bright_val, (unsigned)frame.payload.auto_bright_val,
                          (unsigned)frame.payload.auto_bright_switch);
+
+        /* 同步 GATT 属性，确保 JSON 读取返回正确值 */
+        {
+            uint8_t vb = frame.payload.sleep_switch & 0x01;
+            MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &vb);
+        }
+        {
+            uint8_t rm = frame.payload.race_mode & 0x01;
+            MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &rm);
+        }
+        {
+            uint8_t ff = frame.payload.flicker_freq & 0x03;
+            MODESTATE1_SetParameter(MODESTATE1_CHAR6, 1, &ff);
+        }
     }
     else
     {
@@ -464,17 +475,18 @@ void ModeControl_SaveState(void)
                      (unsigned)frame.payload.run_mode, (unsigned)frame.payload.color_mode,
                      g_custom_name, (unsigned)rec.crc16);
 
-    EEPROM_ERASE(BYD_STATE_STORE_ADDR, EEPROM_BLOCK_SIZE);
+    uint32_t t0 = TMOS_GetSystemClock();
+    EEPROM_ERASE(BYD_STATE_STORE_ADDR, EEPROM_PAGE_SIZE);
+    uint32_t t1 = TMOS_GetSystemClock();
     EEPROM_WRITE(BYD_STATE_STORE_ADDR, (uint32_t *)&rec, sizeof(rec));
+    uint32_t t2 = TMOS_GetSystemClock();
 
     EEPROM_READ(BYD_STATE_STORE_ADDR, (uint32_t *)&verify, sizeof(verify));
+    uint32_t t3 = TMOS_GetSystemClock();
     verifyCalc = state_crc16_modbus((const uint8_t *)verify.payload18, 18u + CUSTOM_NAME_LEN);
-    BYD_TLOG_PERSIST("Persist verify: crc=0x%04X calc=0x%04X match=%u\n",
-                     (unsigned)verify.crc16, (unsigned)verifyCalc,
-                     (unsigned)(verify.crc16 == verifyCalc));
-    PRINT("[SAVE] ModeControl_SaveState: DONE, verify crc=0x%04X calc=0x%04X match=%u\n",
-          (unsigned)verify.crc16, (unsigned)verifyCalc,
-          (unsigned)(verify.crc16 == verifyCalc));
+    PRINT("[SAVE] DONE: erase=%lu write=%lu read=%lu ticks (crc=0x%04X ok=%u)\n",
+          (unsigned long)(t1-t0), (unsigned long)(t2-t1), (unsigned long)(t3-t2),
+          (unsigned)verify.crc16, (unsigned)(verify.crc16 == verifyCalc));
 #endif
 }
 

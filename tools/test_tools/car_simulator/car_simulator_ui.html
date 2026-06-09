@@ -5,7 +5,7 @@
 <title>BYD 车机模拟器</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0a0a0f;color:#e0e0e0;min-height:100vh}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0a0a0f;color:#e0e0e0;min-height:100vh;user-select:text;-webkit-user-select:text}
 .header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.08)}
 .header h1{font-size:15px;font-weight:600;color:#fff}
 .header-right{display:flex;align-items:center;gap:10px}
@@ -49,6 +49,14 @@ body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;backgr
 .btn-group{display:flex;gap:6px}
 .btn-group .btn{flex:1;padding:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#aaa;border-radius:8px;font-size:12px;cursor:pointer;text-align:center;transition:all .2s}
 .btn-group .btn.active{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.3);color:#fff}
+.hsv-palette{position:relative;width:100%;height:180px;border-radius:10px;overflow:hidden;cursor:crosshair;margin-bottom:8px}
+.hsv-palette canvas{width:100%;height:100%}
+.hsv-handle{position:absolute;width:20px;height:20px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 4px rgba(0,0,0,.5);transform:translate(-50%,-50%);pointer-events:none;z-index:10}
+.hsv-handle.start{border-color:#fff}
+.hsv-handle.end{border-color:#ff0}
+.grad-preview{height:24px;border-radius:8px;border:1px solid rgba(255,255,255,.1);margin-bottom:8px}
+.grad-info{display:flex;justify-content:space-between;font-size:11px;color:#888}
+.grad-info .hex{font-family:monospace;color:#fff}
 .slider-container{display:flex;align-items:center;gap:8px}
 .slider-main{flex:1;-webkit-appearance:none;height:5px;border-radius:3px;background:linear-gradient(to right,#333,#ffd54f);outline:none}
 .slider-main::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4)}
@@ -58,7 +66,7 @@ body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;backgr
 .toggle-item .label{font-size:12px}
 .log-card{background:rgba(255,255,255,.04);border-radius:14px;padding:10px;margin:0 8px 8px}
 .log-title{font-size:11px;color:#666;margin-bottom:4px}
-.log-area{max-height:120px;overflow-y:auto;font-family:"Cascadia Code",Consolas,monospace;font-size:11px;line-height:1.5;color:#888}
+.log-area{max-height:120px;overflow-y:auto;font-family:"Cascadia Code",Consolas,monospace;font-size:11px;line-height:1.5;color:#888;user-select:text;-webkit-user-select:text}
 .log-area::-webkit-scrollbar{width:3px}.log-area::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
 .log-entry{padding:1px 0}.log-entry .time{color:#444;margin-right:4px}.log-entry .evt{color:#4ade80}.log-entry .err{color:#f87171}
 .modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:100;justify-content:center;align-items:center}
@@ -79,9 +87,13 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
 .slide-bar-fill{position:absolute;bottom:0;width:100%;border-radius:10px;background:linear-gradient(to top,#4ade80,#22d3ee);transition:height .15s ease}
 .slide-bar-val{font-size:14px;color:#aaa;min-width:36px;font-weight:600}
 .slide-bar-dir{font-size:11px;color:#666;margin-top:2px}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#f87171;color:#fff;padding:8px 18px;border-radius:8px;font-size:12px;z-index:200;opacity:0;transition:opacity .3s;pointer-events:none;box-shadow:0 2px 12px rgba(248,113,113,.4)}
+.toast.show{opacity:1}
 </style>
 </head>
 <body>
+
+<div id="toast" class="toast"></div>
 
 <div class="header">
   <h1>BYD 车机模拟器</h1>
@@ -105,6 +117,7 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       </div>
     </div>
     <div class="conn-info" id="L-connInfo">未连接</div>
+    <div style="font-size:10px;color:#666" id="L-fwRev"></div>
     <div class="card" id="L-nameCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:4px">设备名称</div><div style="display:flex;gap:6px;align-items:center"><input type="text" id="L-deviceName" placeholder="自定义名称" style="flex:1;padding:4px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;border-radius:6px;font-size:12px;outline:none" maxlength="71"><button onclick="setDeviceName('L')" style="padding:4px 10px;border:1px solid rgba(96,165,250,.4);background:rgba(96,165,250,.1);color:#60a5fa;border-radius:6px;font-size:11px;cursor:pointer">写入</button></div></div>
     <div class="card">
       <div class="toggle-row"><span class="label">灯效开关</span><div class="toggle" id="L-sleep" onclick="toggleSleep('L')"></div></div>
@@ -120,8 +133,26 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       </div></div>
       <div id="L-customPanel" style="display:none">
         <div class="sub-tabs"><div class="sub-tab active" id="L-subSolid" onclick="switchSubTab('L','solid')">单色</div><div class="sub-tab" id="L-subGrad" onclick="switchSubTab('L','gradient')">渐变色</div></div>
-        <div id="L-solidPanel"><div style="display:flex;align-items:center;gap:10px"><input type="color" id="L-colorPicker" value="#ff0000" onchange="sendSolidColor('L')"><div><div style="font-size:11px;color:#666">点击选色</div><div id="L-colorHex" style="font-size:13px;color:#fff;font-family:monospace">#FF0000</div></div></div></div>
-        <div id="L-gradPanel" style="display:none"><div style="display:flex;gap:12px;margin-bottom:8px"><div><div class="grad-label">起始</div><input type="color" id="L-gradStart" value="#0000ff" onchange="sendGradColor('L')"></div><div><div class="grad-label">结束</div><input type="color" id="L-gradEnd" value="#00ff00" onchange="sendGradColor('L')"></div></div><div id="L-gradPreview" style="height:24px;border-radius:8px;border:1px solid rgba(255,255,255,.1)"></div></div>
+        <div id="L-solidPanel">
+          <div class="hsv-palette" id="L-solidPalette">
+            <canvas id="L-solidCanvas"></canvas>
+            <div class="hsv-handle start" id="L-solidHandle"></div>
+          </div>
+          <div class="grad-preview" id="L-solidPreview" style="background:#ff0000"></div>
+          <div class="grad-info"><div>颜色: <span class="hex" id="L-solidHex">#FF0000</span></div></div>
+        </div>
+        <div id="L-gradPanel" style="display:none">
+          <div class="hsv-palette" id="L-hsvPalette">
+            <canvas id="L-hsvCanvas"></canvas>
+            <div class="hsv-handle start" id="L-handleStart"></div>
+            <div class="hsv-handle end" id="L-handleEnd"></div>
+          </div>
+          <div class="grad-preview" id="L-gradPreview"></div>
+          <div class="grad-info">
+            <div>起始: <span class="hex" id="L-gradStartHex">#0000FF</span></div>
+            <div>结束: <span class="hex" id="L-gradEndHex">#00FF00</span></div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">模式</div><div class="btn-group">
@@ -171,6 +202,7 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       </div>
     </div>
     <div class="conn-info" id="R-connInfo">未连接</div>
+    <div style="font-size:10px;color:#666" id="R-fwRev"></div>
     <div class="card" id="R-nameCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:4px">设备名称</div><div style="display:flex;gap:6px;align-items:center"><input type="text" id="R-deviceName" placeholder="自定义名称" style="flex:1;padding:4px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;border-radius:6px;font-size:12px;outline:none" maxlength="71"><button onclick="setDeviceName('R')" style="padding:4px 10px;border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.1);color:#4ade80;border-radius:6px;font-size:11px;cursor:pointer">写入</button></div></div>
     <div class="card">
       <div class="toggle-row"><span class="label">灯效开关</span><div class="toggle" id="R-sleep" onclick="toggleSleep('R')"></div></div>
@@ -186,8 +218,26 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       </div></div>
       <div id="R-customPanel" style="display:none">
         <div class="sub-tabs"><div class="sub-tab active" id="R-subSolid" onclick="switchSubTab('R','solid')">单色</div><div class="sub-tab" id="R-subGrad" onclick="switchSubTab('R','gradient')">渐变色</div></div>
-        <div id="R-solidPanel"><div style="display:flex;align-items:center;gap:10px"><input type="color" id="R-colorPicker" value="#ff0000" onchange="sendSolidColor('R')"><div><div style="font-size:11px;color:#666">点击选色</div><div id="R-colorHex" style="font-size:13px;color:#fff;font-family:monospace">#FF0000</div></div></div></div>
-        <div id="R-gradPanel" style="display:none"><div style="display:flex;gap:12px;margin-bottom:8px"><div><div class="grad-label">起始</div><input type="color" id="R-gradStart" value="#0000ff" onchange="sendGradColor('R')"></div><div><div class="grad-label">结束</div><input type="color" id="R-gradEnd" value="#00ff00" onchange="sendGradColor('R')"></div></div><div id="R-gradPreview" style="height:24px;border-radius:8px;border:1px solid rgba(255,255,255,.1)"></div></div>
+        <div id="R-solidPanel">
+          <div class="hsv-palette" id="R-solidPalette">
+            <canvas id="R-solidCanvas"></canvas>
+            <div class="hsv-handle start" id="R-solidHandle"></div>
+          </div>
+          <div class="grad-preview" id="R-solidPreview" style="background:#ff0000"></div>
+          <div class="grad-info"><div>颜色: <span class="hex" id="R-solidHex">#FF0000</span></div></div>
+        </div>
+        <div id="R-gradPanel" style="display:none">
+          <div class="hsv-palette" id="R-hsvPalette">
+            <canvas id="R-hsvCanvas"></canvas>
+            <div class="hsv-handle start" id="R-handleStart"></div>
+            <div class="hsv-handle end" id="R-handleEnd"></div>
+          </div>
+          <div class="grad-preview" id="R-gradPreview"></div>
+          <div class="grad-info">
+            <div>起始: <span class="hex" id="R-gradStartHex">#0000FF</span></div>
+            <div>结束: <span class="hex" id="R-gradEndHex">#00FF00</span></div>
+          </div>
+        </div>
       </div>
     </div>
     <div class="card"><div style="font-size:11px;color:#666;margin-bottom:6px">模式</div><div class="btn-group">
@@ -229,9 +279,15 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
 </div>
 
 <!-- 日志 -->
-<div class="log-card">
-  <div class="log-title">事件日志 <button onclick="document.getElementById('logArea').innerHTML=''" style="float:right;padding:1px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#888;border-radius:4px;font-size:10px;cursor:pointer">清空</button></div>
-  <div class="log-area" id="logArea"></div>
+<div style="display:flex;gap:8px;margin:0 8px 8px">
+  <div class="log-card" style="flex:1;min-width:0">
+    <div class="log-title">左灯日志 <button onclick="copyLog('logAreaL')" style="float:right;padding:1px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#888;border-radius:4px;font-size:10px;cursor:pointer;margin-left:4px">复制</button><button onclick="document.getElementById('logAreaL').innerHTML=''" style="float:right;padding:1px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#888;border-radius:4px;font-size:10px;cursor:pointer">清空</button></div>
+    <div class="log-area" id="logAreaL"></div>
+  </div>
+  <div class="log-card" style="flex:1;min-width:0">
+    <div class="log-title">右灯日志 <button onclick="copyLog('logAreaR')" style="float:right;padding:1px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#888;border-radius:4px;font-size:10px;cursor:pointer;margin-left:4px">复制</button><button onclick="document.getElementById('logAreaR').innerHTML=''" style="float:right;padding:1px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#888;border-radius:4px;font-size:10px;cursor:pointer">清空</button></div>
+    <div class="log-area" id="logAreaR"></div>
+  </div>
 </div>
 
 <!-- 扫描弹窗 -->
@@ -266,6 +322,33 @@ function callPython(method) {
     }
   } catch(e) {
     addLog('ERR: ' + method + ' - ' + e, 'err');
+  }
+}
+
+// Toast 弹窗
+var _toastTimer = null;
+function showToast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2500);
+}
+
+// 带确认的 API 调用（写入后等 notify，超时回滚 + 弹窗）
+async function callPythonConfirm(method, rollbackFn) {
+  var args = Array.prototype.slice.call(arguments, 2);
+  try {
+    var result = await window.pywebview.api[method].apply(window.pywebview.api, args);
+    addLog('API: ' + method + '(' + args.join(',') + ') → ' + JSON.stringify(result), '');
+    if (result && result.ok === false) {
+      if (rollbackFn) rollbackFn();
+      showToast('设置失败: ' + (result.error || '未知错误'));
+    }
+  } catch(e) {
+    addLog('ERR: ' + method + ' - ' + e, 'err');
+    if (rollbackFn) rollbackFn();
+    showToast('通信异常: ' + e);
   }
 }
 
@@ -304,7 +387,7 @@ function selectDevice(side, addr) {
 }
 
 // === 连接状态 ===
-function onConnected(side, name, modelId) {
+function onConnected(side, name, modelId, fwRev) {
   document.getElementById(side + '-btnScan').style.display = 'none';
   document.getElementById(side + '-btnDisc').style.display = '';
   document.getElementById(side + '-nameCard').style.display = '';
@@ -312,14 +395,17 @@ function onConnected(side, name, modelId) {
   var modelClass = modelId === '0x780B73' ? 'left' : modelId === '0x167501' ? 'right' : '';
   var modelLabel = modelId === '0x780B73' ? '左灯' : modelId === '0x167501' ? '右灯' : modelId;
   info.innerHTML = '<span class="model ' + modelClass + '">' + modelLabel + '</span> ' + name;
-  addLog(side === 'L' ? '左灯' : '右灯' + ' 已连接: ' + modelLabel, 'evt');
+  var fwEl = document.getElementById(side + '-fwRev');
+  fwEl.textContent = fwRev ? ('FW: ' + fwRev) : '';
+  addLog((side === 'L' ? '左灯' : '右灯') + ' 已连接: ' + modelLabel + (fwRev ? ' [' + fwRev + ']' : ''), 'evt', side);
 }
 function onDisconnected(side) {
   document.getElementById(side + '-btnScan').style.display = '';
   document.getElementById(side + '-btnDisc').style.display = 'none';
   document.getElementById(side + '-nameCard').style.display = 'none';
   document.getElementById(side + '-connInfo').textContent = '未连接';
-  addLog((side === 'L' ? '左灯' : '右灯') + ' 已断开', 'err');
+  document.getElementById(side + '-fwRev').textContent = '';
+  addLog((side === 'L' ? '左灯' : '右灯') + ' 已断开', 'err', side);
 }
 function doDisconnect(side) { callPython('disconnect', side); }
 
@@ -370,15 +456,23 @@ function onStateSync(side, p) {
       document.getElementById(side + '-gradPanel').style.display = isGrad ? '' : 'none';
     }
     if (p.color_mode === 6 && p.custom_rgb) {
-      var hex = rgbToHex(p.custom_rgb[0], p.custom_rgb[1], p.custom_rgb[2]);
-      document.getElementById(side + '-colorPicker').value = hex;
-      document.getElementById(side + '-colorHex').textContent = hex.toUpperCase();
+      var r = p.custom_rgb[0], g = p.custom_rgb[1], b = p.custom_rgb[2];
+      var hex = rgbToHex(r, g, b);
+      var hsv = rgbToHsv(r, g, b);
+      solidState[side].pos = {x: hsv.h, y: 1 - hsv.s};
+      updateSolidHandlePosition(side);
+      updateSolidPreview(side);
     }
     if (p.color_mode === 7 && p.grad_start_rgb && p.grad_end_rgb) {
+      var sHsv = rgbToHsv(p.grad_start_rgb[0], p.grad_start_rgb[1], p.grad_start_rgb[2]);
+      var eHsv = rgbToHsv(p.grad_end_rgb[0], p.grad_end_rgb[1], p.grad_end_rgb[2]);
+      gradState[side].startPos = {x: sHsv.h, y: 1 - sHsv.s};
+      gradState[side].endPos = {x: eHsv.h, y: 1 - eHsv.s};
+      updateHandlePosition(side);
       var sHex = rgbToHex(p.grad_start_rgb[0], p.grad_start_rgb[1], p.grad_start_rgb[2]);
       var eHex = rgbToHex(p.grad_end_rgb[0], p.grad_end_rgb[1], p.grad_end_rgb[2]);
-      document.getElementById(side + '-gradStart').value = sHex;
-      document.getElementById(side + '-gradEnd').value = eHex;
+      document.getElementById(side + '-gradStartHex').textContent = sHex.toUpperCase();
+      document.getElementById(side + '-gradEndHex').textContent = eHex.toUpperCase();
       document.getElementById(side + '-gradPreview').style.background = 'linear-gradient(to right,' + sHex + ',' + eHex + ')';
     }
   }
@@ -393,7 +487,7 @@ function onStateSync(side, p) {
   if (p.custom_name !== undefined) {
     document.getElementById(side + '-deviceName').value = p.custom_name;
   }
-  addLog((side === 'L' ? '左灯' : '右灯') + ' State2 同步', 'evt');
+  addLog((side === 'L' ? '左灯' : '右灯') + ' State2 同步', 'evt', side);
 }
 
 function rgbToHex(r,g,b) { return '#' + [r,g,b].map(function(x){return x.toString(16).padStart(2,'0')}).join(''); }
@@ -403,111 +497,174 @@ function setToggle(id,on) { document.getElementById(id).classList.toggle('on',on
 // === UI 操作 → 写设备 ===
 function toggleSleep(side) {
   var el = document.getElementById(side + '-sleep');
-  var on = !el.classList.contains('on');
+  var oldState = el.classList.contains('on');
+  var on = !oldState;
   setToggle(side + '-sleep', on);
-  callPython('set_sleep_switch', side, on ? 1 : 0);
+  callPythonConfirm('set_sleep_switch',
+    function(){ setToggle(side + '-sleep', oldState); },
+    side, on ? 1 : 0);
 }
 function setDeviceName(side) {
   var name = document.getElementById(side + '-deviceName').value;
-  if (name) callPython('set_custom_name', side, name);
+  if (name) callPythonConfirm('set_custom_name', null, side, name);
 }
 function switchTab(side, tab) {
+  var oldTab = document.getElementById(side + '-tabTheme').classList.contains('active') ? 'theme' : 'custom';
   document.getElementById(side + '-tabTheme').classList.toggle('active', tab === 'theme');
   document.getElementById(side + '-tabCustom').classList.toggle('active', tab === 'custom');
   document.getElementById(side + '-themePanel').style.display = tab === 'theme' ? '' : 'none';
   document.getElementById(side + '-customPanel').style.display = tab === 'custom' ? '' : 'none';
+  var rollbackTab = function() {
+    document.getElementById(side + '-tabTheme').classList.toggle('active', oldTab === 'theme');
+    document.getElementById(side + '-tabCustom').classList.toggle('active', oldTab === 'custom');
+    document.getElementById(side + '-themePanel').style.display = oldTab === 'theme' ? '' : 'none';
+    document.getElementById(side + '-customPanel').style.display = oldTab === 'custom' ? '' : 'none';
+  };
   if (tab === 'custom') {
     var isGrad = document.getElementById(side + '-subGrad').classList.contains('active');
-    callPython('set_color_mode', side, isGrad ? 7 : 6);
+    callPythonConfirm('set_color_mode', rollbackTab, side, isGrad ? 7 : 6);
   } else if (tab === 'theme') {
     var active = document.querySelector('#' + side + '-themePanel .color-block.active');
-    callPython('set_color_mode', side, active ? parseInt(active.dataset.theme) : 1);
+    callPythonConfirm('set_color_mode', rollbackTab, side, active ? parseInt(active.dataset.theme) : 1);
   }
 }
 function selectTheme(el, side, id) {
-  addLog('selectTheme: side=' + side + ' id=' + id, 'evt');
+  addLog('selectTheme: side=' + side + ' id=' + id, 'evt', side);
+  var prevActive = document.querySelector('#' + side + '-themePanel .color-block.active');
+  var oldId = prevActive ? parseInt(prevActive.dataset.theme) : 1;
   document.querySelectorAll('#' + side + '-themePanel .color-block').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
-  callPython('set_color_mode', side, id);
+  callPythonConfirm('set_color_mode', function(){
+    document.querySelectorAll('#' + side + '-themePanel .color-block').forEach(function(b){b.classList.remove('active')});
+    if (prevActive) prevActive.classList.add('active');
+  }, side, id);
 }
 function switchSubTab(side, tab) {
+  var oldTab = document.getElementById(side + '-subSolid').classList.contains('active') ? 'solid' : 'gradient';
   document.getElementById(side + '-subSolid').classList.toggle('active', tab === 'solid');
   document.getElementById(side + '-subGrad').classList.toggle('active', tab === 'gradient');
   document.getElementById(side + '-solidPanel').style.display = tab === 'solid' ? '' : 'none';
   document.getElementById(side + '-gradPanel').style.display = tab === 'gradient' ? '' : 'none';
-  /* 切子标签时只发 color_mode，颜色参数由设备端已存数据自动应用 */
-  callPython('set_color_mode', side, tab === 'solid' ? 6 : 7);
+  var rollbackSubTab = function() {
+    document.getElementById(side + '-subSolid').classList.toggle('active', oldTab === 'solid');
+    document.getElementById(side + '-subGrad').classList.toggle('active', oldTab === 'gradient');
+    document.getElementById(side + '-solidPanel').style.display = oldTab === 'solid' ? '' : 'none';
+    document.getElementById(side + '-gradPanel').style.display = oldTab === 'gradient' ? '' : 'none';
+  };
+  callPythonConfirm('set_color_mode', rollbackSubTab, side, tab === 'solid' ? 6 : 7);
+  // 切换到渐变色标签时绘制色盘
+  if (tab === 'gradient') {
+    setTimeout(function() {
+      drawHsvPalette(side);
+      updateHandlePosition(side);
+      updateGradPreview(side);
+    }, 50);
+  }
+  if (tab === 'solid') {
+    setTimeout(function() {
+      drawSolidPalette(side);
+      updateSolidHandlePosition(side);
+      updateSolidPreview(side);
+    }, 50);
+  }
 }
 function sendSolidColor(side) {
-  var hex = document.getElementById(side + '-colorPicker').value;
-  document.getElementById(side + '-colorHex').textContent = hex.toUpperCase();
-  var c = hexToRgb(hex);
-  callPython('set_custom_color', side, c.r, c.g, c.b);
+  sendSolidColorFromPalette(side);
 }
 function sendGradColor(side) {
-  var s = hexToRgb(document.getElementById(side + '-gradStart').value);
-  var e = hexToRgb(document.getElementById(side + '-gradEnd').value);
-  document.getElementById(side + '-gradPreview').style.background =
-    'linear-gradient(to right,' + document.getElementById(side + '-gradStart').value + ',' + document.getElementById(side + '-gradEnd').value + ')';
-  callPython('set_gradient_color', side, s.r, s.g, s.b, e.r, e.g, e.b);
+  // 使用 HSV 色盘的颜色值
+  sendGradColorFromPalette(side);
 }
 function selectMode(el, side, mode) {
+  var prevActive = document.querySelector('[data-side="' + side + '"][data-mode].active');
+  var oldMode = prevActive ? parseInt(prevActive.dataset.mode) : 0;
   document.querySelectorAll('[data-side="' + side + '"][data-mode]').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
-  callPython('set_run_mode', side, mode);
   document.getElementById(side + '-dirCard').style.display = mode === 2 ? '' : 'none';
   document.getElementById(side + '-raceCard').style.display = mode === 3 ? '' : 'none';
+  callPythonConfirm('set_run_mode', function(){
+    document.querySelectorAll('[data-side="' + side + '"][data-mode]').forEach(function(b){b.classList.remove('active')});
+    if (prevActive) prevActive.classList.add('active');
+    document.getElementById(side + '-dirCard').style.display = oldMode === 2 ? '' : 'none';
+    document.getElementById(side + '-raceCard').style.display = oldMode === 3 ? '' : 'none';
+  }, side, mode);
 }
 function selectDir(el, side, dir) {
+  var prevActive = document.querySelector('[data-side="' + side + '"][data-dir].active');
   document.querySelectorAll('[data-side="' + side + '"][data-dir]').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
-  callPython('set_pickup_dir', side, dir);
+  callPythonConfirm('set_pickup_dir', function(){
+    document.querySelectorAll('[data-side="' + side + '"][data-dir]').forEach(function(b){b.classList.remove('active')});
+    if (prevActive) prevActive.classList.add('active');
+  }, side, dir);
 }
 function selectFlicker(el, side, freq) {
+  var prevActive = document.querySelector('[data-side="' + side + '"][data-flicker].active');
   document.querySelectorAll('[data-side="' + side + '"][data-flicker]').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
-  callPython('set_flicker_freq', side, freq);
+  callPythonConfirm('set_flicker_freq', function(){
+    document.querySelectorAll('[data-side="' + side + '"][data-flicker]').forEach(function(b){b.classList.remove('active')});
+    if (prevActive) prevActive.classList.add('active');
+  }, side, freq);
 }
 function toggleRace(side) {
   var el = document.getElementById(side + '-race');
-  var on = !el.classList.contains('on');
+  var oldState = el.classList.contains('on');
+  var on = !oldState;
   setToggle(side + '-race', on);
-  callPython('set_race_mode', side, on ? 1 : 0);
+  callPythonConfirm('set_race_mode',
+    function(){ setToggle(side + '-race', oldState); },
+    side, on ? 1 : 0);
 }
 function selectBrightMode(el, side, mode) {
+  var prevActive = document.querySelector('[data-side="' + side + '"][data-bright].active');
   document.querySelectorAll('[data-side="' + side + '"][data-bright]').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
-  callPython('set_auto_brightness', side, mode);
+  callPythonConfirm('set_auto_brightness', function(){
+    document.querySelectorAll('[data-side="' + side + '"][data-bright]').forEach(function(b){b.classList.remove('active')});
+    if (prevActive) prevActive.classList.add('active');
+  }, side, mode);
 }
 function previewBright(side) {
   document.getElementById(side + '-brightVal').textContent = document.getElementById(side + '-bright').value + '%';
 }
 function sendBright(side) {
-  callPython('set_brightness', side, parseInt(document.getElementById(side + '-bright').value));
+  var oldVal = parseInt(document.getElementById(side + '-brightVal').textContent);
+  var newVal = parseInt(document.getElementById(side + '-bright').value);
+  callPythonConfirm('set_brightness', function(){
+    document.getElementById(side + '-bright').value = oldVal;
+    document.getElementById(side + '-brightVal').textContent = oldVal + '%';
+    document.getElementById(side + '-slide-fill').style.height = oldVal + '%';
+    document.getElementById(side + '-slide-val').textContent = oldVal + '%';
+  }, side, newVal);
 }
 function toggleVBtn(side) {
   var el = document.getElementById(side + '-vbtn');
-  callPython('set_virtual_button', side, el.classList.contains('on') ? 0 : 1);
+  var oldState = el.classList.contains('on');
+  setToggle(side + '-vbtn', !oldState);
+  callPythonConfirm('set_virtual_button',
+    function(){ setToggle(side + '-vbtn', oldState); },
+    side, oldState ? 0 : 1);
 }
 function toggleSync(side) {
   var el = document.getElementById(side + '-sync');
   var on = !el.classList.contains('on');
   setToggle(side + '-sync', on);
   callPython('set_sync', side, on ? 1 : 0);
-  addLog((side === 'L' ? '左灯' : '右灯') + ' 同步: ' + (on ? '开' : '关'), 'evt');
+  addLog((side === 'L' ? '左灯' : '右灯') + ' 同步: ' + (on ? '开' : '关'), 'evt', side);
   /* Sync is one-directional: only one side can be master at a time.
    * Turning ON one side turns OFF the other to prevent bidirectional relay. */
   if (on) {
     var other = (side === 'L' ? 'R' : 'L');
     setToggle(other + '-sync', false);
     callPython('set_sync', other, 0);
-    addLog((other === 'L' ? '左灯' : '右灯') + ' 同步: 关 (互斥)', 'evt');
+    addLog((other === 'L' ? '左灯' : '右灯') + ' 同步: 关 (互斥)', 'evt', other);
   }
 }
 
 // === 事件日志 ===
 function onDeviceEvent(side, name, val) {
-  addLog((side === 'L' ? '左灯' : '右灯') + ' ' + name + ' val=' + val, 'evt');
+  addLog((side === 'L' ? '左灯' : '右灯') + ' ' + name + ' val=' + val, 'evt', side);
   if (name === 'SlideUp' || name === 'SlideDn') {
     var fill = document.getElementById(side + '-slide-fill');
     var valEl = document.getElementById(side + '-slide-val');
@@ -528,22 +685,298 @@ function onDeviceEvent(side, name, val) {
     var tabTheme = document.getElementById(side + '-tabTheme');
     var isTheme = tabTheme.classList.contains('active');
     switchTab(side, isTheme ? 'custom' : 'theme');
-    addLog((side === 'L' ? '左灯' : '右灯') + ' 双击切换: ' + (isTheme ? '自定义' : '主题'), 'evt');
+    addLog((side === 'L' ? '左灯' : '右灯') + ' 双击切换: ' + (isTheme ? '自定义' : '主题'), 'evt', side);
   }
 }
-function addLog(msg, cls) {
-  var area = document.getElementById('logArea');
+function addLog(msg, cls, side) {
+  var areaId = (side === 'L') ? 'logAreaL' : (side === 'R') ? 'logAreaR' : null;
+  var targets = areaId ? [document.getElementById(areaId)] : [document.getElementById('logAreaL'), document.getElementById('logAreaR')];
   var t = new Date();
   var ts = t.getHours().toString().padStart(2,'0') + ':' + t.getMinutes().toString().padStart(2,'0') + ':' + t.getSeconds().toString().padStart(2,'0');
-  var entry = document.createElement('div');
-  entry.className = 'log-entry';
-  entry.innerHTML = '<span class="time">' + ts + '</span><span class="' + (cls||'') + '">' + msg + '</span>';
-  area.appendChild(entry);
-  area.scrollTop = area.scrollHeight;
-  while (area.children.length > 100) area.removeChild(area.firstChild);
+  targets.forEach(function(area) {
+    if (!area) return;
+    var entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.innerHTML = '<span class="time">' + ts + '</span><span class="' + (cls||'') + '">' + msg + '</span>';
+    area.appendChild(entry);
+    area.scrollTop = area.scrollHeight;
+    while (area.children.length > 100) area.removeChild(area.firstChild);
+  });
+}
+function copyLog(id) {
+  var area = document.getElementById(id);
+  if (!area) return;
+  var text = area.innerText;
+  if (!text) return;
+  navigator.clipboard.writeText(text).then(function() {
+    showToast('已复制');
+  }, function() {
+    showToast('复制失败');
+  });
 }
 
 window.addEventListener('pywebviewready', function() { addLog('模拟器就绪', 'evt'); });
+
+// === HSV 色盘 ===
+var gradState = {
+  L: { startPos: {x: 0.2, y: 0.5}, endPos: {x: 0.8, y: 0.5}, dragging: null },
+  R: { startPos: {x: 0.2, y: 0.5}, endPos: {x: 0.8, y: 0.5}, dragging: null }
+};
+var solidState = {
+  L: { pos: {x: 0.0, y: 0.5}, dragging: false },
+  R: { pos: {x: 0.0, y: 0.5}, dragging: false }
+};
+
+function hsvToRgb(h, s, v) {
+  var r, g, b;
+  var i = Math.floor(h * 6);
+  var f = h * 6 - i;
+  var p = v * (1 - s);
+  var q = v * (1 - f * s);
+  var t = v * (1 - (1 - f) * s);
+  switch (i % 6) {
+    case 0: r = v; g = t; b = p; break;
+    case 1: r = q; g = v; b = p; break;
+    case 2: r = p; g = v; b = t; break;
+    case 3: r = p; g = q; b = v; break;
+    case 4: r = t; g = p; b = v; break;
+    case 5: r = v; g = p; b = q; break;
+  }
+  return {r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255)};
+}
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  var max = Math.max(r, g, b), min = Math.min(r, g, b);
+  var h, s, v = max;
+  var d = max - min;
+  s = max === 0 ? 0 : d / max;
+  if (d === 0) { h = 0; }
+  else {
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return {h: h, s: s, v: v};
+}
+
+function drawHsvPalette(side) {
+  var canvas = document.getElementById(side + '-hsvCanvas');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  // 使用父元素的 CSS 尺寸
+  var parent = canvas.parentElement;
+  var w = parent.offsetWidth;
+  var h = parent.offsetHeight;
+  if (w <= 0 || h <= 0) return;
+  canvas.width = w;
+  canvas.height = h;
+  // 绘制 HSV 色盘
+  for (var x = 0; x < w; x++) {
+    var hue = x / w;
+    for (var y = 0; y < h; y++) {
+      var sat = 1 - y / h;
+      var rgb = hsvToRgb(hue, sat, 1);
+      ctx.fillStyle = 'rgb(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ')';
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
+function updateHandlePosition(side) {
+  var state = gradState[side];
+  var palette = document.getElementById(side + '-hsvPalette');
+  if (!palette) return;
+  var w = palette.offsetWidth;
+  var h = palette.offsetHeight;
+  var startHandle = document.getElementById(side + '-handleStart');
+  var endHandle = document.getElementById(side + '-handleEnd');
+  if (startHandle) {
+    startHandle.style.left = (state.startPos.x * w) + 'px';
+    startHandle.style.top = (state.startPos.y * h) + 'px';
+  }
+  if (endHandle) {
+    endHandle.style.left = (state.endPos.x * w) + 'px';
+    endHandle.style.top = (state.endPos.y * h) + 'px';
+  }
+}
+
+function getColorFromPos(pos) {
+  var hue = pos.x;
+  var sat = 1 - pos.y;
+  return hsvToRgb(hue, sat, 1);
+}
+
+function updateGradPreview(side) {
+  var state = gradState[side];
+  var startRgb = getColorFromPos(state.startPos);
+  var endRgb = getColorFromPos(state.endPos);
+  var preview = document.getElementById(side + '-gradPreview');
+  if (preview) {
+    preview.style.background = 'linear-gradient(to right, rgb(' + startRgb.r + ',' + startRgb.g + ',' + startRgb.b + '), rgb(' + endRgb.r + ',' + endRgb.g + ',' + endRgb.b + '))';
+  }
+  var startHex = document.getElementById(side + '-gradStartHex');
+  var endHex = document.getElementById(side + '-gradEndHex');
+  if (startHex) startHex.textContent = rgbToHex(startRgb.r, startRgb.g, startRgb.b).toUpperCase();
+  if (endHex) endHex.textContent = rgbToHex(endRgb.r, endRgb.g, endRgb.b).toUpperCase();
+}
+
+function sendGradColorFromPalette(side) {
+  var state = gradState[side];
+  var startRgb = getColorFromPos(state.startPos);
+  var endRgb = getColorFromPos(state.endPos);
+  callPythonConfirm('set_gradient_color', null, side, startRgb.r, startRgb.g, startRgb.b, endRgb.r, endRgb.g, endRgb.b);
+}
+
+function initHsvPaletteEvents(side) {
+  var palette = document.getElementById(side + '-hsvPalette');
+  if (!palette) return;
+  palette.addEventListener('mousedown', function(e) {
+    var rect = palette.getBoundingClientRect();
+    var x = (e.clientX - rect.left) / rect.width;
+    var y = (e.clientY - rect.top) / rect.height;
+    var state = gradState[side];
+    var startDist = Math.hypot(x - state.startPos.x, y - state.startPos.y);
+    var endDist = Math.hypot(x - state.endPos.x, y - state.endPos.y);
+    if (startDist < endDist) {
+      state.dragging = 'start';
+      state.startPos = {x: x, y: y};
+    } else {
+      state.dragging = 'end';
+      state.endPos = {x: x, y: y};
+    }
+    updateHandlePosition(side);
+    updateGradPreview(side);
+  });
+  document.addEventListener('mousemove', function(e) {
+    var state = gradState[side];
+    if (!state.dragging) return;
+    var rect = palette.getBoundingClientRect();
+    var x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    var y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    if (state.dragging === 'start') {
+      state.startPos = {x: x, y: y};
+    } else {
+      state.endPos = {x: x, y: y};
+    }
+    updateHandlePosition(side);
+    updateGradPreview(side);
+  });
+  document.addEventListener('mouseup', function() {
+    if (gradState[side].dragging) {
+      sendGradColorFromPalette(side);
+      gradState[side].dragging = null;
+    }
+  });
+}
+
+// === 单色 HSV 色盘 ===
+function drawSolidPalette(side) {
+  var canvas = document.getElementById(side + '-solidCanvas');
+  if (!canvas) return;
+  var ctx = canvas.getContext('2d');
+  var parent = canvas.parentElement;
+  var w = parent.offsetWidth;
+  var h = parent.offsetHeight;
+  if (w <= 0 || h <= 0) return;
+  canvas.width = w;
+  canvas.height = h;
+  for (var x = 0; x < w; x++) {
+    var hue = x / w;
+    for (var y = 0; y < h; y++) {
+      var sat = 1 - y / h;
+      var rgb = hsvToRgb(hue, sat, 1);
+      ctx.fillStyle = 'rgb(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ')';
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+function updateSolidHandlePosition(side) {
+  var state = solidState[side];
+  var palette = document.getElementById(side + '-solidPalette');
+  if (!palette) return;
+  var w = palette.offsetWidth;
+  var h = palette.offsetHeight;
+  var handle = document.getElementById(side + '-solidHandle');
+  if (handle) {
+    handle.style.left = (state.pos.x * w) + 'px';
+    handle.style.top = (state.pos.y * h) + 'px';
+  }
+}
+function updateSolidPreview(side) {
+  var state = solidState[side];
+  var rgb = getColorFromPos(state.pos);
+  var hex = rgbToHex(rgb.r, rgb.g, rgb.b);
+  var preview = document.getElementById(side + '-solidPreview');
+  if (preview) preview.style.background = hex;
+  var hexEl = document.getElementById(side + '-solidHex');
+  if (hexEl) hexEl.textContent = hex.toUpperCase();
+}
+function sendSolidColorFromPalette(side) {
+  var state = solidState[side];
+  var rgb = getColorFromPos(state.pos);
+  callPythonConfirm('set_custom_color', null, side, rgb.r, rgb.g, rgb.b);
+}
+function initSolidHsvPaletteEvents(side) {
+  var palette = document.getElementById(side + '-solidPalette');
+  if (!palette) return;
+  palette.addEventListener('mousedown', function(e) {
+    var rect = palette.getBoundingClientRect();
+    var x = (e.clientX - rect.left) / rect.width;
+    var y = (e.clientY - rect.top) / rect.height;
+    solidState[side].pos = {x: x, y: y};
+    solidState[side].dragging = true;
+    updateSolidHandlePosition(side);
+    updateSolidPreview(side);
+  });
+  document.addEventListener('mousemove', function(e) {
+    if (!solidState[side].dragging) return;
+    var rect = palette.getBoundingClientRect();
+    var x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    var y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    solidState[side].pos = {x: x, y: y};
+    updateSolidHandlePosition(side);
+    updateSolidPreview(side);
+  });
+  document.addEventListener('mouseup', function() {
+    if (solidState[side].dragging) {
+      sendSolidColorFromPalette(side);
+      solidState[side].dragging = false;
+    }
+  });
+}
+
+// 初始化 HSV 色盘事件监听
+window.addEventListener('pywebviewready', function() {
+  initHsvPaletteEvents('L');
+  initHsvPaletteEvents('R');
+  initSolidHsvPaletteEvents('L');
+  initSolidHsvPaletteEvents('R');
+});
+
+// 窗口大小改变时重绘色盘
+window.addEventListener('resize', function() {
+  var gradPanelL = document.getElementById('L-gradPanel');
+  var gradPanelR = document.getElementById('R-gradPanel');
+  var solidPanelL = document.getElementById('L-solidPanel');
+  var solidPanelR = document.getElementById('R-solidPanel');
+  if (gradPanelL && gradPanelL.style.display !== 'none') {
+    drawHsvPalette('L');
+  }
+  if (gradPanelR && gradPanelR.style.display !== 'none') {
+    drawHsvPalette('R');
+  }
+  if (solidPanelL && solidPanelL.style.display !== 'none') {
+    drawSolidPalette('L');
+    updateSolidHandlePosition('L');
+  }
+  if (solidPanelR && solidPanelR.style.display !== 'none') {
+    drawSolidPalette('R');
+    updateSolidHandlePosition('R');
+  }
+});
 </script>
 </body>
 </html>
