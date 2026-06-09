@@ -15,6 +15,11 @@
 #ifndef __CONFIG_H
 #define __CONFIG_H
 
+/* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
+#ifndef BYD_FIRMWARE_VERSION
+#define BYD_FIRMWARE_VERSION                "1.6.3.20260609"
+#endif
+
 #define CHIP_ID								ID_CH584  /* 目标芯片型号，与CH585SFR.h寄存器定义兼容 */
 
 #ifdef CH58xBLE_ROM
