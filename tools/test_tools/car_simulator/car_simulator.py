@@ -41,8 +41,8 @@ CHAR_AUTO_BRIGHT  = mg1_char(0x0013)
 CHAR_MANUAL_BRIGHT= mg1_char(0x0014)
 CHAR_SLEEP_SWITCH = mg1_char(0x0017)
 CHAR_STATE2_SYNC  = mg1_char(0x0018)
-CHAR_RACE_MODE    = mg1_char(0x0199)
-CHAR_FLICKER_FREQ = mg1_char(0x01AA)
+CHAR_RACE_MODE    = mg1_char(0x0019)   # 协议: 00000019-427D-EE7D-6974-7DC1FA381C06
+CHAR_FLICKER_FREQ = mg1_char(0x001A)   # 协议: 0000001A-427D-EE7D-6974-7DC1FA381C06
 CHAR_CUSTOM_NAME  = mg1_char(0x000D)   # 自定义名称 (72B)
 
 # JSON 描述符通道（Read 返回 JSON，含 values 字段）
@@ -53,6 +53,8 @@ JSON_COLOR_MODE   = mg1_char(0x1011)   # CHAR10: color_mode JSON
 JSON_COLOR_HEX    = mg1_char(0x1012)   # CHAR12: color_hex JSON
 JSON_AUTO_BRIGHT  = mg1_char(0x1013)   # CHAR14: auto_bright_switch JSON
 JSON_MANUAL_BRIGHT= mg1_char(0x1014)   # CHAR16: manual_bright_val JSON
+JSON_RACE_MODE    = mg1_char(0x1019)   # Race Mode JSON
+JSON_FLICKER_FREQ = mg1_char(0x101A)   # Flicker Frequency JSON
 
 # JSON 通道列表（连接后主动读取，用于初始状态同步）
 JSON_PARAM_CHANNELS = [
@@ -63,6 +65,8 @@ JSON_PARAM_CHANNELS = [
     (JSON_COLOR_HEX, "color_hex"),
     (JSON_AUTO_BRIGHT, "auto_bright_switch"),
     (JSON_MANUAL_BRIGHT, "manual_bright_val"),
+    (JSON_RACE_MODE, "race_mode"),
+    (JSON_FLICKER_FREQ, "flicker_freq"),
 ]
 
 # 参数通道UUID列表（用于订阅notify）
@@ -233,6 +237,10 @@ class DeviceConn:
                 self._confirm_events.pop(param_name, None)
                 try: ce_entry["event"].set()
                 except: pass
+            # 有 pending confirm 时，echo 不推送到 onStateSync（防回弹）
+            # 匹配的 echo：confirm 已消费，UI 由 confirm 回调处理
+            # 不匹配的 echo：旧操作的残留，跳过
+            return
         # Skip onStateSync if this param was rolled back (prevent bounce)
         if self._suppress_next_sync.pop(param_name, False):
             return
@@ -374,18 +382,16 @@ class DeviceConn:
         self._notify("onDeviceEvent", self.side, msg, "")
 
     async def _read_initial_state(self, client):
-        """连接后主动读取 JSON 通道获取设备初始状态，更新 UI。"""
+        """连接后主动读取设备初始状态，更新 UI。"""
         state = {}
         for uuid, param_name in JSON_PARAM_CHANNELS:
             try:
                 data = await client.read_gatt_char(uuid)
                 json_str = data.decode('utf-8', errors='replace').strip('\x00')
                 self._log(f"[INIT] {param_name} JSON: {json_str}")
-                # 解析 JSON 提取 values 字段
                 try:
                     obj = json.loads(json_str)
                     values = obj.get("values", "")
-                    # 根据参数类型解析 values
                     if param_name == "sleep_switch":
                         state["sleep_switch"] = int(values) if values else 0
                     elif param_name == "run_mode":
@@ -395,7 +401,6 @@ class DeviceConn:
                     elif param_name == "color_mode":
                         state["color_mode"] = int(values) if values else 0
                     elif param_name == "color_hex":
-                        # 18字节hex string，解析为9字节RGB
                         if len(values) >= 18:
                             rgb9 = bytes.fromhex(values[:18])
                             state["custom_rgb"] = list(rgb9[0:3])
@@ -405,6 +410,10 @@ class DeviceConn:
                         state["auto_bright_switch"] = int(values) if values else 0
                     elif param_name == "manual_bright_val":
                         state["manual_bright_val"] = int(values) if values else 0
+                    elif param_name == "race_mode":
+                        state["race_mode"] = int(values) if values else 0
+                    elif param_name == "flicker_freq":
+                        state["flicker_freq"] = int(values) if values else 0
                 except json.JSONDecodeError as e:
                     self._log(f"[INIT] JSON parse failed for {param_name}: {e}")
             except Exception as e:
@@ -619,7 +628,7 @@ class Backend:
                                          matcher=lambda d, v=v: d[0] == v)
     def set_run_mode(self, side, m):
         dbg.info(f"set_run_mode({side}, {m})")
-        v = int(m) & 3
+        v = min(int(m) & 3, 2)
         return self._write_with_confirm(side, CHAR_RUN_MODE, bytes([v]), "run_mode",
                                          matcher=lambda d, v=v: d[0] == v)
     def set_pickup_dir(self, side, d):
@@ -838,8 +847,9 @@ def cli_main():
             elif cmd.startswith("mode "):
                 try:
                     v = int(cmd.split()[1])
-                    await conn.client.write_gatt_char(CHAR_RUN_MODE, bytes([v & 3]), response=True)
-                    print(f"  run_mode = {v & 3}")
+                    v = min(v & 3, 2)
+                    await conn.client.write_gatt_char(CHAR_RUN_MODE, bytes([v]), response=True)
+                    print(f"  run_mode = {v}")
                 except Exception as e: print(f"  Error: {e}")
             elif cmd.startswith("color "):
                 try:

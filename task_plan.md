@@ -1,55 +1,37 @@
-# 任务计划：拾音自适应阈值优化
+# 任务计划：BYD 拾音氛围灯固件
 
-## 目标
+## 项目信息
+- 芯片：CH584F RISC-V（兼容CH585烧录，RV32IMC，120KB Flash，76KB RAM）
+- 固件版本：1.6.7.20260612
+- 当前分支：123（基于 main）
 
-优化 BYD 拾音氛围灯的音频响应效果，解决两个核心问题：
-1. **音量适应性差**：不同音量环境（安静 vs 嘈杂）效果差异大
-2. **响应不够灵敏**：音乐变化时灯效反应迟钝
+## 当前阶段
+固件功能开发完成，进入测试验证和优化阶段。
 
-**约束**：保持灯珠数量变化的视觉逻辑不变，仅优化信号处理链路。
+## 待办
+- [ ] **滑动事件发送频率限制**：100ms 内只发一次 SLIDE 通知，防止 BLE 栈溢出断连
+- [ ] **BLE 空闲断连验证**：HAL_LED_POLLING_VALUE=60ms 后是否稳定，需长时间测试
+- [ ] **竞速模式灯效硬件验证**：中心扩散脉冲 + 亚像素插值效果确认
 
-## 设计文档
+## 已知问题
+| 问题 | 根因 | 影响 | 规避方案 |
+|------|------|------|---------|
+| SG3259M 自动校准假按 | 芯片固有行为，松手后~800ms产生假INT，持续数秒，每~250ms不同键值 | 无法软件完全区分校准假按和真实按压 | 芯片限制 |
+| BLE 快速写入 notify timeout | BLE 射频层丢包（设备日志确认未收到写入） | 模拟器快速切换主题/灯效时部分写入失败 | 模拟器已加 500ms 超时 + 3 次重试 + 200ms 限速 |
+| BLE 链路快速操作断连 | BLE 射频层在高频双向通信下过载（reason=0x28 supervision timeout） | 极快速操作时 BLE 链路断开 | 设备端无法控制 |
 
-`docs/superpowers/specs/2026-06-06-mic-adaptive-threshold-design.md`
+## 关键决策记录
+| 决策 | 理由 |
+|------|------|
+| AES-256-GCM 替代 AES-128-ECB | 车机协议要求，`BYD_TOUCH_AES_GCM_ENABLE` 宏切换 |
+| ECC 热路径全部 .highcode | ECDH 从~2s降到~438ms，ECDSA缓存~130ms |
+| ECDSA 预计算缓存 + 三重触发 | 签名耗时从~10s降到~130ms，HANDSHAKE/DISCONNECT/CRC_CHECK 三重恢复 |
+| BLE参数扩容 | BLE_MEMHEAP_SIZE 6KB→15KB, BLE_BUFF_NUM 5→16, BLE_TX_NUM_EVENT 1→10 |
+| State2 冷却合并 | 快速操作时合并发送，减少 BLE 流量，间隔 500ms→1000ms |
+| State2 立即发送 | STATE2_DEFERRED_SYNC_DELAY_MS=0, STATE2_MIN_INTERVAL_MS=0，取消冷却和合并 |
+| 滑动触摸方案B v4 | 半步精度 + 5%步进 + 稳定性防抖 + 位移阈值，6状态机（含ST_DEBOUNCE2双击消抖） |
+| 5050/4020 双封装支持 | `BYD_RGB_LED_TYPE` 宏切换，CONFIG.h 含时序参数 |
+| DataFlash v0x03 | 新增 custom_name[72] 字段，v0x01/v0x02 自动迁移到 v0x03 |
 
-## 阶段
-
-### 阶段 1：CONFIG.h 参数配置 ✅
-- [x] 添加 `BYD_MIC_NOISE_GUARD_BAND` 宏（底噪保护带，默认 50）
-- [x] 添加 `BYD_MIC_MIN_DYNAMIC_RANGE` 宏（最小动态范围，默认 500）
-
-### 阶段 2：LED.c 底噪估计器实现 ✅
-- [x] 添加 `g_noise_floor` 全局变量
-- [x] 实现 `update_noise_floor()` 函数
-- [x] 标记 `.highcode` 属性
-
-### 阶段 3：LED.c 自适应映射实现 ✅
-- [x] 实现 `adaptive_map()` 函数
-- [x] 标记 `.highcode` 属性
-
-### 阶段 4：整合到现有链路 ✅
-- [x] 修改 `adc_val_to_rgb_mode()` 调用新函数
-- [x] 保留原有 EMA 平滑 + Attack/Release 包络
-- [x] 删除硬阈值映射代码
-
-### 阶段 5：编译验证
-- [x] CLI 编译通过（需要 MRS IDE 环境，工具链不在 PATH）
-- [ ] RAM 占用检查（新增 2 字节）
-- [ ] 功能测试
-
-## 修改文件清单
-
-| 文件 | 修改内容 |
-|------|----------|
-| `HAL/include/CONFIG.h` | 新增 2 个配置宏 |
-| `HAL/Touch_Key/LED.c` | 新增 2 个函数，修改 1 个函数 |
-
-## 验证方法
-
-1. **编译验证**：`cd obj && make clean && make -j$(nproc) all`
-2. **RAM 检查**：检查 `.map` 文件确认新增 2 字节
-3. **功能测试**：
-   - 安静环境：灯珠应熄灭（归零）
-   - 小音量音乐：灯珠响应应随音量变化
-   - 大音量音乐：灯珠数量应正确映射
-   - 车速变化：底噪估计应自适应调整
+## 活跃任务
+（无活跃任务时为空）

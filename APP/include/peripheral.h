@@ -33,7 +33,6 @@ extern "C"
 #define TOUCH_CRYPTO_HANDSHAKE_EVT                        0x1000 /* Async crypto handshake (ECDH+ECDSA+HKDF, defer from GATT callback) */
 #define TOUCH_GCM_TEST_EVT                                0x2000 /* GCM test: auto-trigger 3 encrypted slide events after handshake */
 #define STATE2_DEFERRED_SYNC_EVT                          0x4000 /* Deferred State2 sync notify: batch consecutive CHAR writes into single snapshot */
-#define CHAR_ECHO_DEFERRED_EVT                            0x0002 /* Deferred CHAR echo: send notify outside GATT callback to avoid blePending */
 #define ECC_PRECOMPUTE_EVT                                0x0010 /* ECC k*G precompute: async recompute after cache used/corrupted */
 #define ECC_CRC_CHECK_EVT                                 0x0020 /* ECC CRC check: periodic verify cache integrity every 1s */
 #define AUTH_RESP_RETRY_EVT                               0x8000 /* AUTH_RESP timeout retry: resend if AUTH_RESULT not received */

@@ -13,12 +13,11 @@
 #define OPCODE_LIGHT_ALL    0x0001              // 全量配置指令(大端)
 #define FRAME_TAIL          0x4E                // 帧尾 
 
-// 氛围灯模式（对应 Mode3）
+// 氛围灯模式（对应 Mode Select 特性，0-2）
 typedef enum {
     MODE_CONSTANT_ON = 0,// 常亮
     MODE_BREATH,        // 呼吸
     MODE_SOUND_PICKUP,  // 拾音
-    MODE_SPEED          // 竞速
 } AmbientLightMode;
 
 // 竞速灯效子模式（对应 flicker_freq 字段）
@@ -71,7 +70,7 @@ typedef struct {
     // 基础控制
     uint8_t sleep_switch;       // 0=休眠（关灯） 1=唤醒（亮灯）
     LightEffect color_mode;         // 颜色方式 1-7
-    AmbientLightMode run_mode;  // 运行模式 0-3
+    AmbientLightMode run_mode;  // 运行模式 0-2（竞速由 race_mode 独立控制）
     uint8_t light_dir;          // 光效方向(仅拾音) 0-3
 
     // 亮度控制

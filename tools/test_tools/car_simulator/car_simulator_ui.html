@@ -159,9 +159,8 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       <div class="btn active" data-side="L" data-mode="0" onclick="selectMode(this,'L',0)">常亮</div>
       <div class="btn" data-side="L" data-mode="1" onclick="selectMode(this,'L',1)">呼吸</div>
       <div class="btn" data-side="L" data-mode="2" onclick="selectMode(this,'L',2)">拾音</div>
-      <div class="btn" data-side="L" data-mode="3" onclick="selectMode(this,'L',3)">竞速</div>
     </div></div>
-    <div class="card" id="L-raceCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:6px">竞速灯效</div><div class="btn-group" style="margin-bottom:8px">
+    <div class="card" id="L-raceCard"><div style="font-size:11px;color:#666;margin-bottom:6px">竞速灯效</div><div class="btn-group" style="margin-bottom:8px">
       <div class="btn active" data-side="L" data-flicker="0" onclick="selectFlicker(this,'L',0)">慢速</div>
       <div class="btn" data-side="L" data-flicker="1" onclick="selectFlicker(this,'L',1)">中速</div>
       <div class="btn" data-side="L" data-flicker="2" onclick="selectFlicker(this,'L',2)">快速</div>
@@ -244,9 +243,8 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
       <div class="btn active" data-side="R" data-mode="0" onclick="selectMode(this,'R',0)">常亮</div>
       <div class="btn" data-side="R" data-mode="1" onclick="selectMode(this,'R',1)">呼吸</div>
       <div class="btn" data-side="R" data-mode="2" onclick="selectMode(this,'R',2)">拾音</div>
-      <div class="btn" data-side="R" data-mode="3" onclick="selectMode(this,'R',3)">竞速</div>
     </div></div>
-    <div class="card" id="R-raceCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:6px">竞速灯效</div><div class="btn-group" style="margin-bottom:8px">
+    <div class="card" id="R-raceCard"><div style="font-size:11px;color:#666;margin-bottom:6px">竞速灯效</div><div class="btn-group" style="margin-bottom:8px">
       <div class="btn active" data-side="R" data-flicker="0" onclick="selectFlicker(this,'R',0)">慢速</div>
       <div class="btn" data-side="R" data-flicker="1" onclick="selectFlicker(this,'R',1)">中速</div>
       <div class="btn" data-side="R" data-flicker="2" onclick="selectFlicker(this,'R',2)">快速</div>
@@ -418,7 +416,6 @@ function onStateSync(side, p) {
       b.classList.toggle('active', parseInt(b.dataset.mode) === p.run_mode);
     });
     document.getElementById(side + '-dirCard').style.display = p.run_mode === 2 ? '' : 'none';
-    document.getElementById(side + '-raceCard').style.display = p.run_mode === 3 ? '' : 'none';
   }
   if (p.light_dir !== undefined) {
     document.querySelectorAll('[data-side="' + side + '"][data-dir]').forEach(function(b) {
@@ -581,12 +578,10 @@ function selectMode(el, side, mode) {
   document.querySelectorAll('[data-side="' + side + '"][data-mode]').forEach(function(b){b.classList.remove('active')});
   el.classList.add('active');
   document.getElementById(side + '-dirCard').style.display = mode === 2 ? '' : 'none';
-  document.getElementById(side + '-raceCard').style.display = mode === 3 ? '' : 'none';
   callPythonConfirm('set_run_mode', function(){
     document.querySelectorAll('[data-side="' + side + '"][data-mode]').forEach(function(b){b.classList.remove('active')});
     if (prevActive) prevActive.classList.add('active');
     document.getElementById(side + '-dirCard').style.display = oldMode === 2 ? '' : 'none';
-    document.getElementById(side + '-raceCard').style.display = oldMode === 3 ? '' : 'none';
   }, side, mode);
 }
 function selectDir(el, side, dir) {
@@ -692,7 +687,7 @@ function addLog(msg, cls, side) {
   var areaId = (side === 'L') ? 'logAreaL' : (side === 'R') ? 'logAreaR' : null;
   var targets = areaId ? [document.getElementById(areaId)] : [document.getElementById('logAreaL'), document.getElementById('logAreaR')];
   var t = new Date();
-  var ts = t.getHours().toString().padStart(2,'0') + ':' + t.getMinutes().toString().padStart(2,'0') + ':' + t.getSeconds().toString().padStart(2,'0');
+  var ts = t.getHours().toString().padStart(2,'0') + ':' + t.getMinutes().toString().padStart(2,'0') + ':' + t.getSeconds().toString().padStart(2,'0') + '.' + t.getMilliseconds().toString().padStart(3,'0');
   targets.forEach(function(area) {
     if (!area) return;
     var entry = document.createElement('div');

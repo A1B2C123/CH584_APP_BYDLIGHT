@@ -41,8 +41,10 @@ extern "C" {
 #define MODESTATE1_CHAR2_UUID    0x1017
 #define MODESTATE1_CHAR3_UUID    0x0018
 #define MODESTATE1_CHAR4_UUID    0x1018
-#define MODESTATE1_CHAR5_UUID    0x0199   // Race Mode
-#define MODESTATE1_CHAR6_UUID    0x01AA   // Flicker Frequency
+#define MODESTATE1_CHAR5_UUID    0x0019   // Race Mode (协议: 00000019-427D-...)
+#define MODESTATE1_CHAR6_UUID    0x001A   // Flicker Frequency (协议: 0000001A-427D-...)
+#define MODESTATE1_CHAR7_UUID    0x1019   // Race Mode JSON Description
+#define MODESTATE1_CHAR8_UUID    0x101A   // Flicker Frequency JSON Description
 
 // Simple Keys Profile Services bit fields
 #define MODESTATE1_SERVICE       0x00000001

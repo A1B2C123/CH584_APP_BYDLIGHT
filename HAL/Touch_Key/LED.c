@@ -397,6 +397,14 @@ void Setting_25Group_RGB(void)  //RGB
         if(val == 0 && b > 0 && bright_val > 0) val = 1;
         g_ws2812_tx_rgb[ii][2] = val;
     }
+    if (0)  // Replace 0 with your condition
+    {
+        /* 第一个灯珠始终不亮 */
+        g_ws2812_tx_rgb[0][0] = 0;
+        g_ws2812_tx_rgb[0][1] = 0;
+        g_ws2812_tx_rgb[0][2] = 0;
+    }
+
 
     /* Borrowed stable strategy: do not disable IRQ during RGB update. */
     for(uint8_t pass = 0; pass < WS2812_TX_FRAME_REPEAT; pass++)
@@ -926,13 +934,11 @@ static void update_noise_floor(uint16_t raw)
 __attribute__((section(".highcode")))
 static uint8_t adaptive_map(uint16_t raw)
 {
-    /* 1. 减去底噪 */
-    uint16_t above_noise = (raw > g_noise_floor) ? (raw - g_noise_floor) : 0;
+    /* 1. 减去底噪（使用增益前的固定底噪，避免增益后底噪被放大导致动态范围压缩） */
+    uint16_t above_noise = (raw > AUDIO_ADC_BASELINE) ? (raw - AUDIO_ADC_BASELINE) : 0;
 
-    /* 2. 动态范围（底噪到最大值） */
-    uint16_t dynamic_max = AUDIO_ADC_MAX - g_noise_floor;
-    if (dynamic_max < (uint16_t)BYD_MIC_MIN_DYNAMIC_RANGE)
-        dynamic_max = (uint16_t)BYD_MIC_MIN_DYNAMIC_RANGE;
+    /* 2. 动态范围（固定底噪到最大值） */
+    uint16_t dynamic_max = AUDIO_ADC_MAX - AUDIO_ADC_BASELINE;
 
     /* 3. 归一化到 0-255 */
     uint16_t normalized = (uint16_t)((uint32_t)above_noise * 255u / dynamic_max);

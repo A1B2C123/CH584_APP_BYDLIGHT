@@ -57,13 +57,21 @@ const uint8_t MODESTATE1char3UUID[ATT_UUID_SIZE] = {
 const uint8_t MODESTATE1char4UUID[ATT_UUID_SIZE] = {
       0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x18,0x10,0x00,0x00 };
 
-// Characteristic 5 UUID: Race Mode (0x0199)
+// Characteristic 5 UUID: Race Mode (0x0019) — 协议: 00000019-427D-EE7D-6974-7DC1FA381C06
 const uint8_t MODESTATE1char5UUID[ATT_UUID_SIZE] = {
-      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x99,0x01,0x00,0x00 };
+      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x19,0x00,0x00,0x00 };
 
-// Characteristic 6 UUID: Flicker Frequency (0x01AA)
+// Characteristic 6 UUID: Flicker Frequency (0x001A) — 协议: 0000001A-427D-EE7D-6974-7DC1FA381C06
 const uint8_t MODESTATE1char6UUID[ATT_UUID_SIZE] = {
-      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0xAA,0x01,0x00,0x00 };
+      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x1A,0x00,0x00,0x00 };
+
+// Characteristic 7 UUID: Race Mode JSON Description (0x1019)
+const uint8_t MODESTATE1char7UUID[ATT_UUID_SIZE] = {
+      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x19,0x10,0x00,0x00 };
+
+// Characteristic 8 UUID: Flicker Frequency JSON Description (0x101A)
+const uint8_t MODESTATE1char8UUID[ATT_UUID_SIZE] = {
+      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x1A,0x10,0x00,0x00 };
 
 /*********************************************************************
  * EXTERNAL VARIABLES
@@ -290,6 +298,34 @@ static gattAttribute_t MODESTATE1AttrTbl[] = {
         GATT_PERMIT_READ | GATT_PERMIT_WRITE,
         0,
         (uint8_t *)MODESTATE1Char6Config},
+
+    // Characteristic 7 Declaration (Race Mode JSON Description)
+    {
+        {ATT_BT_UUID_SIZE, characterUUID},
+        GATT_PERMIT_READ,
+        0,
+        &MODESTATE1Char6Props},  // reuse props
+
+    // Characteristic Value 7 (Race Mode JSON)
+    {
+        {ATT_UUID_SIZE, MODESTATE1char7UUID},
+        GATT_PERMIT_READ,
+        0,
+        NULL},  // dynamic JSON in ReadAttrCB
+
+    // Characteristic 8 Declaration (Flicker Frequency JSON Description)
+    {
+        {ATT_BT_UUID_SIZE, characterUUID},
+        GATT_PERMIT_READ,
+        0,
+        &MODESTATE1Char6Props},
+
+    // Characteristic Value 8 (Flicker Frequency JSON)
+    {
+        {ATT_UUID_SIZE, MODESTATE1char8UUID},
+        GATT_PERMIT_READ,
+        0,
+        NULL},  // dynamic JSON in ReadAttrCB
 };
 
 /*********************************************************************
@@ -919,6 +955,34 @@ static bStatus_t MODESTATE1_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAt
                     else
                         *pLen = maxLen;
                     tmos_memcpy(pValue, pAttr->pValue, *pLen);
+                    break;
+                }
+
+            case MODESTATE1_CHAR7_UUID:  // Race Mode JSON Description
+                {
+                    char jsonBuf[128];
+                    uint8_t curVal = MODESTATE1Char5[0] & 0x01;
+                    int jsonLen = snprintf(jsonBuf, sizeof(jsonBuf),
+                        "{\"name\":\"Race Mode\",\"format\":\"uint8\",\"values\":\"%u\"}", (unsigned)curVal);
+                    if(jsonLen > 0 && jsonLen <= maxLen)
+                    {
+                        *pLen = jsonLen;
+                        tmos_memcpy(pValue, jsonBuf, *pLen);
+                    }
+                    break;
+                }
+
+            case MODESTATE1_CHAR8_UUID:  // Flicker Frequency JSON Description
+                {
+                    char jsonBuf[128];
+                    uint8_t curVal = MODESTATE1Char6[0] & 0x03;
+                    int jsonLen = snprintf(jsonBuf, sizeof(jsonBuf),
+                        "{\"name\":\"Flicker Frequency\",\"format\":\"uint8\",\"min\":\"0\",\"max\":\"3\",\"values\":\"%u\"}", (unsigned)curVal);
+                    if(jsonLen > 0 && jsonLen <= maxLen)
+                    {
+                        *pLen = jsonLen;
+                        tmos_memcpy(pValue, jsonBuf, *pLen);
+                    }
                     break;
                 }
 

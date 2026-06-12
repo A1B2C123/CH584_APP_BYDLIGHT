@@ -190,18 +190,12 @@ void RGB_Effects_Update(void)
       return;
     }
 
-    // 亮度设置
-    if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_MANUAL)
-    {
-      RGB_Brightness = (float)frame.payload.manual_bright_val / 100.0f;
-    }
-    else if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_AUTO)
-    {
-    	RGB_Brightness = (float)frame.payload.auto_bright_val / 100.0f;
-    }
+    /* 亮度设置：设备端不区分自动/手动，统一使用 manual_bright_val
+     * 车机通过 CHAR15 (0x0014) 写入亮度值，直接应用 */
+    RGB_Brightness = (float)frame.payload.manual_bright_val / 100.0f;
 
     // 颜色选择 - 竞速模式跳过（颜色由速度效果函数硬编码）
-    if (frame.payload.run_mode != MODE_SPEED)
+    if (frame.payload.race_mode != RACE_MODE_ON)
     {
         if (frame.payload.color_mode >= LIGHT_EFFECT_SPORTS &&
             frame.payload.color_mode <= LIGHT_EFFECT_FANTASY)
@@ -239,8 +233,14 @@ void RGB_Effects_Update(void)
         }
     }
 
-    // 根据 Mode3 选择动态效果
-    switch (frame.payload.run_mode)
+    // 竞速模式由 race_mode 独立控制，优先级高于 run_mode
+    if (frame.payload.race_mode == RACE_MODE_ON)
+    {
+        uint8_t effect = frame.payload.flicker_freq;
+        if(effect > 3u) effect = 0u;
+        Effect_Speed_TriFlow(effect);
+    }
+    else switch (frame.payload.run_mode)
     {
 	    case MODE_CONSTANT_ON:
 	        /* Constant mode keeps the precomputed color result from color_mode stage:
@@ -274,14 +274,6 @@ void RGB_Effects_Update(void)
 	        {
 	        	Audio_light_side_To_middle();
 	        }
-	    }
-	        break;
-
-	    case MODE_SPEED:
-	    {
-	        uint8_t effect = frame.payload.flicker_freq;
-	        if(effect > 3u) effect = 0u;
-	        Effect_Speed_TriFlow(effect);
 	    }
 	        break;
 
@@ -403,7 +395,7 @@ void ModeControl_LoadState(void)
     {
         if(frame.payload.color_mode < LIGHT_EFFECT_SPORTS || frame.payload.color_mode > LIGHT_EFFECT_GRADIENT)
             frame.payload.color_mode = LIGHT_EFFECT_MONOCHROME;
-        if(frame.payload.run_mode > MODE_SPEED)
+        if(frame.payload.run_mode > MODE_SOUND_PICKUP)
             frame.payload.run_mode = MODE_CONSTANT_ON;
         if(frame.payload.light_dir > MODE_SOUND_PICKUP_4)
             frame.payload.light_dir = MODE_SOUND_PICKUP_1;
@@ -550,13 +542,11 @@ void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue)
     }
     else if (eventType == TOUCH_EVENT_LONG_PRESS)
     {
-        /* 长按：切换运行模式 常亮→呼吸→拾音→竞速→常亮 */
+        /* 长按：切换运行模式 常亮→呼吸→拾音→常亮 */
         if (frame.payload.run_mode == MODE_CONSTANT_ON)
             frame.payload.run_mode = MODE_BREATH;
         else if (frame.payload.run_mode == MODE_BREATH)
             frame.payload.run_mode = MODE_SOUND_PICKUP;
-        else if (frame.payload.run_mode == MODE_SOUND_PICKUP)
-            frame.payload.run_mode = MODE_SPEED;
         else
             frame.payload.run_mode = MODE_CONSTANT_ON;
         changed = 1;
@@ -584,11 +574,6 @@ void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue)
             else if(frame.payload.run_mode==MODE_BREATH)
             {
                 frame.payload.run_mode =MODE_SOUND_PICKUP;
-                changed = 1;
-            }
-            else if(frame.payload.run_mode==MODE_SOUND_PICKUP)
-            {
-                frame.payload.run_mode =MODE_SPEED;
                 changed = 1;
             }
             else

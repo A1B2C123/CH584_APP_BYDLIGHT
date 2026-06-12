@@ -15,10 +15,7 @@
 #ifndef __CONFIG_H
 #define __CONFIG_H
 
-/* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
-#ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.6.3.20260609"
-#endif
+
 
 #define CHIP_ID								ID_CH584  /* 目标芯片型号，与CH585SFR.h寄存器定义兼容 */
 
@@ -238,6 +235,21 @@ typedef  enum{
 #define CENTRAL_MAX_CONNECTION              3
 #endif
 
+
+
+/* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
+#ifndef BYD_FIRMWARE_VERSION
+#define BYD_FIRMWARE_VERSION                "1.6.7.20260612"
+#endif
+
+/* BYD pickup ambient light side (broadcast Model ID + Device Information):
+ * 0 = left:  Model ID 0x780B73, manufacturer UTF-8 "左拾音氛围灯"
+ * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
+ */
+#ifndef BYD_AMBIENT_RIGHT_SIDE
+#define BYD_AMBIENT_RIGHT_SIDE              1
+#endif
+
 /* ============================
  * External peripheral switches
  * ============================
@@ -363,13 +375,7 @@ typedef  enum{
 #define BYD_FEATURE_MIC_ENABLE              1
 #endif
 
-/* BYD pickup ambient light side (broadcast Model ID + Device Information):
- * 0 = left:  Model ID 0x780B73, manufacturer UTF-8 "左拾音氛围灯"
- * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
- */
-#ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              0
-#endif
+
 
 /* State2(0x0018) 同步通知开关：
  * 1: 开启连接后(flag=0x00)与参数变化(flag=0x01)主动全量同步通知
@@ -568,7 +574,7 @@ typedef  enum{
 #define BYD_MIC_ATTACK_STEP                 14
 #endif
 #ifndef BYD_MIC_RELEASE_STEP
-#define BYD_MIC_RELEASE_STEP                1
+#define BYD_MIC_RELEASE_STEP                7
 #endif
 
 /* 拾音调试日志开关：
