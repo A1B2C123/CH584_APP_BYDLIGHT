@@ -85,6 +85,89 @@ SYNC_PARAM_CHARS = [
 MODEL_NUMBER_UUID = "00002a24-0000-1000-8000-00805f9b34fb"
 FIRMWARE_REV_UUID = "00002a26-0000-1000-8000-00805f9b34fb"
 
+# Notify 日志增强：UUID → (短名, 服务名, 值格式化函数)
+RUN_MODE_NAMES = {0: "常亮", 1: "呼吸", 2: "拾音", 3: "速度", 4: "星光", 5: "单色", 6: "渐变色"}
+LIGHT_DIR_NAMES = {0: "底→顶", 1: "顶→底", 2: "中→两边", 3: "两边→中"}
+COLOR_MODE_NAMES = {0: "流动", 1: "渐变", 2: "呼吸", 3: "篝火", 4: "星光", 5: "单色", 6: "渐变色"}
+BRIGHT_MODE_NAMES = {0: "手动", 1: "自动"}
+RACE_MODE_NAMES = {0: "关闭", 1: "开启"}
+FLICKER_NAMES = {0: "关闭", 1: "慢", 2: "中", 3: "快"}
+SLEEP_NAMES = {0: "关灯", 1: "开灯"}
+
+def _fmt_enum(val, names):
+    return f"{val}({names.get(val, '?')})"
+
+NOTIFY_LABELS = {
+    CHAR_RUN_MODE:     ("CHAR5",  "MG1-运行模式",   lambda d: _fmt_enum(d[0], RUN_MODE_NAMES) if d else "?"),
+    CHAR_PICKUP_DIR:   ("CHAR7",  "MG1-光效方向",   lambda d: _fmt_enum(d[0], LIGHT_DIR_NAMES) if d else "?"),
+    CHAR_COLOR_MODE:   ("CHAR9",  "MG1-灯效选择",   lambda d: _fmt_enum(d[0], COLOR_MODE_NAMES) if d else "?"),
+    CHAR_COLOR_HEX:    ("CHAR11", "MG1-颜色调节",   lambda d: d.hex() if d else "?"),
+    CHAR_AUTO_BRIGHT:  ("CHAR13", "MG1-自动亮度",   lambda d: _fmt_enum(d[0], BRIGHT_MODE_NAMES) if d else "?"),
+    CHAR_MANUAL_BRIGHT:("CHAR15", "MG1-手动亮度",   lambda d: f"{d[0]}%" if d else "?"),
+    CHAR_SLEEP_SWITCH: ("CHAR1",  "MS1-虚拟按键",   lambda d: _fmt_enum(d[0], SLEEP_NAMES) if d else "?"),
+    CHAR_RACE_MODE:    ("CHAR5",  "MS1-竞速模式",   lambda d: _fmt_enum(d[0], RACE_MODE_NAMES) if d else "?"),
+    CHAR_FLICKER_FREQ: ("CHAR6",  "MS1-闪烁频率",   lambda d: _fmt_enum(d[0], FLICKER_NAMES) if d else "?"),
+    CHAR_CUSTOM_NAME:  ("CHAR1",  "ES-自定义名称",  lambda d: d.decode('utf-8', errors='replace').rstrip('\x00') if d else "?"),
+}
+# UUID → 短UUID号（0x0011 等）用于日志
+_UUID_SHORT = {v: k for k, v in {
+    0x000F: CHAR_RUN_MODE, 0x0010: CHAR_PICKUP_DIR, 0x0011: CHAR_COLOR_MODE,
+    0x0012: CHAR_COLOR_HEX, 0x0013: CHAR_AUTO_BRIGHT, 0x0014: CHAR_MANUAL_BRIGHT,
+    0x0017: CHAR_SLEEP_SWITCH, 0x0019: CHAR_RACE_MODE, 0x001A: CHAR_FLICKER_FREQ,
+    0x000D: CHAR_CUSTOM_NAME,
+}.items()}
+
+# State2 解析辅助
+STATE2_FLAG_NAMES = {0x00: "连接同步", 0x01: "全量同步", 0x02: "单参数响应"}
+
+def _parse_state2_payload(data):
+    """解析 State2 帧，返回人类可读字符串。"""
+    if len(data) < 18:
+        return f"[短帧 {len(data)}B] raw={data.hex()}"
+    # 完整帧(>=30B): 固件 build_state2_sync_response_frame 固定 layout
+    #   [0-2]=A9 CE 31 [3]=Ver [4]=BizID [5]=Flags [6]=Seq
+    #   [7-8]=Opcode [9-10]=PayLen [11-28]=Payload(18B) [29-30]=CRC [31]=4E
+    if len(data) >= 30 and data[0] == 0xA9 and data[1] == 0xCE and data[2] == 0x31:
+        flags = data[5]
+        seq = data[6]
+        flag_name = STATE2_FLAG_NAMES.get(flags, f"0x{flags:02X}")
+        p = data[11:29]
+    else:
+        # 裸 18B payload（MTU 降级时）
+        flag_name = "raw18"
+        seq = 0
+        p = data[:18]
+    if len(p) < 18:
+        return f"[短payload {len(p)}B] flag={flag_name} seq={seq} raw={data.hex()}"
+    # fill_state2_payload_from_runtime 布局:
+    #   [0]=sleep [1]=color_mode [2]=run_mode [3]=light_dir
+    #   [4]=auto_bright_switch [5]=auto_bright_val [6]=manual_bright_val
+    #   [7-9]=custom_rgb [10-12]=grad_start [13-15]=grad_end
+    #   [16]=race_mode [17]=flicker_freq
+    sleep_sw   = p[0]
+    color_mode = p[1]
+    run_mode   = p[2]
+    light_dir  = p[3]
+    auto_sw    = p[4]
+    auto_val   = p[5]
+    bright     = p[6]
+    custom_r, custom_g, custom_b = p[7], p[8], p[9]
+    gs_r, gs_g, gs_b = p[10], p[11], p[12]
+    ge_r, ge_g, ge_b = p[13], p[14], p[15]
+    race       = p[16]
+    flicker    = p[17]
+    bright_str = f"{bright}%(自动)" if auto_sw else f"{bright}%(手动)"
+    return (f"flag={flag_name} seq={seq} "
+            f"sleep={_fmt_enum(sleep_sw, SLEEP_NAMES)} "
+            f"mode={_fmt_enum(color_mode, COLOR_MODE_NAMES)} "
+            f"run={_fmt_enum(run_mode, RUN_MODE_NAMES)} "
+            f"dir={_fmt_enum(light_dir, LIGHT_DIR_NAMES)} "
+            f"bright={bright_str} "
+            f"race={_fmt_enum(race, RACE_MODE_NAMES)} "
+            f"flicker={_fmt_enum(flicker, FLICKER_NAMES)} "
+            f"custom=[{custom_r:02X}{custom_g:02X}{custom_b:02X}] "
+            f"grad=[{gs_r:02X}{gs_g:02X}{gs_b:02X}]->[{ge_r:02X}{ge_g:02X}{ge_b:02X}]")
+
 # Protocol
 FRAME_HDR = bytes([0xA9, 0xCE, 0x31])
 FRAME_TAIL = 0x4E
@@ -200,21 +283,27 @@ class DeviceConn:
                 if TLV_IV in tlvs and TLV_TAG in tlvs and TLV_CIPHER in tlvs:
                     try:
                         pt = gcm_dec(self.session["k_enc"],tlvs[TLV_IV],tlvs[TLV_TAG],tlvs[TLV_CIPHER])
-                        self._log(f"[EVENT] GCM decrypted: {EVENT_NAMES.get(pt[0],f'0x{pt[0]:02X}')} val={pt[1] if len(pt)>1 else 0}")
+                        evt_name = EVENT_NAMES.get(pt[0], f'0x{pt[0]:02X}')
+                        evt_val = pt[1] if len(pt)>1 else 0
+                        self._log(f"[EVENT] ← 触摸事件 | {evt_name} val={evt_val} | raw={pt.hex()}")
                         self._notify("onDeviceEvent",self.side,EVENT_NAMES.get(pt[0],f"0x{pt[0]:02X}"),pt[1] if len(pt)>1 else 0)
                     except Exception as e:
                         self._log(f"[EVENT] GCM decrypt ERROR: {e}")
                 elif TLV_CIPHER in tlvs:
                     try:
                         pt = ecb_dec(self.session["k_enc"][:16],tlvs[TLV_CIPHER])
-                        self._log(f"[EVENT] ECB decrypted: {EVENT_NAMES.get(pt[0],f'0x{pt[0]:02X}')} val={pt[1] if len(pt)>1 else 0}")
+                        evt_name = EVENT_NAMES.get(pt[0], f'0x{pt[0]:02X}')
+                        evt_val = pt[1] if len(pt)>1 else 0
+                        self._log(f"[EVENT] ← 触摸事件(ECB) | {evt_name} val={evt_val} | raw={pt.hex()}")
                         self._notify("onDeviceEvent",self.side,EVENT_NAMES.get(pt[0],f"0x{pt[0]:02X}"),pt[1] if len(pt)>1 else 0)
                     except Exception as e:
                         self._log(f"[EVENT] ECB decrypt ERROR: {e}")
 
     def _on_state2_notify(self, sender, data):
         """Forward State2 notify to the other lamp (no parsing needed)."""
-        self._log(f"[State2] Received {len(data)} bytes, forwarding to other lamp")
+        parsed = _parse_state2_payload(data)
+        self._log(f"[State2] ← {len(data)}B | {parsed}")
+        self._log(f"[State2] raw={data.hex()}")
         # Sync relay: forward State2 to the other lamp.
         # Only forward if payload differs from what we last sent:
         # ✅ Different payload → new state change → forward
@@ -229,11 +318,25 @@ class DeviceConn:
         """Parse single parameter channel notify and update UI."""
         if not data:
             return
+        # 构建通用日志前缀（无论是否被 confirm 消费都打印）
+        uuid_str = f"0x{sender.uuid}" if sender else "?"
+        label_info = NOTIFY_LABELS.get(sender.uuid if sender else "", None)
+        if label_info:
+            short_name, svc_char, fmt_fn = label_info
+            try:
+                formatted = fmt_fn(data)
+            except:
+                formatted = data.hex()
+            log_prefix = f"[NOTIFY] ← {svc_char} ({short_name}) uuid={uuid_str} | {formatted} | raw={data.hex()}"
+        else:
+            log_prefix = f"[NOTIFY] ← {param_name} uuid={uuid_str} | raw={data.hex()}"
         # Check one-shot confirm event (write_with_confirm pattern)
         ce_entry = self._confirm_events.get(param_name)
         if ce_entry:
             matcher = ce_entry.get("matcher")
-            if not matcher or matcher(data):
+            matched = not matcher or matcher(data)
+            self._log(f"{log_prefix} [CONFIRM{'✓' if matched else '✗'}]")
+            if matched:
                 self._confirm_events.pop(param_name, None)
                 try: ce_entry["event"].set()
                 except: pass
@@ -243,6 +346,7 @@ class DeviceConn:
             return
         # Skip onStateSync if this param was rolled back (prevent bounce)
         if self._suppress_next_sync.pop(param_name, False):
+            self._log(f"{log_prefix} [SUPPRESSED]")
             return
         p = {}
         if param_name == "run_mode":
@@ -279,7 +383,7 @@ class DeviceConn:
             except:
                 pass
         if p:
-            self._log(f"[PARAM] {param_name} notify: {p}")
+            self._log(f"{log_prefix}")
             self._notify("onStateSync", self.side, p)
 
     def write_state2_raw(self, data):

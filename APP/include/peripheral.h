@@ -25,6 +25,7 @@ extern "C"
 // Peripheral Task Events
 #define SBP_START_DEVICE_EVT                              0x0001
 #define OTA_FLASH_ERASE_EVT                               0x0004
+#define CHAR_ECHO_DEFERRED_EVT                            0x0002 /* Deferred CHAR echo: send notify outside GATT callback to avoid blePending */
 #define STATE_SAVE_DEFERRED_EVT                           0x0008 /* Deferred DataFlash save: batch consecutive CHAR writes into single EEPROM cycle */
 #define BYD_OTA_ERASE_EVT                                 0x0100 /* BYD OTA: async erase of target bank (BYD_OTA_ProcessEraseEvent) */
 #define BYD_OTA_PARSE_EVT                                 0x0200 /* BYD OTA: frame parse/CRC/flash-write/reply in task context */

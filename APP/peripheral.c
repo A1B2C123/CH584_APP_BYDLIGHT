@@ -235,6 +235,19 @@ static uint32_t g_state2LastSendTick = 0;            /* TMOS tick of last State2
 static volatile uint8_t g_stateSaveDeferredPending = 0; /* Written in GATT callback, read in TMOS event handler - MUST be volatile */
 static volatile uint8_t g_saveCoalesced = 0;             /* Save coalesced during cooling - re-save when cooling expires */
 static uint8_t g_saveCoolingActive = 0;                  /* 1=in minimum interval cooling, don't save until expiry */
+/* Deferred CHAR echo: unified mechanism for all characteristics.
+ * Data copied synchronously in GATT callback, sent asynchronously from TMOS event handler.
+ * Avoids blePending by deferring notify out of GATT callback context.
+ * Queue depth 2: race_mode + run_mode echoes can coexist without overwrite. */
+#define CHAR_ECHO_MAX_LEN          32u   /* Covers MODEGROUP1_CHAR11 (18B), MODESTATE1_CHAR1 (20B), MODESTATE1_CHAR3 (30B frame) */
+#define CHAR_ECHO_QUEUE_SIZE       2u
+#define ECHO_MODESTATE1_FLAG       0x80  /* OR'd into which to distinguish ModeState1 from ModeGroup1 echoes */
+static volatile struct {
+    uint8_t pending;                     /* 1 = echo scheduled but not yet sent */
+    uint8_t which;                       /* Characteristic ID: MODEGROUP1_CHARx or MODESTATE1_CHAR1 */
+    uint8_t data[CHAR_ECHO_MAX_LEN];     /* Copy of payload to send */
+    uint8_t len;
+} g_charEchoQueue[CHAR_ECHO_QUEUE_SIZE];
 // GAP - SCAN RSP data (max size = 31 bytes)
 static uint8_t scanRspData[31] = {
     // complete name
@@ -376,6 +389,7 @@ static void refresh_state2_read_cache(uint8_t flag);
 static void notify_modegroup1_sync_params_all(void);
 static void modegroup1_fanout_notify_step(void);
 static void schedule_deferred_save(void);
+static void schedule_char_echo(uint8_t which, const uint8_t *data, uint8_t len);
 static bStatus_t modegroup1_notify_by_which(uint8_t which, uint8_t *pValue, uint16_t len);
 /* touch_parse_frame_header is provided by touch_proto.c */
 /* touch_find_tlv is provided by touch_utils.c */
@@ -1560,6 +1574,49 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
             }
         }
         events &= ~STATE_SAVE_DEFERRED_EVT;
+    }
+
+    /* Echo notify — deferred send outside GATT callback to avoid blePending.
+     * Queue-based: process all pending entries (depth=CHAR_ECHO_QUEUE_SIZE). */
+    if(events & CHAR_ECHO_DEFERRED_EVT)
+    {
+        uint8_t qi;
+        for(qi = 0u; qi < CHAR_ECHO_QUEUE_SIZE; qi++)
+        {
+            if(!g_charEchoQueue[qi].pending)
+                continue;
+            uint8_t which = g_charEchoQueue[qi].which;
+            uint8_t is_modestate1 = which & ECHO_MODESTATE1_FLAG;
+            which &= ~ECHO_MODESTATE1_FLAG;
+            g_charEchoQueue[qi].pending = 0u;
+            PRINT("[ECHO] send: slot=%u which=0x%02X len=%u svc=%s\n",
+                  (unsigned)qi, (unsigned)which, (unsigned)g_charEchoQueue[qi].len,
+                  is_modestate1 ? "MS1" : "MG1");
+            bStatus_t st = FAILURE;
+            if(is_modestate1)
+            {
+                if(which == MODESTATE1_CHAR1)
+                    MODESTATE1_Char1Notify(g_charEchoQueue[qi].data, g_charEchoQueue[qi].len);
+                else if(which == MODESTATE1_CHAR3)
+                    MODESTATE1_Char3Notify(g_charEchoQueue[qi].data, g_charEchoQueue[qi].len);
+                else if(which == MODESTATE1_CHAR5)
+                    MODESTATE1_Char5Notify(g_charEchoQueue[qi].data, g_charEchoQueue[qi].len);
+                else if(which == MODESTATE1_CHAR6)
+                    MODESTATE1_Char6Notify(g_charEchoQueue[qi].data, g_charEchoQueue[qi].len);
+                else { PRINT("[ECHO] unknown MS1 which=0x%02X\n", (unsigned)which); }
+                st = SUCCESS;  /* void fn, errors logged internally */
+            }
+            else
+            {
+                st = modegroup1_notify_by_which(which,
+                                                g_charEchoQueue[qi].data,
+                                                g_charEchoQueue[qi].len);
+            }
+            if(st != SUCCESS)
+                PRINT("[ECHO] send failed: st=0x%02X which=0x%02X slot=%u\n",
+                      (unsigned)st, (unsigned)g_charEchoQueue[qi].which, (unsigned)qi);
+        }
+        events &= ~CHAR_ECHO_DEFERRED_EVT;
     }
 
     /* WCH 原厂 OTA IAP：与 11 示例工程 OTA_FLASH_ERASE_EVT 逻辑一致（未完成时 return(events) 保持事件位） */
@@ -2933,6 +2990,68 @@ static void schedule_deferred_save(void)
 }
 
 __attribute__((section(".highcode")))
+/* 调度 Char 回显通知（TMOS 异步发送，避免 blePending）。
+ * 队列深度 CHAR_ECHO_QUEUE_SIZE，找空槽位入队；满了覆盖最旧的槽位。 */
+static void schedule_char_echo(uint8_t which, const uint8_t *data, uint8_t len)
+{
+    static uint32_t prev_sched_tick = 0;
+    static uint8_t oldest_slot = 0u;  /* round-robin fallback when full */
+    uint32_t now = TMOS_GetSystemClock();
+    uint32_t delta_ms = (now - prev_sched_tick) * SYSTEM_TIME_MICROSEN / 1000u;
+    uint8_t ret;
+    uint8_t slot;
+    prev_sched_tick = now;
+
+    if(len > CHAR_ECHO_MAX_LEN)
+        len = CHAR_ECHO_MAX_LEN;
+
+    /* Find a free slot; if full, overwrite the oldest */
+    slot = CHAR_ECHO_QUEUE_SIZE;  /* sentinel: no free slot */
+    {
+        uint8_t i;
+        for(i = 0u; i < CHAR_ECHO_QUEUE_SIZE; i++)
+        {
+            if(!g_charEchoQueue[i].pending)
+            {
+                slot = i;
+                break;
+            }
+        }
+    }
+    if(slot >= CHAR_ECHO_QUEUE_SIZE)
+    {
+        slot = oldest_slot;
+        oldest_slot = (uint8_t)((oldest_slot + 1u) % CHAR_ECHO_QUEUE_SIZE);
+    }
+    g_charEchoQueue[slot].which = which;
+    g_charEchoQueue[slot].len = len;
+    tmos_memcpy(g_charEchoQueue[slot].data, data, len);
+    g_charEchoQueue[slot].pending = 1;  /* pending 必须在数据就绪后才置位 */
+    ret = tmos_start_task(Peripheral_TaskID, CHAR_ECHO_DEFERRED_EVT, 0u);
+    PRINT("[ECHO] sched: tick=%lu delta=%lums ret=%u which=0x%02X slot=%u\n",
+          (unsigned long)now, (unsigned long)delta_ms, (unsigned)ret, (unsigned)which, (unsigned)slot);
+    if(!ret)
+    {
+        /* Timer start failed — fallback to synchronous notify */
+        g_charEchoQueue[slot].pending = 0u;
+        if(which & ECHO_MODESTATE1_FLAG)
+        {
+            uint8_t idx = which & ~ECHO_MODESTATE1_FLAG;
+            if(idx == MODESTATE1_CHAR1)
+                MODESTATE1_Char1Notify(g_charEchoQueue[slot].data, g_charEchoQueue[slot].len);
+            else if(idx == MODESTATE1_CHAR3)
+                MODESTATE1_Char3Notify(g_charEchoQueue[slot].data, g_charEchoQueue[slot].len);
+            else if(idx == MODESTATE1_CHAR5)
+                MODESTATE1_Char5Notify(g_charEchoQueue[slot].data, g_charEchoQueue[slot].len);
+            else if(idx == MODESTATE1_CHAR6)
+                MODESTATE1_Char6Notify(g_charEchoQueue[slot].data, g_charEchoQueue[slot].len);
+        }
+        else
+            modegroup1_notify_by_which(which, g_charEchoQueue[slot].data, g_charEchoQueue[slot].len);
+    }
+}
+
+__attribute__((section(".highcode")))
 /* 按 which 分发 MODEGROUP1 通知到对应 CHAR 的 Profile 层 Notify 函数 */
 static bStatus_t modegroup1_notify_by_which(uint8_t which, uint8_t *pValue, uint16_t len)
 {
@@ -3505,7 +3624,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 
             // 更新扫描响应数据
             GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
-            MODEGROUP1_Char1Notify(pValue, len);
+            schedule_char_echo(MODEGROUP1_CHAR1, pValue, (uint8_t)len);
             PRINT("Device name updated in advertisement\n");
 
             // 持久化到 DataFlash
@@ -3526,16 +3645,16 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             frame.payload.run_mode = MODE_CONSTANT_ON;
         MODEGROUP1Char5[0] = frame.payload.run_mode;
         PRINT("frame.payload.run_mode:%d\n", frame.payload.run_mode);
-        MODEGROUP1_Char5Notify(pValue, len);
+        schedule_char_echo(MODEGROUP1_CHAR5, pValue, (uint8_t)len);
         /* 切换运行模式时自动关闭竞速模式 */
         if (frame.payload.race_mode != RACE_MODE_OFF)
         {
             frame.payload.race_mode = RACE_MODE_OFF;
             MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &frame.payload.race_mode);
-            MODESTATE1_Char5Notify(&frame.payload.race_mode, 1);
+            schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, &frame.payload.race_mode, 1);
             /* 协议要求：竞速模式关闭后 notify Mode Select 特性 */
             MODEGROUP1Char5[0] = (uint8_t)frame.payload.run_mode;
-            MODEGROUP1_Char5Notify(MODEGROUP1Char5, 1);
+            schedule_char_echo(MODEGROUP1_CHAR5, MODEGROUP1Char5, 1);
             PRINT("race_mode auto-off (run_mode changed)\n");
         }
         schedule_deferred_save();
@@ -3554,7 +3673,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         {
         frame.payload.light_dir = (uint8_t)(newValue[0] & 0x03);
         MODEGROUP1Char7[0] = frame.payload.light_dir;
-        MODEGROUP1_Char7Notify(pValue, len);
+        schedule_char_echo(MODEGROUP1_CHAR7, pValue, (uint8_t)len);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3571,7 +3690,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         {
         frame.payload.color_mode = (LightEffect)(newValue[0] & 0x07);
         MODEGROUP1Char9[0] = frame.payload.color_mode;
-        MODEGROUP1_Char9Notify(MODEGROUP1Char9, 1);
+        schedule_char_echo(MODEGROUP1_CHAR9, MODEGROUP1Char9, 1);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3614,7 +3733,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         char11_encode_hex18(rgb9, rgb_hex18);
         tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
         tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
-        MODEGROUP1_Char11Notify(MODEGROUP1Char11, 18);
+        schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3632,7 +3751,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         frame.payload.auto_bright_switch = (BrightnessMode)(newValue[0] & 0x01);
         MODEGROUP1Char13[0] = frame.payload.auto_bright_switch;
         PRINT("frame.payload.auto_bright_switch:%d\n", frame.payload.auto_bright_switch);
-        MODEGROUP1_Char13Notify(pValue, len);
+        schedule_char_echo(MODEGROUP1_CHAR13, pValue, (uint8_t)len);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3672,7 +3791,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("Brightness parsed=%u (len=%u)\n", (unsigned)Brightness, (unsigned)len);
         frame.payload.manual_bright_val = Brightness;
         MODEGROUP1Char15[0] = frame.payload.manual_bright_val;
-        MODEGROUP1_Char15Notify(MODEGROUP1Char15, 1);
+        schedule_char_echo(MODEGROUP1_CHAR15, MODEGROUP1Char15, 1);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3695,7 +3814,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         MODEGROUP1Char17[0] = action;
         
         // 回复车机 (deferred)
-        MODEGROUP1_Char17Notify(pValue, len);
+        schedule_char_echo(MODEGROUP1_CHAR17, pValue, (uint8_t)len);
 
 
         break;
@@ -3718,7 +3837,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         }
         
         // 回复车机 (deferred)
-        MODEGROUP1_Char19Notify(pValue, len);
+        schedule_char_echo(MODEGROUP1_CHAR19, pValue, (uint8_t)len);
 
 
         break;
@@ -3756,7 +3875,7 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &frame.payload.sleep_switch);
 
             // 回复车机 (deferred)
-            MODESTATE1_Char1Notify(pValue, len);
+            schedule_char_echo(MODESTATE1_CHAR1 | ECHO_MODESTATE1_FLAG, pValue, (uint8_t)len);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3948,7 +4067,7 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR5 (竞速开关): %u\n", (unsigned)newValue);
             frame.payload.race_mode = newValue;
             MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &newValue);
-            MODESTATE1_Char5Notify(pValue, 1);
+            schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, pValue, 1);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3956,7 +4075,7 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             if(newValue == RACE_MODE_OFF)
             {
                 MODEGROUP1Char5[0] = (uint8_t)frame.payload.run_mode;
-                MODEGROUP1_Char5Notify(MODEGROUP1Char5, 1);
+                schedule_char_echo(MODEGROUP1_CHAR5, MODEGROUP1Char5, 1);
             }
             break;
         }
@@ -3967,7 +4086,7 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR6 (闪烁频率): %u\n", (unsigned)newValue);
             frame.payload.flicker_freq = newValue;
             MODESTATE1_SetParameter(MODESTATE1_CHAR6, 1, &newValue);
-            MODESTATE1_Char6Notify(pValue, 1);
+            schedule_char_echo(MODESTATE1_CHAR6 | ECHO_MODESTATE1_FLAG, pValue, 1);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
