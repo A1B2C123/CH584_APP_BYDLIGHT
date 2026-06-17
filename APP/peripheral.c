@@ -2466,7 +2466,7 @@ static void MODESTATE1_Char5Notify(uint8_t *pValue, uint16_t len)
 {
     attHandleValueNoti_t noti;
     bStatus_t st;
-    if(len > (peripheralMTU - 3u)) return;
+    if(len > (peripheralMTU - 3u)) { PRINT("race_notify: mtu too small\n"); return; }
     noti.len = len;
     noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
     if(noti.pValue)
@@ -2476,8 +2476,16 @@ static void MODESTATE1_Char5Notify(uint8_t *pValue, uint16_t len)
         if(st != SUCCESS)
         {
             GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
-            PRINT("[S2] race notify failed: st=0x%02X val=%u\n", (unsigned)st, (unsigned)*pValue);
+            PRINT("race_notify FAIL: st=0x%02X val=%u\n", (unsigned)st, (unsigned)*pValue);
         }
+        else
+        {
+            PRINT("race_notify OK: val=%u\n", (unsigned)*pValue);
+        }
+    }
+    else
+    {
+        PRINT("race_notify: alloc failed\n");
     }
 }
 
@@ -3519,6 +3527,17 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         MODEGROUP1Char5[0] = frame.payload.run_mode;
         PRINT("frame.payload.run_mode:%d\n", frame.payload.run_mode);
         MODEGROUP1_Char5Notify(pValue, len);
+        /* 切换运行模式时自动关闭竞速模式 */
+        if (frame.payload.race_mode != RACE_MODE_OFF)
+        {
+            frame.payload.race_mode = RACE_MODE_OFF;
+            MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &frame.payload.race_mode);
+            MODESTATE1_Char5Notify(&frame.payload.race_mode, 1);
+            /* 协议要求：竞速模式关闭后 notify Mode Select 特性 */
+            MODEGROUP1Char5[0] = (uint8_t)frame.payload.run_mode;
+            MODEGROUP1_Char5Notify(MODEGROUP1Char5, 1);
+            PRINT("race_mode auto-off (run_mode changed)\n");
+        }
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);

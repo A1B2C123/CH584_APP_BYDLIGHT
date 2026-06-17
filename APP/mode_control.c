@@ -549,6 +549,12 @@ void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue)
             frame.payload.run_mode = MODE_SOUND_PICKUP;
         else
             frame.payload.run_mode = MODE_CONSTANT_ON;
+        /* 切换运行模式时自动关闭竞速模式 */
+        if (frame.payload.race_mode != RACE_MODE_OFF)
+        {
+            frame.payload.race_mode = RACE_MODE_OFF;
+            MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &frame.payload.race_mode);
+        }
         changed = 1;
         Peripheral_ReportTouchEvent(TOUCH_EVENT_LONG_PRESS, 0);
     }
@@ -580,6 +586,12 @@ void ModeControl_OnUserAction(uint8_t eventType, uint8_t slideValue)
             {
                 frame.payload.run_mode =MODE_CONSTANT_ON;
                 changed = 1;
+            }
+            /* 切换运行模式时自动关闭竞速模式 */
+            if (changed && frame.payload.race_mode != RACE_MODE_OFF)
+            {
+                frame.payload.race_mode = RACE_MODE_OFF;
+                MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &frame.payload.race_mode);
             }
         }
         Peripheral_ReportTouchEvent(TOUCH_EVENT_DOUBLE_CLICK, 0);

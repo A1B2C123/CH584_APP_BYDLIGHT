@@ -42,6 +42,10 @@ extern LightFrame_t volatile frame;
 /* 动态底噪估计（自适应阈值） */
 static uint16_t g_noise_floor = AUDIO_ADC_BASELINE;
 
+/* 节拍检测状态（FastLED BeatDetector 算法） */
+static uint16_t g_beat_bg_ema = AUDIO_ADC_BASELINE;  /* 慢速背景能量 EMA */
+static uint8_t  g_beat_cooldown = 0;                   /* 冷却计数器 */
+
 uint8_t RGB_Color_Tab[37][3] = {
 {0, 0,   255},
 {0, 0,   230},
@@ -597,12 +601,12 @@ void Effect_Wave(void)
 __attribute__((section(".highcode")))
 static uint8_t audio_active_led_count(void)
 {
-    /* Map 0..36 audio bucket to 0..25 active LEDs.
-     * Silence keeps all LEDs off; LEDs light up only when audio level rises.
-     */
+    /* 音频等级 0..36 映射到 0..25 个亮灯。
+     * 静音时全灭；音频越高亮灯越多。
+     * 除数 35（非 36）：确保 v=35 时即全亮 25 灯，避免第 25 灯仅在 v=36 极端峰值才亮。 */
     uint16_t v = (uint16_t)rgb_color_mode_index;
-    uint16_t n = (uint16_t)(v * 25u + 18u);
-    return (uint8_t)(n / 36u);
+    uint16_t n = (uint16_t)(v * 25u + 17u);
+    return (uint8_t)(n / 35u);
 }
 
 __attribute__((section(".highcode")))
@@ -1013,6 +1017,28 @@ void adc_val_to_rgb_mode(void)
             rgb_color_mode_index = 0u;
         if(rgb_color_mode_index < target_index)
             rgb_color_mode_index = target_index;
+    }
+
+    /* 4) Beat detection (FastLED BeatDetector algorithm) */
+    {
+        /* Update slow background EMA */
+        uint32_t bg = (uint32_t)g_beat_bg_ema * (100u - (uint32_t)BYD_MIC_BEAT_EMA_ALPHA_PCT)
+                     + (uint32_t)smooth * (uint32_t)BYD_MIC_BEAT_EMA_ALPHA_PCT;
+        g_beat_bg_ema = (uint16_t)(bg / 100u);
+
+        /* Decrement cooldown */
+        if(g_beat_cooldown > 0u)
+            g_beat_cooldown--;
+
+        /* Detect beat: current > background × threshold
+         * On beat: jump bar graph directly to target (skip attack step) */
+        if(g_beat_cooldown == 0u &&
+           smooth > (uint16_t)((uint32_t)g_beat_bg_ema * (uint32_t)BYD_MIC_BEAT_THRESHOLD_RATIO / 100u))
+        {
+            if(target_index > rgb_color_mode_index)
+                rgb_color_mode_index = target_index;
+            g_beat_cooldown = (uint8_t)BYD_MIC_BEAT_COOLDOWN_FRAMES;
+        }
     }
 
 #if (BYD_MIC_DEBUG_LOG_ENABLE)

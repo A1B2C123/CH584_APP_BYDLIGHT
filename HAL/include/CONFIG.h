@@ -239,7 +239,7 @@ typedef  enum{
 
 /* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
 #ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.6.7.20260612"
+#define BYD_FIRMWARE_VERSION                "1.6.8.20260617"
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
@@ -247,7 +247,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              1
+#define BYD_AMBIENT_RIGHT_SIDE              0
 #endif
 
 /* ============================
@@ -575,6 +575,20 @@ typedef  enum{
 #endif
 #ifndef BYD_MIC_RELEASE_STEP
 #define BYD_MIC_RELEASE_STEP                7
+#endif
+
+/* 拾音节拍检测参数（基于 FastLED BeatDetector 算法） */
+#ifndef BYD_MIC_BEAT_EMA_ALPHA_PCT
+#define BYD_MIC_BEAT_EMA_ALPHA_PCT          6     /* 慢速 EMA alpha（%），越小越稳定 */
+#endif
+#ifndef BYD_MIC_BEAT_THRESHOLD_RATIO
+#define BYD_MIC_BEAT_THRESHOLD_RATIO        150   /* 节拍阈值 = 背景 × ratio / 100（150 = 1.5x） */
+#endif
+#ifndef BYD_MIC_BEAT_COOLDOWN_FRAMES
+#define BYD_MIC_BEAT_COOLDOWN_FRAMES        5     /* 节拍冷却帧数（×60ms = 300ms） */
+#endif
+#ifndef BYD_MIC_BEAT_DECAY_STEP
+#define BYD_MIC_BEAT_DECAY_STEP             30    /* 闪烁衰减步进（255/30 ≈ 8帧 ≈ 480ms） */
 #endif
 
 /* 拾音调试日志开关：

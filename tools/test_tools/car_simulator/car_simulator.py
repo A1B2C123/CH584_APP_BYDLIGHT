@@ -299,6 +299,11 @@ class DeviceConn:
                 self._log(f"[2] Connected! MTU={client.mtu_size}")
                 await asyncio.sleep(0.5)
 
+                # DEBUG: dump all discovered characteristics
+                for svc in client.services:
+                    for char in svc.characteristics:
+                        self._log(f"[DUMP] svc={svc.uuid} char={char.uuid} handle=0x{char.handle:04X} props={char.properties}")
+
                 # Subscribe to Event Service CHAR3 notify (crypto events)
                 await client.start_notify(CHAR3_NOTIFY, self.notification_handler)
                 self._log(f"[3] Subscribed to CHAR3 notify")
@@ -321,6 +326,9 @@ class DeviceConn:
                 # Subscribe to 6 parameter channel notify
                 for uuid, name in SYNC_PARAM_CHARS:
                     try:
+                        char = client.services.get_characteristic(uuid)
+                        handle_str = f"0x{char.handle:04X}" if char else "NOT_FOUND"
+                        self._log(f"[6] {name} resolve: uuid={uuid} handle={handle_str}")
                         def make_handler(n):
                             return lambda s, d: self._on_param_notify(n, s, d)
                         await client.start_notify(uuid, make_handler(name))
