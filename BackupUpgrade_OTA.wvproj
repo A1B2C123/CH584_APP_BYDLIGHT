@@ -45,7 +45,6 @@
 				"post_script": "riscv-wch-elf-objcopy -O binary --change-addresses -0x4000 BackupUpgrade_OTA.elf BackupUpgrade_OTA.bin.tmp && dd if=/dev/zero bs=16384 count=1 of=BackupUpgrade_OTA.bin 2>/dev/null && dd if=BackupUpgrade_OTA.bin.tmp of=BackupUpgrade_OTA.bin bs=1 seek=16384 conv=notrunc 2>/dev/null && rm -f BackupUpgrade_OTA.bin.tmp",
 				"post_script_description": "Generating BIN with 0x4000 offset...",
 				"excludeResources": [
-					"${project}/Profile/modegroup2_service.c",
 					"${project}/StdPeriphDriver/CH58x_usbdev.c",
 					"${project}/StdPeriphDriver/CH58x_usbhostClass.c",
 					"${project}/StdPeriphDriver/CH58x_usbhostBase.c",
@@ -57,19 +56,7 @@
 					"${project}/StdPeriphDriver/CH58x_timer2.c",
 					"${project}/StdPeriphDriver/CH58x_timer3.c",
 					"${project}/StdPeriphDriver/CH58x_uart2.c",
-					"${project}/StdPeriphDriver/CH58x_uart3.c",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/tests",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/tests/*",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/tests/**/*",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/programs",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/programs/*",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/programs/**/*",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/framework",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/framework/*",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/framework/**/*",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/3rdparty",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/3rdparty/*",
-					"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/3rdparty/**/*"
+					"${project}/StdPeriphDriver/CH58x_uart3.c"
 				],
 				"optimization": {
 					"level": "size",
@@ -163,9 +150,6 @@
 							"${project}/Ld",
 							"${project}/LIB",
 							"${project}/RVMSIS",
-							"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/include",
-							"${project}/ThirdParty/mbedtls/mbedtls-3.6.6/library",
-							"${project}/ThirdParty/mbedtls/port",
 							"${project}/Enc"
 						],
 						"include_system_paths": [],
