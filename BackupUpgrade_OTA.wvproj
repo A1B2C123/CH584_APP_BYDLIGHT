@@ -135,8 +135,7 @@
 						"defined_symbols": [
 							"BLE_BUFF_MAX_LEN=512",
 							"CH58xBLE_ROM=1",
-							"LIB_FLASH_BASE_ADDRESSS=0x00040000",
-							"DEBUG=1"
+							"LIB_FLASH_BASE_ADDRESSS=0x00040000"
 						],
 						"undefined_symbols": []
 					},

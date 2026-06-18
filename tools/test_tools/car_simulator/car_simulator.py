@@ -773,7 +773,8 @@ class Backend:
     def set_custom_name(self, side, name):
         dbg.info(f"set_custom_name({side}, {name})")
         encoded = name.encode('utf-8')[:71]
-        return self._write_with_confirm(side, CHAR_CUSTOM_NAME, encoded, "custom_name")
+        self._write(side, CHAR_CUSTOM_NAME, encoded)  # CHAR1 不支持 notify，用普通写入
+        return {"ok": True}
     def read_custom_name(self, side):
         dbg.info(f"read_custom_name({side})")
         conn = self._get_conn(side)

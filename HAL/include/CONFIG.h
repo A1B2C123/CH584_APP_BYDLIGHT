@@ -239,7 +239,7 @@ typedef  enum{
 
 /* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
 #ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.6.8.20260617"
+#define BYD_FIRMWARE_VERSION                "1.7.2.20260618"
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
@@ -247,7 +247,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              0
+#define BYD_AMBIENT_RIGHT_SIDE              1
 #endif
 
 /* ============================

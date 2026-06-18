@@ -2429,13 +2429,20 @@ static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len)
 #define DEFINE_MG1_NOTIFY(name, profile_fn) \
 static void name(uint8_t *pValue, uint16_t len) { \
     attHandleValueNoti_t noti; \
-    if(len > (peripheralMTU - 3u)) return; \
+    if(len > (peripheralMTU - 3u)) { \
+        PRINT("MG1_NOTIFY " #name " mtu=%u len=%u skip\n", (unsigned)peripheralMTU, (unsigned)len); \
+        return; \
+    } \
     noti.len = len; \
     noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle, ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0); \
     if(noti.pValue) { \
         tmos_memcpy(noti.pValue, pValue, noti.len); \
-        if(profile_fn(peripheralConnList.connHandle, &noti) != SUCCESS) \
+        if(profile_fn(peripheralConnList.connHandle, &noti) != SUCCESS) { \
             GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI); \
+            PRINT("MG1_NOTIFY " #name " FAIL len=%u\n", (unsigned)len); \
+        } \
+    } else { \
+        PRINT("MG1_NOTIFY " #name " alloc_fail len=%u\n", (unsigned)len); \
     } \
 }
 DEFINE_MG1_NOTIFY(MODEGROUP1_Char5Notify,  MODEGROUP1_Notify_CHAR5)
@@ -3624,7 +3631,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 
             // 更新扫描响应数据
             GAPRole_SetParameter(GAPROLE_SCAN_RSP_DATA, sizeof(scanRspData), scanRspData);
-            schedule_char_echo(MODEGROUP1_CHAR1, pValue, (uint8_t)len);
+            // schedule_char_echo(MODEGROUP1_CHAR1, pValue, (uint8_t)len);
             PRINT("Device name updated in advertisement\n");
 
             // 持久化到 DataFlash
@@ -3645,16 +3652,15 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             frame.payload.run_mode = MODE_CONSTANT_ON;
         MODEGROUP1Char5[0] = frame.payload.run_mode;
         PRINT("frame.payload.run_mode:%d\n", frame.payload.run_mode);
-        schedule_char_echo(MODEGROUP1_CHAR5, pValue, (uint8_t)len);
+        MODEGROUP1_Char5Notify(pValue, len);
+        //schedule_char_echo(MODEGROUP1_CHAR5, pValue, (uint8_t)len);
         /* 切换运行模式时自动关闭竞速模式 */
         if (frame.payload.race_mode != RACE_MODE_OFF)
         {
             frame.payload.race_mode = RACE_MODE_OFF;
             MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &frame.payload.race_mode);
-            schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, &frame.payload.race_mode, 1);
-            /* 协议要求：竞速模式关闭后 notify Mode Select 特性 */
-            MODEGROUP1Char5[0] = (uint8_t)frame.payload.run_mode;
-            schedule_char_echo(MODEGROUP1_CHAR5, MODEGROUP1Char5, 1);
+            MODESTATE1_Char5Notify(&frame.payload.race_mode, 1);
+            //schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, &frame.payload.race_mode, 1);
             PRINT("race_mode auto-off (run_mode changed)\n");
         }
         schedule_deferred_save();
@@ -3673,7 +3679,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         {
         frame.payload.light_dir = (uint8_t)(newValue[0] & 0x03);
         MODEGROUP1Char7[0] = frame.payload.light_dir;
-        schedule_char_echo(MODEGROUP1_CHAR7, pValue, (uint8_t)len);
+        MODEGROUP1_Char7Notify(pValue, len);
+        //schedule_char_echo(MODEGROUP1_CHAR7, pValue, (uint8_t)len);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3690,7 +3697,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         {
         frame.payload.color_mode = (LightEffect)(newValue[0] & 0x07);
         MODEGROUP1Char9[0] = frame.payload.color_mode;
-        schedule_char_echo(MODEGROUP1_CHAR9, MODEGROUP1Char9, 1);
+        MODEGROUP1_Char9Notify(MODEGROUP1Char9, 1);
+        //schedule_char_echo(MODEGROUP1_CHAR9, MODEGROUP1Char9, 1);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3733,7 +3741,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         char11_encode_hex18(rgb9, rgb_hex18);
         tmos_memset(MODEGROUP1Char11, 0, MODEGROUP1_CHAR11_LEN);
         tmos_memcpy(MODEGROUP1Char11, rgb_hex18, 18);
-        schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
+        MODEGROUP1_Char11Notify(MODEGROUP1Char11, 18);
+        //schedule_char_echo(MODEGROUP1_CHAR11, MODEGROUP1Char11, 18);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3751,7 +3760,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         frame.payload.auto_bright_switch = (BrightnessMode)(newValue[0] & 0x01);
         MODEGROUP1Char13[0] = frame.payload.auto_bright_switch;
         PRINT("frame.payload.auto_bright_switch:%d\n", frame.payload.auto_bright_switch);
-        schedule_char_echo(MODEGROUP1_CHAR13, pValue, (uint8_t)len);
+        MODEGROUP1_Char13Notify(pValue, len);
+        //schedule_char_echo(MODEGROUP1_CHAR13, pValue, (uint8_t)len);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3791,7 +3801,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("Brightness parsed=%u (len=%u)\n", (unsigned)Brightness, (unsigned)len);
         frame.payload.manual_bright_val = Brightness;
         MODEGROUP1Char15[0] = frame.payload.manual_bright_val;
-        schedule_char_echo(MODEGROUP1_CHAR15, MODEGROUP1Char15, 1);
+        MODEGROUP1_Char15Notify(MODEGROUP1Char15, 1);
+        //schedule_char_echo(MODEGROUP1_CHAR15, MODEGROUP1Char15, 1);
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -3814,7 +3825,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         MODEGROUP1Char17[0] = action;
         
         // 回复车机 (deferred)
-        schedule_char_echo(MODEGROUP1_CHAR17, pValue, (uint8_t)len);
+        MODEGROUP1_Char17Notify(pValue, len);
+        //schedule_char_echo(MODEGROUP1_CHAR17, pValue, (uint8_t)len);
 
 
         break;
@@ -3837,7 +3849,8 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         }
         
         // 回复车机 (deferred)
-        schedule_char_echo(MODEGROUP1_CHAR19, pValue, (uint8_t)len);
+        MODEGROUP1_Char19Notify(pValue, len);
+        //schedule_char_echo(MODEGROUP1_CHAR19, pValue, (uint8_t)len);
 
 
         break;
@@ -3875,7 +3888,8 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             MODESTATE1_SetParameter(MODESTATE1_CHAR1, 1, &frame.payload.sleep_switch);
 
             // 回复车机 (deferred)
-            schedule_char_echo(MODESTATE1_CHAR1 | ECHO_MODESTATE1_FLAG, pValue, (uint8_t)len);
+            MODESTATE1_Char1Notify(pValue, len);
+            //schedule_char_echo(MODESTATE1_CHAR1 | ECHO_MODESTATE1_FLAG, pValue, (uint8_t)len);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -4067,7 +4081,8 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR5 (竞速开关): %u\n", (unsigned)newValue);
             frame.payload.race_mode = newValue;
             MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &newValue);
-            schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, pValue, 1);
+            MODESTATE1_Char5Notify(pValue, 1);
+            //schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, pValue, 1);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
@@ -4075,7 +4090,8 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             if(newValue == RACE_MODE_OFF)
             {
                 MODEGROUP1Char5[0] = (uint8_t)frame.payload.run_mode;
-                schedule_char_echo(MODEGROUP1_CHAR5, MODEGROUP1Char5, 1);
+                MODEGROUP1_Char5Notify(MODEGROUP1Char5, 1);
+                //schedule_char_echo(MODEGROUP1_CHAR5, MODEGROUP1Char5, 1);
             }
             break;
         }
@@ -4086,7 +4102,8 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             BYD_TLOG_GATT("MODESTATE1 ChangeCB CHAR6 (闪烁频率): %u\n", (unsigned)newValue);
             frame.payload.flicker_freq = newValue;
             MODESTATE1_SetParameter(MODESTATE1_CHAR6, 1, &newValue);
-            schedule_char_echo(MODESTATE1_CHAR6 | ECHO_MODESTATE1_FLAG, pValue, 1);
+            MODESTATE1_Char6Notify(pValue, 1);
+           // schedule_char_echo(MODESTATE1_CHAR6 | ECHO_MODESTATE1_FLAG, pValue, 1);
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);

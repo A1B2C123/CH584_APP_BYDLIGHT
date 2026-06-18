@@ -48,7 +48,7 @@
 
 BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812B RGB 灯珠, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.6.3.20260609`.
+Firmware version: `1.6.8.20260617`.
 
 ## Build
 
@@ -251,7 +251,7 @@ Total RAM used: ~28KB / 76KB (37%). Stack space: ~48KB.
 ### BLE GATT services
 
 - **ModeGroup1** (0x3004): 20 characteristics for lighting mode/color/brightness
-- **ModeState1** (0x300B): Char1 (0x0017) = Virtual Button (sleep_switch), Char3 (0x0018) = State2 sync for left-right light sync
+- **ModeState1** (0x300B): Char1 (0x0017) = Virtual Button (sleep_switch), Char3 (0x0018) = State2 sync, Char5 (0x0019) = Race Mode, Char6 (0x001A) = Flicker Frequency
 - **Event Service** (0x3004): Char1 (0x0021) = crypto handshake RX, Char3 (0x0022) = encrypted touch event TX
 - **OTA Service** (0x3004): Char1 (0x200C) = OTA data RX, Char2 (0x200D) = OTA response TX
 - **Device Info** (0x180A): manufacturer, model, firmware rev, serial
@@ -265,9 +265,7 @@ All switches `#ifndef`-guarded. Real values from MRS IDE preprocessor defines; C
 ```
 BYD_TOUCH_CRYPTO_ENABLE=1          (master crypto switch)
 BYD_TOUCH_WCH_CRYPTO_ENABLE=1      (use WCH TinyCrypt)
-BYD_TOUCH_MBEDTLS_ENABLE=0         (mbedTLS deprecated)
 BYD_TOUCH_ECDSA_DER_FORMAT=1       (DER encode ECDSA, must be 1 for Java/C# GW)
-BYD_TOUCH_CRYPTO_USE_HARDCODED_KEY=0  (must be 0 in production)
 BYD_TOUCH_PLAINTEXT_RAW=0          (1=send raw TV bytes, no frame)
 BYD_TOUCH_EVENT_ENCRYPT_ENABLE=1   (encrypt touch events)
 BYD_TOUCH_AES_GCM_ENABLE=1        (1=AES-256-GCM, 0=AES-128-ECB)
@@ -329,6 +327,9 @@ Full protocol spec in `memory/session_handover.md`.
 - `.highcode` attribute for flash-write/time-critical functions
 - `volatile` for variables shared between main context and TMOS event callbacks (e.g. `g_cache_valid`)
 - TMOS event loop, not RTOS threads
+- BLE notify 必须通过 `schedule_char_echo()` 延迟发送，不能在 GATT 回调中直接调用 `GATT_Notification()`（会导致 blePending）
+- 竞速模式切换 run_mode 时自动关闭 race_mode（协议要求：关闭后 notify Mode Select 特性）
+- 亮度统一使用 `manual_bright_val`，不区分自动/手动模式（车机侧控制）
 
 ## Git workflow
 
@@ -341,7 +342,7 @@ Chinese commit messages. `git add <specific files>`, not `-A`. Never push withou
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (12500 symbols, 15837 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (12759 symbols, 16355 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
