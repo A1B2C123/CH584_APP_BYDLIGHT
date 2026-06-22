@@ -3647,6 +3647,16 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("MODEGROUP1 ChangeCB CHAR5 (氛囲灯模式).. \n");
 
         {
+            /* 切换运行模式时自动关闭竞速模式 */
+            if (frame.payload.race_mode != RACE_MODE_OFF)
+            {
+                frame.payload.race_mode = RACE_MODE_OFF;
+                MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &frame.payload.race_mode);
+                MODESTATE1_Char5Notify(&frame.payload.race_mode, 1);
+                // schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, &frame.payload.race_mode, 1);
+                PRINT("race_mode auto-off (run_mode changed)\n");
+            }
+
         frame.payload.run_mode = (AmbientLightMode)(newValue[0] & 0x03);
         if (frame.payload.run_mode > MODE_SOUND_PICKUP)
             frame.payload.run_mode = MODE_CONSTANT_ON;
@@ -3654,15 +3664,7 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
         PRINT("frame.payload.run_mode:%d\n", frame.payload.run_mode);
         MODEGROUP1_Char5Notify(pValue, len);
         //schedule_char_echo(MODEGROUP1_CHAR5, pValue, (uint8_t)len);
-        /* 切换运行模式时自动关闭竞速模式 */
-        if (frame.payload.race_mode != RACE_MODE_OFF)
-        {
-            frame.payload.race_mode = RACE_MODE_OFF;
-            MODESTATE1_SetParameter(MODESTATE1_CHAR5, 1, &frame.payload.race_mode);
-            MODESTATE1_Char5Notify(&frame.payload.race_mode, 1);
-            //schedule_char_echo(MODESTATE1_CHAR5 | ECHO_MODESTATE1_FLAG, &frame.payload.race_mode, 1);
-            PRINT("race_mode auto-off (run_mode changed)\n");
-        }
+
         schedule_deferred_save();
         g_state2DeferredPending = 1u;
         tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);

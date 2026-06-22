@@ -810,6 +810,39 @@ void Effect_Speed_TriFlow(uint8_t flicker_freq)
     #define FP_MASK      (FP_ONE - 1u)
     #define FP_MAX       (12u * FP_ONE)
 
+    /* flicker_freq=0: 静态灯效，紫(0~7) 渐变(8~11) 蓝(12) 渐变(13~16) 紫(17~24) */
+    if((flicker_freq & 3u) == 0u)
+    {
+        for(uint8_t i = 0; i < 25u; i++)
+        {
+            uint8_t r, g, b;
+            if(i == 12u)                /* 中心蓝 */
+            {
+                r = SPEED_PULSE_BG_R; g = SPEED_PULSE_BG_G; b = SPEED_PULSE_BG_B;
+            }
+            else if(i >= 8u && i <= 11u) /* 紫→蓝渐变 */
+            {
+                uint16_t t = (uint16_t)(i - 7u) * 256u / 5u; /* 51,102,153,204 */
+                r = SPEED_PULSE_R + (int16_t)(SPEED_PULSE_BG_R - SPEED_PULSE_R) * t / 256;
+                g = SPEED_PULSE_G + (int16_t)(SPEED_PULSE_BG_G - SPEED_PULSE_G) * t / 256;
+                b = SPEED_PULSE_B + (int16_t)(SPEED_PULSE_BG_B - SPEED_PULSE_B) * t / 256;
+            }
+            else if(i >= 13u && i <= 16u) /* 蓝→紫渐变 */
+            {
+                uint16_t t = (uint16_t)(i - 12u) * 256u / 5u; /* 51,102,153,204 */
+                r = SPEED_PULSE_BG_R + (int16_t)(SPEED_PULSE_R - SPEED_PULSE_BG_R) * t / 256;
+                g = SPEED_PULSE_BG_G + (int16_t)(SPEED_PULSE_G - SPEED_PULSE_BG_G) * t / 256;
+                b = SPEED_PULSE_BG_B + (int16_t)(SPEED_PULSE_B - SPEED_PULSE_BG_B) * t / 256;
+            }
+            else                        /* 紫色 */
+            {
+                r = SPEED_PULSE_R; g = SPEED_PULSE_G; b = SPEED_PULSE_B;
+            }
+            RGBdataArray[i] = pack_rgb(r, g, b);
+        }
+        return;
+    }
+
     uint8_t tick_limit = g_speed_tick[flicker_freq & 3u];
 
     if(++tick_cnt < tick_limit) return;

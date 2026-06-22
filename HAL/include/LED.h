@@ -21,7 +21,7 @@ extern "C" {
 /*********************************************************************
  * CONSTANTS
  */
-#define HAL_LED_POLLING_VALUE    		60
+#define HAL_LED_POLLING_VALUE    		50
 #define CH59X_RGB_Brightness                0.6  /* 已废弃，使用全局变量 RGB_Brightness */
 /* BYD RGB MCU(1).pdf net mapping:
  * DET        -> PA4(A0)

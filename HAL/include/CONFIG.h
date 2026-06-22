@@ -239,7 +239,7 @@ typedef  enum{
 
 /* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
 #ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.7.2.20260618"
+#define BYD_FIRMWARE_VERSION                "1.7.3.20260622"
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
@@ -247,7 +247,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              1
+#define BYD_AMBIENT_RIGHT_SIDE              0
 #endif
 
 /* ============================
@@ -342,22 +342,22 @@ typedef  enum{
 #define SPEED_PULSE_TICK_F3             1u    /* flicker_freq=3: 最快档 */
 #endif
 #ifndef SPEED_PULSE_BG_R
-#define SPEED_PULSE_BG_R                0u    /* 底色 R（蓝色） */
+#define SPEED_PULSE_BG_R                0x24u /* 底色 R（蓝色 #2473D7） */
 #endif
 #ifndef SPEED_PULSE_BG_G
-#define SPEED_PULSE_BG_G                0u    /* 底色 G */
+#define SPEED_PULSE_BG_G                0x73u /* 底色 G */
 #endif
 #ifndef SPEED_PULSE_BG_B
-#define SPEED_PULSE_BG_B                128u  /* 底色 B */
+#define SPEED_PULSE_BG_B                0xD7u /* 底色 B */
 #endif
 #ifndef SPEED_PULSE_R
-#define SPEED_PULSE_R                   128u  /* 脉冲色 R（紫色） */
+#define SPEED_PULSE_R                   0x7Cu /* 脉冲色 R（紫色 #7C18D9） */
 #endif
 #ifndef SPEED_PULSE_G
-#define SPEED_PULSE_G                   0u    /* 脉冲色 G */
+#define SPEED_PULSE_G                   0x18u /* 脉冲色 G */
 #endif
 #ifndef SPEED_PULSE_B
-#define SPEED_PULSE_B                   255u  /* 脉冲色 B */
+#define SPEED_PULSE_B                   0xD9u /* 脉冲色 B */
 #endif
 #ifndef SPEED_PULSE_TRANS_LEN
 #define SPEED_PULSE_TRANS_LEN           3u    /* 紫蓝交界过渡区长度（灯珠数），越大边界越柔和 */
@@ -365,6 +365,7 @@ typedef  enum{
 #ifndef SPEED_PULSE_SUBPIXEL_SHIFT
 #define SPEED_PULSE_SUBPIXEL_SHIFT      7     /* 亚像素精度位数：4=16级(丝滑), 3=8级(流畅), 2=4级(略卡), 1=2级(卡顿) */
 #endif
+
 
 #ifndef BYD_FEATURE_TOUCH_BAR_ENABLE
 #define BYD_FEATURE_TOUCH_BAR_ENABLE        1

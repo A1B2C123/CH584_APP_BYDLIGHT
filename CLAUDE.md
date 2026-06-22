@@ -327,8 +327,8 @@ Full protocol spec in `memory/session_handover.md`.
 - `.highcode` attribute for flash-write/time-critical functions
 - `volatile` for variables shared between main context and TMOS event callbacks (e.g. `g_cache_valid`)
 - TMOS event loop, not RTOS threads
-- BLE notify 必须通过 `schedule_char_echo()` 延迟发送，不能在 GATT 回调中直接调用 `GATT_Notification()`（会导致 blePending）
-- 竞速模式切换 run_mode 时自动关闭 race_mode（协议要求：关闭后 notify Mode Select 特性）
+- BLE notify 在 GATT 回调中直接调用 `*_Notify()` 同步发送（如 `MODEGROUP1_Char5Notify`），不用 `schedule_char_echo()` 异步队列
+- 竞速模式切换 run_mode 时先关闭 race_mode 并 NOTIFY，再设置新 run_mode 并 NOTIFY（车机要求顺序：先关竞速再改模式）
 - 亮度统一使用 `manual_bright_val`，不区分自动/手动模式（车机侧控制）
 
 ## Git workflow
