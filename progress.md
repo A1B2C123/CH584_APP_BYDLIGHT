@@ -60,7 +60,14 @@
 
 ### OTA
 - **OTA 打包**：左右侧灯 BIN 打包成 zip（A/B 分区 + Config.xml），已验证
+- **OTA CRC32 校验机制**：ota_crc.c（查表+逐位交叉验证）、patch_crc32.exe（嵌入工具）、ota_pack.py（独立打包脚本）
+- **OTA 写入截断**：s_target_end 限制写入不超出 Image 分区，防止垃圾字节污染 Flash
+- **OTA bin 补零**：patch_crc32.py 按 chunk 对齐补零，消除最后一帧垃圾填充
+- **车机模拟器 OTA 集成**：打包/升级分 tab，内置 CRC32 计算，偏移修正 fw_size@0x4008/CRC@0x400C
 - **自定义名称 DataFlash 持久化**：版本 0x01→0x03，新增 `custom_name[72]` 字段，v0x01/v0x02 自动迁移到 v0x03
+
+### 灯效
+- **静态竞速灯效**：flicker_freq=0 时静态渐变（1蓝+4渐变+紫），颜色统一为 #7C18D9/#2473D7
 
 ### 工具与基础设施
 - **车机模拟器**：`tools/test_tools/car_simulator/` 双灯并排控制工具（Python+pywebview, 加密/明文双模式）
@@ -84,6 +91,24 @@
 | 握手总计（GW_INIT → AUTH_RESP） | ~700ms |
 
 ## 会话日志
+
+### 2026-06-25：OTA CRC32 校验 + 静态竞速灯效 + 打包工具
+
+#### OTA CRC32 校验机制
+- ota_crc.c: 查表+逐位交叉验证，按 fw_size 计算 CRC，跳过 offset 8-15
+- patch_crc32.py/exe: CRC32 嵌入工具，按 chunk 对齐补零
+- ota_pack.py: 独立打包脚本（编译+CRC32+zip）
+- 车机模拟器 ota_pack: 内置 CRC32，不依赖外部脚本
+- 偏移修正: fw_size@0x4008, CRC32@0x400C（编译器变量重排）
+- OTA 写入截断: s_target_end 防止垃圾字节污染 Flash
+
+#### 静态竞速灯效
+- flicker_freq=0: 1蓝+4渐变+紫（静态）
+- 颜色统一: SPEED_PULSE_R/G/B = 0x7C/0x18/0xD9, SPEED_PULSE_BG = 0x24/0x73/0xD7
+
+#### 安全审查
+- HIGH-2: s_total_frames 未校验 ≤512（待修复）
+- MEDIUM-3: SwitchImageFlag 无 DataFlash 回读验证（可选）
 
 ### 2026-06-12：State2 即时发送 + BLE 延迟分析 + OTA 打包
 
