@@ -48,7 +48,7 @@
 
 BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 25 WS2812B RGB 灯珠, reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.6.8.20260617`.
+Firmware version: `1.7.4.20260625`.
 
 ## Build
 
@@ -74,6 +74,9 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.bin` (post-build) → `.lst
 
 | Tool | Purpose |
 |------|---------|
+| `test_tools/car_simulator/dist/BYD_Car_Simulator.exe` | **主工具** — BLE 连接 + OTA 升级 + OTA 打包（PyInstaller 独立 exe） |
+| `test_tools/car_simulator/car_simulator.py` | 车机模拟器源码（pywebview GUI + bleak BLE） |
+| `ota升级包/ota_pack.py` | 独立打包脚本（编译+CRC32+zip，不依赖车机模拟器） |
 | `test_tools/ble_crypto_test.py` | PC端BLE加密握手测试（AES-128-ECB，扫描"氛围灯"） |
 | `test_tools/ble_gcm_test.py` | PC端BLE加密握手测试（AES-256-GCM，auto-detect ECB） |
 | `test_tools/touch_crypto_test_tool.html` | 浏览器端加密测试（handshake/decrypt/encrypt/protocol四个tab） |
@@ -82,8 +85,6 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.bin` (post-build) → `.lst
 | `test_tools/touch_fsm_simulator.py` | 触摸状态机模拟器 |
 | `frame_generator/generate_correct_frames.py` | 正确协议帧生成器 |
 | `frame_generator/generate_test_frames.py` | 测试协议帧生成器 |
-| `utils/build_check.ps1` | PowerShell构建验证 |
-| `utils/crypto_vector_test.ps1` | 加密向量测试 |
 
 ### PDF文档读取（`Hardware/pdf_cache/`）
 
@@ -205,20 +206,21 @@ Context █████░░░░░ 45% │ Usage ██░░░░░░░
 | FLASH  | 0x00004000 | 120K |
 | RAM    | 0x20005000 | 76K  |
 
-- **`.highcode`** — code that must execute from RAM (flash write routines, `Main_Circulation`, all ECC/crypto hot-path functions). Copied from FLASH to RAM at init. Current size: ~13KB.
-- **`.ImageFlag`** — OTA dual-bank flag (Image A vs Image B).
+- **`.highcode`** — code that must execute from RAM (flash write routines, `Main_Circulation`, all ECC/crypto hot-path functions). Copied from FLASH to RAM at init. Current size: ~15.4KB.
+- **`.ImageFlag`** — OTA dual-bank flag (Image A vs Image B). 0x4004.
+- **`.ota_crc`** — CRC32 校验值 + 固件大小占位。0x4008 (fw_size), 0x400C (CRC32)。打包时由 patch_crc32.exe 填入实际值。
 
 ### RAM layout（典型）
 
 | Section | Address | Size |
 |---------|---------|------|
-| `.highcode_init` (vectors) | 0x20005208 | ~0x200 |
-| `.highcode` (runtime code) | 0x20005208 | 0x3464 (~13KB) |
-| `.data` (initialized) | 0x2000866C | 0xA0C |
-| `.sbss` + `.bss` (uninitialized) | 0x20009078 | 0x2EE8 |
+| `.highcode_init` (vectors) | 0x20005000 | 0x208 |
+| `.highcode` (runtime code) | 0x20005208 | 0x3D70 (~15.4KB) |
+| `.data` (initialized) | 0x20008F78 | ~0xA0C |
+| `.sbss` + `.bss` (uninitialized) | 0x20009984 | ~0x4F64 |
 | `.stack` (top) | 0x20018000 | — |
 
-Total RAM used: ~28KB / 76KB (37%). Stack space: ~48KB.
+Total RAM used: ~39KB / 76KB (51%). Stack space: ~37KB.
 
 ## Architecture
 
@@ -239,10 +241,11 @@ Total RAM used: ~28KB / 76KB (37%). Stack space: ~48KB.
 
 | File | Role |
 |------|------|
-| `main.c` | Entry, OTA bank selection, BLE+HAL+GAP init, TMOS event loop |
+| `main.c` | Entry, OTA bank selection, BLE+HAL+GAP init, TMOS event loop, .ota_crc section 占位 |
 | `peripheral.c` | BLE connection lifecycle, GATT dispatch, handshake state machine, AES-GCM, crypto selftest |
 | `mode_control.c` | Lighting state machine, LED array driver |
-| `byd_ota.c` | BYD OTA protocol (FE FE framing) |
+| `byd_ota.c` | BYD OTA protocol (FE FE framing), stream-skip, CRC32 校验调用 |
+| `ota_crc.c` | CRC32 查表法 + Flash 回读校验（查表/逐位交叉验证） |
 | `touch_crypto.c` | ECDH + ECDSA + HKDF + point compression/decompression |
 | `touch_security_proto.c` | TLV frame builder/parser for handshake opcodes |
 | `touch_proto.c` | Base protocol framing (A9 CE 31, CRC16, 4E tail) |
@@ -291,12 +294,14 @@ gain=50, EMA alpha=25%, attack step=4, release step=1, debug log divider=20
 ### Speed mode parameters (CONFIG.h)
 
 ```
-SPEED_PULSE_R/G/B = 128/0/255          // 脉冲色（紫色）
-SPEED_PULSE_BG_R/G/B = 0/0/128         // 底色（蓝色）
+SPEED_PULSE_R/G/B = 0x7C/0x18/0xD9     // 脉冲色（紫色 #7C18D9）
+SPEED_PULSE_BG_R/G/B = 0x24/0x73/0xD7  // 底色（蓝色 #2473D7）
 SPEED_PULSE_TRANS_LEN = 3               // 过渡区宽度（灯珠数）
 SPEED_PULSE_SUBPIXEL_SHIFT = 7           // 亚像素精度（7=128级, 4=16级, 3=8级）
-SPEED_PULSE_TICK_F0~F3 = 4/3/2/1       // 4 档速度（tick数）
+SPEED_PULSE_TICK_F0~F3 = 4/3/2/1       // 4 档速度（tick数），flicker_freq=0 为静态灯效
 ```
+
+flicker_freq=0 时为静态灯效：中心1蓝灯 + 两侧各4颗渐变灯 + 其余紫色。
 
 ### Breathing parameters (CONFIG.h)
 
@@ -320,6 +325,48 @@ Frame format: A9 CE 31 ∥ Ver(0x10) ∥ BizID(0x02) ∥ Flags ∥ Seq ∥ Opcod
 
 Full protocol spec in `memory/session_handover.md`.
 
+## OTA 工具链
+
+**主工具**：`BYD_Car_Simulator.exe`（车机模拟器，含 BLE 连接 + OTA 升级 + OTA 打包）
+
+**辅助工具**：
+- `ota_pack.py` — 独立打包脚本（编译+CRC32+zip），内部调用 `patch_crc32.exe` 嵌入 CRC32
+- `patch_crc32.py` / `patch_crc32.exe` — CRC32 嵌入工具（.exe 为 .py 的编译产物，被 ota_pack.py 调用）
+
+注：车机模拟器和 ota_gui.exe 内部独立实现 CRC32 计算，不调用任何外部脚本。
+
+## OTA CRC32 校验机制
+
+打包工具嵌入 CRC32 + fw_size 到 bin 文件，设备端回读 Flash 验证。
+
+**数据布局（.ota_crc section）：**
+```
+0x4008: fw_size (4B, 小端序) — 固件实际大小（chunk 对齐后）
+0x400C: CRC32   (4B, 小端序) — 固件区域 CRC32 校验值
+```
+
+**校验流程：**
+1. 打包工具（车机模拟器 ota_pack 或 ota_pack.py）计算 CRC32 并嵌入 bin
+2. OTA 传输时，设备跳过 bin 前 0x4000 字节（stream-skip，IAP 区域），从 offset 0x4000 开始写入目标 bank
+3. 每帧写入后，`FLASH_ROM_VERIFY()` 硬件回读校验，失败则 abort
+4. 传输层每帧有 CRC16 校验（Package CRC16），丢帧会重传
+5. 全部帧写入完成后，`OTA_VerifyCRC32()` 从 Flash 读取 fw_size（0x4008）和预期 CRC32（0x400C）
+6. 按 fw_size 字节回读 Flash，跳过 offset 8-15（CRC+size 区域，视为 0）计算 CRC32
+7. 与预期值对比，不匹配则拒绝 reboot
+
+**IAP 流程：**
+1. 设备重启后 IAP 读取 DataFlash 中的 ImageFlag
+2. 校验目标 bank 前 4 字节：排除 0xFFFFFFFF（擦除态）和 0x00000000（全零），无效则跳过拷贝直接启动旧固件
+3. 擦除目标 bank → 逐块拷贝 → 每块 FLASH_ROM_VERIFY 回读校验
+4. 切换 ImageFlag → 擦除源 bank → 跳转新固件
+
+**关键文件：**
+- `tools/test_tools/car_simulator/dist/BYD_Car_Simulator.exe` — 主工具（BLE + OTA 升级 + 打包，独立实现 CRC32）
+- `ota升级包/ota_pack.py` — 独立打包脚本，调用 `tools/patch_crc32.exe`
+- `tools/patch_crc32.py` / `tools/patch_crc32.exe` — CRC32 嵌入工具（被 ota_pack.py 调用）
+- `APP/ota_crc.c` — 设备端 CRC32 校验（查表+逐位交叉验证）
+- `APP/include/ota_crc.h` — 偏移常量定义
+
 ## Coding conventions
 
 - Type aliases: `u8`, `u16`, `u32`, `u64`, `s8`, `s16`, `s32`, `BOOL`
@@ -330,6 +377,7 @@ Full protocol spec in `memory/session_handover.md`.
 - BLE notify 在 GATT 回调中直接调用 `*_Notify()` 同步发送（如 `MODEGROUP1_Char5Notify`），不用 `schedule_char_echo()` 异步队列
 - 竞速模式切换 run_mode 时先关闭 race_mode 并 NOTIFY，再设置新 run_mode 并 NOTIFY（车机要求顺序：先关竞速再改模式）
 - 亮度统一使用 `manual_bright_val`，不区分自动/手动模式（车机侧控制）
+- OTA 写入时截断到 `s_target_end`，不写入超出 Image 分区的垃圾字节
 
 ## Git workflow
 
@@ -342,7 +390,7 @@ Chinese commit messages. `git add <specific files>`, not `-A`. Never push withou
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (12759 symbols, 16355 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (12760 symbols, 16365 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

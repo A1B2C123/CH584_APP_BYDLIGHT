@@ -98,6 +98,7 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
 <div class="header">
   <h1>BYD 车机模拟器</h1>
   <div class="header-right">
+    <button onclick="showOtaModal()" style="padding:4px 10px;background:rgba(74,222,128,.15);color:#4ade80;border:1px solid rgba(74,222,128,.3);border-radius:6px;font-size:11px;cursor:pointer">📦OTA</button>
     <button onclick="directTest()" style="padding:4px 8px;background:#f00;color:#fff;border:none;border-radius:4px;font-size:11px;cursor:pointer">T</button>
     <div class="mode-switch">
       <button id="btnEnc" class="active" onclick="setMode('encrypted')">加密</button>
@@ -972,6 +973,216 @@ window.addEventListener('resize', function() {
     updateSolidHandlePosition('R');
   }
 });
+
+// ============================================================
+// OTA 升级功能
+// ============================================================
+let otaFwPath = '';
+let packBinPath = '';
+let packOutDir = '';
+let otaRunning = false;
+
+function showOtaModal() {
+  document.getElementById('otaModal').classList.add('show');
+}
+function hideOtaModal() {
+  if (!otaRunning) document.getElementById('otaModal').classList.remove('show');
+}
+
+// Tab 切换
+function switchOtaTab(tab) {
+  document.getElementById('otaTabPack').style.display = tab === 'pack' ? 'block' : 'none';
+  document.getElementById('otaTabUpgrade').style.display = tab === 'upgrade' ? 'block' : 'none';
+  document.getElementById('tabPack').style.background = tab === 'pack' ? 'rgba(255,255,255,.15)' : 'transparent';
+  document.getElementById('tabPack').style.color = tab === 'pack' ? '#fff' : '#888';
+  document.getElementById('tabUpgrade').style.background = tab === 'upgrade' ? 'rgba(255,255,255,.15)' : 'transparent';
+  document.getElementById('tabUpgrade').style.color = tab === 'upgrade' ? '#fff' : '#888';
+}
+
+// 打包 Tab
+async function packSelectBin() {
+  const r = await pywebview.api.ota_select_file();
+  if (r && r.ok) {
+    packBinPath = r.path;
+    document.getElementById('packBinPath').value = r.path;
+    otaLog('[打包] 选择固件: ' + r.path, 'log-info');
+  }
+}
+async function packSelectOutDir() {
+  const r = await pywebview.api.ota_select_dir();
+  if (r && r.ok) {
+    packOutDir = r.path;
+    document.getElementById('packOutDir').value = r.path;
+    otaLog('[打包] 输出目录: ' + r.path, 'log-info');
+  }
+}
+async function doPack() {
+  if (!packBinPath) { otaLog('[打包] 请先选择 bin 文件', 'log-err'); return; }
+  const ver = document.getElementById('packVersion').value.trim();
+  if (!ver) { otaLog('[打包] 请输入版本号', 'log-err'); return; }
+  const side = document.querySelector('input[name="packSide"]:checked').value === 'R' ? 'RIGHT' : 'LEFT';
+  otaLog('=== 开始打包 ===', 'log-info');
+  otaLog('版本: ' + ver + '  左右: ' + side, 'log-info');
+  const r = await pywebview.api.ota_pack(packBinPath, ver, side, packOutDir || null);
+  if (r.ok) {
+    otaLog('打包完成!', 'log-ok');
+    otaLog('  文件: ' + r.zip, 'log-ok');
+    otaLog('  CRC32: ' + r.crc, 'log-info');
+    otaLog('  MD5: ' + r.md5, 'log-info');
+    otaLog('  固件: ' + r.fw_size + ' bytes', 'log-info');
+    otaLog('  路径: ' + r.path, 'log-info');
+  } else {
+    otaLog('打包失败: ' + r.error, 'log-err');
+  }
+}
+
+// 升级 Tab
+async function otaSelectFile() {
+  const r = await pywebview.api.ota_select_file();
+  if (r && r.ok) {
+    otaFwPath = r.path;
+    document.getElementById('otaFwPath').value = r.path;
+    otaLog('[升级] 选择固件: ' + r.path, 'log-info');
+  }
+}
+
+async function otaStart() {
+  if (otaRunning) return;
+  if (!otaFwPath) { otaLog('请先选择固件文件', 'log-err'); return; }
+  const side = document.querySelector('input[name="otaSide"]:checked').value;
+  const ver = document.getElementById('otaVersion').value || '1.0.0.0';
+  const chunk = document.getElementById('otaChunk').value || '488';
+  otaRunning = true;
+  document.getElementById('otaStartBtn').disabled = true;
+  otaLog('=== 开始 OTA 升级 ===', 'log-info');
+  otaLog('目标: ' + (side === 'L' ? '左灯' : '右灯') + '  固件: ' + otaFwPath, 'log-info');
+  otaLog('版本: ' + ver + '  分片: ' + chunk, 'log-info');
+  await pywebview.api.ota_start(side, otaFwPath, ver, chunk);
+}
+
+function otaLog(msg, cls) {
+  const box = document.getElementById('otaLogBox');
+  const line = document.createElement('div');
+  line.className = cls || '';
+  line.textContent = msg;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function onOtaLog(msg) { otaLog(msg); }
+
+function onOtaProgress(pct, msg) {
+  document.getElementById('otaProgressFill').style.width = pct + '%';
+  document.getElementById('otaProgressText').textContent = msg || pct + '%';
+}
+
+function onOtaResult(r) {
+  if (r.ok) {
+    otaLog('✓ ' + (r.message || 'OTA 完成'), 'log-ok');
+  } else {
+    otaLog('✗ OTA 失败: ' + r.error, 'log-err');
+  }
+  otaRunning = false;
+  document.getElementById('otaStartBtn').disabled = false;
+}
+
+function otaClearLog() {
+  document.getElementById('otaLogBox').innerHTML = '';
+}
+
+function otaCopyLog() {
+  const text = document.getElementById('otaLogBox').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    otaLog('已复制到剪贴板', 'log-ok');
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    otaLog('已复制到剪贴板', 'log-ok');
+  });
+}
 </script>
+
+<!-- OTA 模态框 -->
+<div class="modal-overlay" id="otaModal">
+  <div class="modal" style="width:95%;max-width:560px;max-height:80vh">
+    <div class="modal-header">
+      <h3>📦 OTA 工具</h3>
+      <button class="modal-close" onclick="hideOtaModal()">×</button>
+    </div>
+    <div style="padding:12px;overflow-y:auto;flex:1">
+      <!-- Tab 切换 -->
+      <div style="display:flex;background:rgba(255,255,255,.06);border-radius:8px;padding:3px;margin-bottom:12px">
+        <button id="tabPack" onclick="switchOtaTab('pack')" style="flex:1;padding:6px;border:none;border-radius:6px;font-size:12px;cursor:pointer;background:rgba(255,255,255,.15);color:#fff">📦 打包</button>
+        <button id="tabUpgrade" onclick="switchOtaTab('upgrade')" style="flex:1;padding:6px;border:none;border-radius:6px;font-size:12px;cursor:pointer;background:transparent;color:#888">⬆️ 升级</button>
+      </div>
+
+      <!-- 打包 Tab -->
+      <div id="otaTabPack">
+        <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+          <label style="font-size:12px;color:#aaa;min-width:50px">固件:</label>
+          <input type="text" id="packBinPath" placeholder="选择编译后的 .bin 文件" readonly style="flex:1;padding:6px 10px;background:#0f3460;border:1px solid #333;color:#eee;border-radius:6px;font-size:12px">
+          <button onclick="packSelectBin()" style="padding:6px 12px;background:#4ade80;color:#111;border:none;border-radius:6px;font-size:12px;cursor:pointer">浏览</button>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+          <label style="font-size:12px;color:#aaa;min-width:50px">输出:</label>
+          <input type="text" id="packOutDir" placeholder="默认: bin 文件同目录" readonly style="flex:1;padding:6px 10px;background:#0f3460;border:1px solid #333;color:#eee;border-radius:6px;font-size:12px">
+          <button onclick="packSelectOutDir()" style="padding:6px 12px;background:#533483;color:#eee;border:none;border-radius:6px;font-size:12px;cursor:pointer">选择</button>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:10px;align-items:center">
+          <label style="font-size:12px;color:#aaa;min-width:50px">版本:</label>
+          <input type="text" id="packVersion" placeholder="如 1.7.5.20260625" style="flex:1;padding:6px 10px;background:#0f3460;border:1px solid #333;color:#eee;border-radius:6px;font-size:12px">
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:10px;align-items:center">
+          <label style="font-size:12px;color:#aaa;min-width:50px">目标:</label>
+          <label style="font-size:12px;cursor:pointer"><input type="radio" name="packSide" value="L" checked> 左灯</label>
+          <label style="font-size:12px;cursor:pointer"><input type="radio" name="packSide" value="R"> 右灯</label>
+        </div>
+        <button onclick="doPack()" style="width:100%;padding:10px;background:#00d4ff;color:#111;border:none;border-radius:6px;font-size:14px;font-weight:bold;cursor:pointer">打包</button>
+      </div>
+
+      <!-- 升级 Tab -->
+      <div id="otaTabUpgrade" style="display:none">
+        <div style="display:flex;gap:12px;margin-bottom:10px;align-items:center">
+          <label style="font-size:12px;color:#aaa;min-width:50px">目标:</label>
+          <label style="font-size:12px;cursor:pointer"><input type="radio" name="otaSide" value="L" checked> 左灯</label>
+          <label style="font-size:12px;cursor:pointer"><input type="radio" name="otaSide" value="R"> 右灯</label>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:10px;align-items:center">
+          <label style="font-size:12px;color:#aaa;min-width:50px">固件:</label>
+          <input type="text" id="otaFwPath" placeholder="选择打包后的 A.bin 文件" readonly style="flex:1;padding:6px 10px;background:#0f3460;border:1px solid #333;color:#eee;border-radius:6px;font-size:12px">
+          <button onclick="otaSelectFile()" style="padding:6px 12px;background:#4ade80;color:#111;border:none;border-radius:6px;font-size:12px;cursor:pointer">浏览</button>
+        </div>
+        <div style="display:flex;gap:12px;margin-bottom:10px;align-items:center">
+          <label style="font-size:12px;color:#aaa;min-width:50px">版本:</label>
+          <input type="text" id="otaVersion" value="1.7.3.20260622" style="flex:1;padding:6px 10px;background:#0f3460;border:1px solid #333;color:#eee;border-radius:6px;font-size:12px">
+          <label style="font-size:12px;color:#aaa;min-width:40px">分片:</label>
+          <input type="number" id="otaChunk" value="488" min="1" max="495" style="width:60px;padding:6px 10px;background:#0f3460;border:1px solid #333;color:#eee;border-radius:6px;font-size:12px">
+        </div>
+        <button id="otaStartBtn" onclick="otaStart()" style="width:100%;padding:10px;background:#4ade80;color:#111;border:none;border-radius:6px;font-size:14px;font-weight:bold;cursor:pointer">开始升级</button>
+        <div style="margin-top:10px">
+          <div style="width:100%;height:20px;background:#0f3460;border-radius:10px;overflow:hidden;position:relative">
+            <div id="otaProgressFill" style="height:100%;background:linear-gradient(90deg,#4ade80,#22d3ee);transition:width .3s;width:0%"></div>
+            <div id="otaProgressText" style="position:absolute;width:100%;text-align:center;line-height:20px;font-size:11px;color:#fff;font-weight:bold">就绪</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 共享日志区 -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;margin-top:10px">
+        <span style="font-size:11px;color:#666">日志</span>
+        <div style="display:flex;gap:4px">
+          <button onclick="otaCopyLog()" style="padding:2px 8px;background:rgba(255,255,255,.08);color:#aaa;border:1px solid rgba(255,255,255,.12);border-radius:4px;font-size:10px;cursor:pointer">📋 复制</button>
+          <button onclick="otaClearLog()" style="padding:2px 8px;background:rgba(255,255,255,.08);color:#aaa;border:1px solid rgba(255,255,255,.12);border-radius:4px;font-size:10px;cursor:pointer">🗑 清除</button>
+        </div>
+      </div>
+      <div id="otaLogBox" style="background:#0a0a1a;border-radius:8px;padding:8px;height:180px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.5;color:#888"></div>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>

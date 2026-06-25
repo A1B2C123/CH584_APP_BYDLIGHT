@@ -15,6 +15,7 @@ SECTIONS
 		KEEP(*(SORT_NONE(.init)))
 		KEEP(*(.ImageFlag))
 		KEEP(*(.ImageFlag.*))
+		KEEP(*(.ota_crc))
 		. = ALIGN(4);
 		_einit = .;
 	} >FLASH AT>FLASH

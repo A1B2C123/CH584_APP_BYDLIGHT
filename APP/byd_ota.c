@@ -19,6 +19,7 @@
 #include "devinfo_service.h"
 #include "ota_service.h"
 #include "peripheral.h"
+#include "ota_crc.h"
 #include <string.h>
 
 extern void SwitchImageFlag(uint8_t new_flag);
@@ -64,6 +65,7 @@ static uint16_t s_pkg_crc_expect;  /* Expected package CRC from START */
 static uint16_t s_pkg_crc_run;     /* Running package CRC over written payload */
 static uint32_t s_write_addr;      /* Next flash write address in target bank */
 static uint32_t s_target_start;    /* Target bank start address (A or B) */
+static uint32_t s_target_end;      /* Target bank end address (don't write beyond) */
 static uint32_t s_recv_bytes;      /* Total payload bytes received */
 static uint8_t s_target_ver[BYD_START_TARGET_VER_LEN]; /* Target version from START */
 static uint8_t s_last_result;      /* Last OTA result for REPORT */
@@ -81,8 +83,6 @@ static uint8_t s_frame_bitmap[BYD_OTA_FRAME_BITMAP_SIZE]; /* Bitmap: bit=1 means
 
 /* FLASH_ROM_WRITE needs stable RAM source; do not pass s_asm payload directly. */
 static uint8_t s_fw_write_buf[OTA_CHAR1_LEN] __attribute__((aligned(4)));
-static uint8_t s_verify_buf[256] __attribute__((aligned(4)));
-
 static void session_clear(void); /* Clear session fields to idle defaults */
 static void full_reset(void);    /* Reset OTA state and restore watchdog control */
 
@@ -283,26 +283,6 @@ static void byd_log_flash_write(uint32_t addr, const uint8_t *buf, uint16_t len)
     PRINT("\n");
 }
 
-static uint8_t verify_flash_head_1k(void)
-{
-    uint16_t i;
-    uint8_t has_data = 0u;
-    for(i = 0u; i < 4u; i++)
-    {
-        FLASH_ROM_READ(s_target_start + (uint32_t)i * 256u, s_verify_buf, 256u);
-        if(s_verify_buf[0] != 0xFFu)
-        {
-            has_data = 1u;
-            break;
-        }
-    }
-    if(!has_data)
-    {
-        OTA_DBG_PRINT("BYD OTA: VERIFY FAIL target flash appears erased (all FF)\n");
-        return 1u;
-    }
-    return 0u;
-}
 
 /* DATA response: result code + current frame number (big-endian) */
 static void send_data_reply(uint8_t result, uint16_t frame_no)
@@ -343,6 +323,7 @@ static void session_clear(void)
     s_pkg_crc_expect = 0;
     s_pkg_crc_run = 0x0000u;
     s_target_start = IMAGE_B_START_ADD;
+    s_target_end = s_target_start + (uint32_t)IMAGE_SIZE;
     s_write_addr = s_target_start;
     s_recv_bytes = 0;
     s_frames_done = 0;
@@ -746,6 +727,7 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
             s_target_image_flag = IMAGE_B_FLAG;
             s_target_start = IMAGE_B_START_ADD;
         }
+        s_target_end = s_target_start + (uint32_t)IMAGE_SIZE;
 
         if(!byd_target_matches_curr(s_target_start, s_target_image_flag))
         {
@@ -905,10 +887,17 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
                         send_data_reply(BYD_OTA_RES_FRAME_TOO_BIG, frame_no);
                         return;
                     }
-                    if((calc_write_addr + write_len) > (s_target_start + IMAGE_SIZE))
+                    /* 截断：不写入超出 Image 分区的数据（OTA 工具可能多发垃圾字节） */
+                    if(calc_write_addr >= s_target_end)
                     {
-                        send_data_reply(BYD_OTA_RES_INSTALL_FAIL, frame_no);
+                        OTA_DBG_PRINT("BYD OTA: skip write beyond image end\n");
+                        send_data_reply(BYD_OTA_RES_OK, frame_no);
                         return;
+                    }
+                    if((calc_write_addr + write_len) > s_target_end)
+                    {
+                        write_len = (uint16_t)(s_target_end - calc_write_addr);
+                        OTA_DBG_PRINT("BYD OTA: write truncated to %u (near image end)\n", (unsigned)write_len);
                     }
 
                     write_ptr = &payload[skip_len];
@@ -919,6 +908,17 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
                     if (st != SUCCESS)
                     {
                         OTA_DBG_PRINT("BYD OTA: FLASH_ROM_WRITE err st=%u addr=0x%08lX len=%u\n",
+                              (unsigned)st, (unsigned long)calc_write_addr, (unsigned)write_len);
+                        send_data_reply(BYD_OTA_RES_INTERNAL, frame_no);
+                        Peripheral_SetOTAStatus(0);
+                        full_reset();
+                        return;
+                    }
+                    /* 写入后硬件回读校验（参考 WCH BackupUpgrade_OTA Rec_OTA_IAP_DataDeal CMD_IAP_VERIFY） */
+                    st = FLASH_ROM_VERIFY(calc_write_addr, s_fw_write_buf, write_len);
+                    if (st != SUCCESS)
+                    {
+                        OTA_DBG_PRINT("BYD OTA: FLASH_ROM_VERIFY err st=%u addr=0x%08lX len=%u\n",
                               (unsigned)st, (unsigned long)calc_write_addr, (unsigned)write_len);
                         send_data_reply(BYD_OTA_RES_INTERNAL, frame_no);
                         Peripheral_SetOTAStatus(0);
@@ -964,9 +964,9 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
                     OTA_DBG_PRINT("BYD OTA: all frames done bytes=%lu/%u frames=%u report_target=%u reboot_flag=%u\n",
                           (unsigned long)s_recv_bytes, (unsigned)s_frames_done,
                           (unsigned)s_total_frames, (unsigned)report_flag, (unsigned)boot_flag);
-                    if(verify_flash_head_1k())
+                    if(OTA_VerifyCRC32(s_target_start))
                     {
-                        OTA_DBG_PRINT("BYD OTA: FLASH verify FAIL, abort reboot\n");
+                        OTA_DBG_PRINT("BYD OTA: CRC32 verify FAIL, abort reboot\n");
                         s_last_result = BYD_OTA_RES_INSTALL_FAIL;
                         send_report_reply();
                         full_reset();

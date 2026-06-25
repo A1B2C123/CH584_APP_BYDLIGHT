@@ -239,7 +239,7 @@ typedef  enum{
 
 /* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
 #ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.7.3.20260622"
+#define BYD_FIRMWARE_VERSION                "1.7.4.20260626"
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):

@@ -10,7 +10,8 @@ Usage:
   python car_simulator.py
 """
 
-import asyncio, sys, struct, hashlib, hmac, os, threading, json, time
+import asyncio, sys, struct, hashlib, hmac, os, threading, json, time, math
+from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -817,6 +818,327 @@ class Backend:
         return self._write_with_confirm(side, CHAR_FLICKER_FREQ, bytes([v]), "flicker_freq",
                                          matcher=lambda d, v=v: d[0] == v)
 
+    # ---- OTA 子功能 ----
+    def ota_select_file(self):
+        """打开文件选择对话框"""
+        try:
+            self.window.minimize()
+            time.sleep(0.2)
+            result = self.window.create_file_dialog(webview.OPEN_DIALOG,
+                file_types=('固件文件 (*.bin)', '所有文件 (*.*)'))
+            self.window.restore()
+            if result and len(result) > 0:
+                return {"ok": True, "path": result[0]}
+            return {"ok": False, "error": "未选择文件"}
+        except Exception as e:
+            self.window.restore()
+            return {"ok": False, "error": str(e)}
+
+    def ota_start(self, side, bin_path, version, chunk_size):
+        """对指定侧灯执行 OTA 升级（复用已有 BLE 连接）"""
+        conn = self._get_conn(side)
+        if not conn or not conn.connected:
+            return {"ok": False, "error": f"{side} 灯未连接"}
+        try:
+            chunk = int(chunk_size) if chunk_size else 488
+        except:
+            chunk = 488
+
+        async def _ota():
+            ota = OtaEngine()
+            ota.log_cb = lambda msg: self._eval(f'onOtaLog({json.dumps(msg)})')
+            ota.progress_cb = lambda pct, msg: self._eval(f'onOtaProgress({pct}, {json.dumps(msg)})')
+            try:
+                # 复用车机模拟器的 BLE 连接
+                r = await ota.attach(conn.client)
+                if not r["ok"]:
+                    self._eval(f'onOtaResult({json.dumps(r)})')
+                    return
+                r = await ota.ota_upgrade(bin_path, version, chunk)
+                self._eval(f'onOtaResult({json.dumps(r)})')
+            except Exception as e:
+                self._eval(f'onOtaResult({json.dumps({"ok": False, "error": str(e)})})')
+            finally:
+                await ota.detach()
+
+        asyncio.run_coroutine_threadsafe(_ota(), self.loop)
+        return {"ok": True}
+
+    def ota_select_dir(self):
+        """选择输出目录"""
+        try:
+            self.window.minimize()
+            import time; time.sleep(0.2)
+            result = self.window.create_file_dialog(webview.FOLDER_DIALOG)
+            self.window.restore()
+            if result and len(result) > 0:
+                return {"ok": True, "path": result[0]}
+            return {"ok": False, "error": "未选择目录"}
+        except Exception as e:
+            self.window.restore()
+            return {"ok": False, "error": str(e)}
+
+    def ota_pack(self, bin_path, version, side, output_dir=None):
+        """OTA 打包：CRC32 patch + zip 打包"""
+        import zipfile
+        FIRMWARE_START = 0x4000
+        FW_SIZE_OFFSET = 0x4008
+        CRC_OFFSET     = 0x400C
+        OTA_CHUNK_SIZE = 488
+
+        def crc32(data):
+            table = []
+            for i in range(256):
+                c = i
+                for _ in range(8):
+                    c = (c >> 1) ^ 0xEDB88320 if c & 1 else c >> 1
+                table.append(c)
+            v = 0xFFFFFFFF
+            for b in data:
+                v = table[(v ^ b) & 0xFF] ^ (v >> 8)
+            return v ^ 0xFFFFFFFF
+
+        try:
+            model_id = "0x167501" if side == "RIGHT" else "0x780B73"
+            with open(bin_path, 'rb') as f:
+                bin_data = bytearray(f.read())
+
+            fw_size = len(bin_data) - FIRMWARE_START
+            rem = fw_size % OTA_CHUNK_SIZE
+            if rem != 0:
+                fw_size += OTA_CHUNK_SIZE - rem
+
+            # CRC32 patch
+            alloc = FIRMWARE_START + fw_size
+            new_bin = bytearray(alloc)
+            new_bin[:len(bin_data)] = bin_data
+            fw = bytearray(new_bin[FIRMWARE_START:])
+            # 清零 CRC+size 区域（offset 8-15），与 patch_crc32.py / ota_crc.c 一致
+            for i in range(8, 16):
+                if i < len(fw): fw[i] = 0
+            crc_val = crc32(fw[:fw_size])
+            struct.pack_into('<I', new_bin, CRC_OFFSET, crc_val)
+            struct.pack_into('<I', new_bin, FW_SIZE_OFFSET, fw_size)
+            with open(bin_path, 'wb') as f:
+                f.write(new_bin)
+
+            # MD5
+            md5 = hashlib.md5(new_bin).hexdigest()
+
+            # zip
+            out_dir = output_dir if output_dir else os.path.dirname(bin_path)
+            dn = f"{version}_{side}"
+            td = os.path.join(out_dir, dn)
+            zp = os.path.join(out_dir, f"{dn}.zip")
+            os.makedirs(td, exist_ok=True)
+            with open(os.path.join(td, f"{version}_A.bin"), 'wb') as f: f.write(new_bin)
+            with open(os.path.join(td, f"{version}_B.bin"), 'wb') as f: f.write(new_bin)
+            with open(os.path.join(td, "Config.xml"), 'w', encoding='utf-8') as f:
+                f.write(f'<Configure>\n  <ModelID Used=\"true\">{model_id}</ModelID>\n  <MD5 Used=\"true\" FileName=\"{version}_A.bin\">{md5}</MD5>\n  <MD5 Used=\"true\" FileName=\"{version}_B.bin\">{md5}</MD5>\n</Configure>\n')
+            if os.path.exists(zp): os.remove(zp)
+            with zipfile.ZipFile(zp, 'w', zipfile.ZIP_DEFLATED) as zf:
+                for fn in os.listdir(td):
+                    zf.write(os.path.join(td, fn), fn)
+            import shutil
+            shutil.rmtree(td)
+
+            return {"ok": True, "zip": os.path.basename(zp), "crc": f"0x{crc_val:08X}", "md5": md5, "fw_size": fw_size, "path": zp}
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+
+# ============================================================
+# BYD OTA Protocol (from byd_ota_tool.py)
+# ============================================================
+OTA_CHAR1_WRITE  = f"0000200c{UUID_BASE}"
+OTA_CHAR2_NOTIFY = f"0000200d{UUID_BASE}"
+
+BYD_HDR = bytes([0xFE, 0xFE])
+BYD_PROTO_VER = 0x01
+BYD_FRAME_OVERHEAD = 8
+BYD_MSG_START  = 0x11
+BYD_MSG_DATA   = 0x12
+BYD_MSG_REPORT = 0x13
+MAX_DATA_CHUNK = 495
+
+OTA_RESULT_CODES = {
+    0x00: "OK", 0x06: "整包CRC校验失败", 0x0A: "安装失败",
+    0x0B: "帧CRC校验错误", 0x0C: "帧过大", 0x0F: "OTA已在进行中",
+    0x7F: "设备内部错误",
+}
+
+def _ota_build_crc16_table():
+    table = []
+    for i in range(256):
+        crc = i << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else (crc << 1)
+            crc &= 0xFFFF
+        table.append(crc)
+    return table
+
+_OTA_CRC16_TABLE = _ota_build_crc16_table()
+
+def ota_frame_crc16(data):
+    crc = 0x0000
+    for i, b in enumerate(data):
+        if i == 4 or i == 5: b = 0
+        crc = ((crc >> 8) & 0xFF) ^ _OTA_CRC16_TABLE[(crc ^ b) & 0xFF]
+    return crc & 0xFFFF
+
+def ota_pkg_crc16(data, init=0x0000):
+    crc = init
+    for b in data:
+        crc = ((crc >> 8) & 0xFF) ^ _OTA_CRC16_TABLE[(crc ^ b) & 0xFF]
+    return crc & 0xFFFF
+
+def ota_build_frame(msg, payload):
+    length = len(payload)
+    frm = bytearray(BYD_FRAME_OVERHEAD + length)
+    frm[0] = 0xFE; frm[1] = 0xFE; frm[2] = BYD_PROTO_VER; frm[3] = msg
+    frm[6] = (length >> 8) & 0xFF; frm[7] = length & 0xFF
+    frm[8:8+length] = payload
+    crc = ota_frame_crc16(bytes(frm))
+    frm[4] = (crc >> 8) & 0xFF; frm[5] = crc & 0xFF
+    return bytes(frm)
+
+class OtaEngine:
+    def __init__(self):
+        self.client = None
+        self.connected = False
+        self.notify_data = None
+        self.notify_event = None
+        self.log_cb = None
+        self.progress_cb = None
+        self._attached = False  # 是否复用外部连接
+
+    def _log(self, msg):
+        dbg.info(msg)
+        if self.log_cb: self.log_cb(msg)
+
+    def _progress(self, pct, msg=""):
+        if self.progress_cb: self.progress_cb(pct, msg)
+
+    def _on_notify(self, sender, data):
+        self._log(f"[OTA] ← Notify: {data.hex()}")
+        self.notify_data = data
+        if self.notify_event: self.notify_event.set()
+
+    async def attach(self, client):
+        """复用车机模拟器已有的 BLE 连接"""
+        self.client = client
+        self.connected = client.is_connected
+        self._attached = True
+        if not self.connected:
+            return {"ok": False, "error": "BLE 连接已断开"}
+        try:
+            await self.client.start_notify(OTA_CHAR2_NOTIFY, self._on_notify)
+            self._log(f"[OTA] 复用连接 MTU={self.client.mtu_size}")
+            return {"ok": True, "mtu": self.client.mtu_size}
+        except Exception as e:
+            self._log(f"[OTA] 订阅 OTA Notify 失败: {e}")
+            return {"ok": False, "error": str(e)}
+
+    async def detach(self):
+        """取消 OTA Notify 订阅，不断开连接"""
+        if self.client and self._attached:
+            try:
+                await self.client.stop_notify(OTA_CHAR2_NOTIFY)
+            except:
+                pass
+            self._attached = False
+
+    async def _send_and_wait(self, frame, timeout=10.0):
+        self.notify_event = asyncio.Event()
+        self.notify_data = None
+        self._log(f"[OTA] → Send: {frame[:8].hex()}... ({len(frame)} bytes)")
+        await self.client.write_gatt_char(OTA_CHAR1_WRITE, frame, response=True)
+        try:
+            await asyncio.wait_for(self.notify_event.wait(), timeout)
+            return self.notify_data
+        except asyncio.TimeoutError:
+            self._log("[OTA] ⚠ 等待应答超时")
+            return None
+
+    async def _send_only(self, frame):
+        self._log(f"[OTA] → Send: {frame[:8].hex()}... ({len(frame)} bytes)")
+        await self.client.write_gatt_char(OTA_CHAR1_WRITE, frame, response=True)
+
+    async def ota_upgrade(self, bin_path, version="1.0.0.0", chunk_size=488):
+        if not self.connected:
+            return {"ok": False, "error": "未连接"}
+        self._log(f"[OTA] 读取固件: {bin_path}")
+        try:
+            fw_data = Path(bin_path).read_bytes()
+        except Exception as e:
+            return {"ok": False, "error": f"读取文件失败: {e}"}
+        fw_size = len(fw_data)
+        self._log(f"[OTA] 固件大小: {fw_size} bytes ({fw_size/1024:.1f} KB)")
+        if fw_size > 120 * 1024:
+            return {"ok": False, "error": f"固件过大 ({fw_size} > 122880)"}
+
+        if chunk_size > MAX_DATA_CHUNK: chunk_size = MAX_DATA_CHUNK
+        total_frames = math.ceil(fw_size / chunk_size)
+        self._log(f"[OTA] 分帧: {total_frames} 帧, 每帧 {chunk_size} bytes")
+
+        pkg_crc = 0x0000
+        for i in range(total_frames):
+            start = i * chunk_size
+            end = min(start + chunk_size, fw_size)
+            chunk = fw_data[start:end]
+            # 与 BYD 原厂一致：最后一帧不补零，按实际长度计算 CRC
+            pkg_crc = ota_pkg_crc16(chunk, pkg_crc)
+        self._log(f"[OTA] 包级 CRC16: 0x{pkg_crc:04X}")
+
+        self._progress(0, "发送 START...")
+        ver_bytes = version.encode('ascii')[:16].ljust(16, b'\x00')
+        start_payload = ver_bytes + struct.pack('>H', chunk_size) + struct.pack('>H', total_frames) + struct.pack('>H', pkg_crc)
+        start_frame = ota_build_frame(BYD_MSG_START, start_payload)
+        resp = await self._send_and_wait(start_frame, timeout=30)
+        if resp is None: return {"ok": False, "error": "START 应答超时"}
+        if len(resp) < 9: return {"ok": False, "error": f"START 应答太短: {resp.hex()}"}
+        rc = resp[8]
+        rc_msg = OTA_RESULT_CODES.get(rc, f"未知(0x{rc:02X})")
+        self._log(f"[OTA] START 应答: 0x{rc:02X} ({rc_msg})")
+        if rc != 0x00: return {"ok": False, "error": f"START 失败: {rc_msg}"}
+
+        self._log("[OTA] 开始传输数据帧...")
+        for i in range(total_frames):
+            start = i * chunk_size
+            end = min(start + chunk_size, fw_size)
+            chunk = fw_data[start:end]
+            # 与 BYD 原厂一致：最后一帧不补零，按实际长度发送
+            data_payload = struct.pack('>H', i) + b'\x00\x00\x00\x00' + chunk
+            data_frame = ota_build_frame(BYD_MSG_DATA, data_payload)
+            resp = await self._send_and_wait(data_frame, timeout=5)
+            if resp is None: return {"ok": False, "error": f"DATA frame#{i} 应答超时"}
+            if len(resp) < 11: return {"ok": False, "error": f"DATA frame#{i} 应答太短"}
+            rc = resp[8]
+            if rc != 0x00:
+                rc_msg = OTA_RESULT_CODES.get(rc, f"未知(0x{rc:02X})")
+                return {"ok": False, "error": f"DATA frame#{i} 失败: {rc_msg}"}
+            pct = int((i + 1) / total_frames * 100)
+            self._progress(pct, f"传输中 {i+1}/{total_frames} ({pct}%)")
+            if (i + 1) % 10 == 0 or i == total_frames - 1:
+                self._log(f"[OTA] DATA frame#{i} OK [{pct}%]")
+
+        self._progress(100, "传输完成，发送 REPORT...")
+        self._log("[OTA] 所有帧传输完成，发送 REPORT 触发重启")
+        report_frame = ota_build_frame(BYD_MSG_REPORT, b'\x00')
+        await self._send_only(report_frame)
+
+        self._log("[OTA] 等待设备重启...")
+        for _ in range(50):
+            if not self.client.is_connected: break
+            await asyncio.sleep(0.1)
+
+        if self.client.is_connected:
+            self._log("[OTA] 设备未自动断开")
+            return {"ok": True, "warning": "设备未自动断开，可能需要手动重启"}
+        else:
+            self._log("[OTA] ✓ 设备已断开，OTA 完成")
+            self.connected = False
+            return {"ok": True, "message": "OTA 完成，设备正在重启"}
+
 # ============================================================
 # Main
 # ============================================================
@@ -849,6 +1171,10 @@ def main():
     window.expose(backend.set_flicker_freq)
     window.expose(backend.set_custom_name)
     window.expose(backend.read_custom_name)
+    window.expose(backend.ota_select_file)
+    window.expose(backend.ota_select_dir)
+    window.expose(backend.ota_start)
+    window.expose(backend.ota_pack)
 
     webview.start(debug=False)
 
