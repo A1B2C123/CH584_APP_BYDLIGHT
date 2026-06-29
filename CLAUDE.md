@@ -377,6 +377,8 @@ Full protocol spec in `memory/session_handover.md`.
 - BLE notify 在 GATT 回调中直接调用 `*_Notify()` 同步发送（如 `MODEGROUP1_Char5Notify`），不用 `schedule_char_echo()` 异步队列
 - 竞速模式切换 run_mode 时先关闭 race_mode 并 NOTIFY，再设置新 run_mode 并 NOTIFY（车机要求顺序：先关竞速再改模式）
 - 亮度统一使用 `manual_bright_val`，不区分自动/手动模式（车机侧控制）
+- 亮度映射：车机发 [0,100] 映射到实际 [13%,100%]，公式 `13 + (车机值 * 87 / 100)`，避免灯完全熄灭
+- MTU 检查不拒绝握手，只打印警告（兼容车机 MTU 协商时序）
 - OTA 写入时截断到 `s_target_end`，不写入超出 Image 分区的垃圾字节
 
 ## Git workflow

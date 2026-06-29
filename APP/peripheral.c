@@ -627,8 +627,8 @@ static uint8_t touch_handle_gw_init(const uint8_t *payload, uint16_t payload_len
         if(curMtu <= 23u)
         {
             PRINT("TOUCH GW_INIT: REJECTED, MTU=%u too small (need >23)\n", (unsigned)curMtu);
-            touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);
-            return 0u;
+            //touch_send_crypto_error(seq, TOUCH_CRYPTO_ERR_UNKNOWN);      //拒绝握手
+            //return 0u;
         }
     }
 
@@ -4088,12 +4088,16 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             schedule_deferred_save();
             g_state2DeferredPending = 1u;
             tmos_start_task(Peripheral_TaskID, STATE2_DEFERRED_SYNC_EVT, STATE2_DEFERRED_SYNC_DELAY_MS);
-            /* 协议要求：竞速模式关闭后 notify Mode Select 特性 */
+            /* 协议要求：竞速模式切换时 notify Mode Select 特性 */
             if(newValue == RACE_MODE_OFF)
             {
                 MODEGROUP1Char5[0] = (uint8_t)frame.payload.run_mode;
                 MODEGROUP1_Char5Notify(MODEGROUP1Char5, 1);
-                //schedule_char_echo(MODEGROUP1_CHAR5, MODEGROUP1Char5, 1);
+            }
+            else
+            {
+                MODEGROUP1Char5[0] = 0x03;
+                MODEGROUP1_Char5Notify(MODEGROUP1Char5, 1);
             }
             break;
         }

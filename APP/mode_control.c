@@ -191,8 +191,11 @@ void RGB_Effects_Update(void)
     }
 
     /* 亮度设置：设备端不区分自动/手动，统一使用 manual_bright_val
-     * 车机通过 CHAR15 (0x0014) 写入亮度值，直接应用 */
-    RGB_Brightness = (float)frame.payload.manual_bright_val / 100.0f;
+     * 车机通过 CHAR15 (0x0014) 写入亮度值，映射到 [13%, 100%]
+     * 映射公式：实际亮度 = 13 + (车机值 * 87 / 100) */
+    uint8_t bright = frame.payload.manual_bright_val;
+    uint8_t mapped = 13u + (uint8_t)((uint16_t)bright * 87u / 100u);
+    RGB_Brightness = (float)mapped / 100.0f;
 
     // 颜色选择 - 竞速模式跳过（颜色由速度效果函数硬编码）
     if (frame.payload.race_mode != RACE_MODE_ON)
@@ -513,12 +516,14 @@ void ModeControl_SetTouchSlide(uint8_t direction, uint8_t steps)
     if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_MANUAL)
     {
      	frame.payload.manual_bright_val=newBright;
-      RGB_Brightness = (float)frame.payload.manual_bright_val / 100.0f;
+      uint8_t mapped = 13u + (uint8_t)((uint16_t)newBright * 87u / 100u);
+      RGB_Brightness = (float)mapped / 100.0f;
     }
     else if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_AUTO)
     {
      	frame.payload.auto_bright_val=newBright;
-    	RGB_Brightness = (float)frame.payload.auto_bright_val / 100.0f;
+      uint8_t mapped = 13u + (uint8_t)((uint16_t)newBright * 87u / 100u);
+    	RGB_Brightness = (float)mapped / 100.0f;
     }
     PRINT("ModeControl_SetTouchSlide: direction=%d, steps=%d, newBright=%d\n", direction, steps, newBright);
     ModeControl_SaveState();
