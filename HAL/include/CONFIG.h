@@ -239,7 +239,7 @@ typedef  enum{
 
 /* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
 #ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.7.4.20260626"
+#define BYD_FIRMWARE_VERSION                "1.7.7.20260742"
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
@@ -247,7 +247,7 @@ typedef  enum{
  * 1 = right: Model ID 0x167501, manufacturer UTF-8 "右拾音氛围灯"
  */
 #ifndef BYD_AMBIENT_RIGHT_SIDE
-#define BYD_AMBIENT_RIGHT_SIDE              0
+#define BYD_AMBIENT_RIGHT_SIDE              1
 #endif
 
 /* ============================
@@ -258,6 +258,18 @@ typedef  enum{
  */
 #ifndef BYD_FEATURE_RGB_ENABLE
 #define BYD_FEATURE_RGB_ENABLE              1
+#endif
+
+/* RGB LED 灯珠数量选择
+ *
+ * 支持的灯珠数量：
+ *   25 = 原始25灯珠配置（默认，单中心点）
+ *   24 = 新版24灯珠配置（双中心点：11和12）
+ *
+ * 切换方法：修改下面这行的数字即可！
+ */
+#ifndef BYD_RGB_LED_COUNT
+#define BYD_RGB_LED_COUNT                   24    /* ★ 改这里切换灯珠数量 ★ */
 #endif
 
 /* RGB LED封装类型选择（单线串行协议）
@@ -402,6 +414,14 @@ typedef  enum{
  */
 #ifndef BYD_TEST_TOUCH_LOCAL_CONTROL
 #define BYD_TEST_TOUCH_LOCAL_CONTROL            0
+#endif
+
+/* 单色循环测试模式（测试用）：
+ * 1 = 开启，上电后锁定在 7 色循环（红→绿→蓝→黄→青→紫→白），每秒切换
+ * 0 = 关闭（默认）
+ */
+#ifndef BYD_TEST_COLOR_CYCLE_ENABLE
+#define BYD_TEST_COLOR_CYCLE_ENABLE             0
 #endif
 
 /* 连接/同步链路（0x0018）详细日志 */
@@ -622,8 +642,16 @@ typedef  enum{
 #endif
 
 /* DET 温度保护（依据原理图标注点）：
- * 参考值：75C -> 1.47K, -30C -> 175.8K
- * 当温度高于上限或低于下限时触发关机动作。
+ * 电路：VCC(3V) → R_pullup(51K) → ADC(PA4) → NTC(10K@25°C, B3950) → GND
+ * ADC 阈值直接判断（方案①）— 零除法、零浮点
+ * 公式：ADC = 4095 × R_ntc / (R_pullup + R_ntc)
+ *   75°C:  R_ntc=1.459KΩ → ADC=114
+ *   73°C:  R_ntc≈1.604KΩ → ADC=125  (2°C余量)
+ *   -30°C: R_ntc=175.8KΩ → ADC=3174
+ *   -28°C: R_ntc≈152.6KΩ → ADC=3069  (2°C余量)
+ * NTC特性：温度↑ → 阻值↓ → ADC↓
+ *   过热判断：adc ≤ 阈值（阻值小）
+ *   过冷判断：adc ≥ 阈值（阻值大）
  */
 #ifndef BYD_TEMP_PROTECT_ENABLE
 #define BYD_TEMP_PROTECT_ENABLE             1
@@ -631,14 +659,17 @@ typedef  enum{
 #ifndef BYD_TEMP_PROTECT_SHUTDOWN_ENABLE
 #define BYD_TEMP_PROTECT_SHUTDOWN_ENABLE    1
 #endif
-#ifndef BYD_TEMP_PULLUP_RES_OHM
-#define BYD_TEMP_PULLUP_RES_OHM             51000u
+#ifndef NTC_HOT_ADC_THRESHOLD
+#define NTC_HOT_ADC_THRESHOLD               125u    /* ≤此值=过热 */
 #endif
-#ifndef BYD_TEMP_HOT_RES_OHM
-#define BYD_TEMP_HOT_RES_OHM                1470u
+#ifndef NTC_HOT_ADC_RECOVER
+#define NTC_HOT_ADC_RECOVER                 200u    /* ≥此值=过热恢复(滞回，比触发高) */
 #endif
-#ifndef BYD_TEMP_COLD_RES_OHM
-#define BYD_TEMP_COLD_RES_OHM               175800u
+#ifndef NTC_COLD_ADC_THRESHOLD
+#define NTC_COLD_ADC_THRESHOLD              3069u   /* ≥此值=过冷(≤-28°C) */
+#endif
+#ifndef NTC_COLD_ADC_RECOVER
+#define NTC_COLD_ADC_RECOVER                3049u   /* ≤此值=过冷恢复(滞回，比触发低20) */
 #endif
 /* 10ms LED轮询下，10=100ms检测一次 */
 #ifndef BYD_TEMP_PROTECT_SAMPLE_DIV
@@ -648,7 +679,34 @@ typedef  enum{
 #define BYD_TEMP_PROTECT_DEBOUNCE_CNT       3u
 #endif
 #ifndef BYD_TEMP_PROTECT_LOG_ENABLE
-#define BYD_TEMP_PROTECT_LOG_ENABLE         0
+#define BYD_TEMP_PROTECT_LOG_ENABLE         1
+#endif
+
+/* 温度采样次数（丢弃首次 + 多次采样取平均，参考官方例程）
+ * 建议范围：3~10，越大越稳定但耗时越长 */
+#ifndef BYD_TEMP_PROTECT_SAMPLE_COUNT
+#define BYD_TEMP_PROTECT_SAMPLE_COUNT       5u
+#endif
+
+/* 温度 ADC 值 BLE Notify 上报（测试用，恒温箱调试时打开）
+ * 通过 ModeGroup1 CHAR20 (UUID: 0x1016) notify 上报 ADC 原始值（2字节小端）
+ * 车机模拟器需订阅 0x1016 的 CCCD 才能收到 */
+#ifndef BYD_TEMP_ADC_NOTIFY_ENABLE
+#define BYD_TEMP_ADC_NOTIFY_ENABLE          1
+#endif
+
+/* 亮度映射范围（百分比）
+ * 最低亮度：避免灯完全熄灭，竞速模式用 RACE 值，其他模式用 NORMAL 值
+ * 最大亮度：限制最大电流，降低白色灯功耗
+ * 映射公式：实际亮度 = 最低亮度 + (车机值 * (最大亮度 - 最低亮度) / 100) */
+#ifndef BYD_BRIGHT_MIN_NORMAL
+#define BYD_BRIGHT_MIN_NORMAL               30u     /* 其他模式最低亮度（提高呼吸分辨率） */
+#endif
+#ifndef BYD_BRIGHT_MIN_RACE
+#define BYD_BRIGHT_MIN_RACE                 23u     /* 竞速模式最低亮度 */
+#endif
+#ifndef BYD_BRIGHT_MAX
+#define BYD_BRIGHT_MAX                      80u     /* 最大亮度（降低白色灯电流） */
 #endif
 
 /* 呼吸模式亮度增强系数（百分比）：
@@ -657,7 +715,7 @@ typedef  enum{
  * 建议范围：100~160
  */
 #ifndef BYD_BREATH_BRIGHTNESS_BOOST_PCT
-#define BYD_BREATH_BRIGHTNESS_BOOST_PCT     40
+#define BYD_BREATH_BRIGHTNESS_BOOST_PCT     120
 #endif
 
 /* 呼吸灯步进量：每次 Effect_Breath 调用时 breath_val 增减的值

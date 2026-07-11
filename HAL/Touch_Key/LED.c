@@ -18,13 +18,29 @@
 /* 头文件包含 */
 #include "HAL.h"
 #include "mode_control.h"
+#include "peripheral.h"
 #include <math.h>  /* powf() for Gamma correction in breath effect */
 uint16_t Audio_Single_change = 0;  /* 音频信号变化标志，检测到变化时置1触发重绘 */
 float RGB_Brightness = 1.0f;     /* 全局亮度系数 0.0~1.0 */
 uint8_t rgb_color_mode_index = 6;     /* 当前拾音灯效索引 */
-uint32_t RGBdataArray[25]={0};
+uint32_t RGBdataArray[RGB_LED_COUNT]={0};
 void adc_val_to_rgb_mode(void);
 extern LightFrame_t volatile frame;
+
+/* 单色循环测试模式 */
+#if (BYD_TEST_COLOR_CYCLE_ENABLE)
+static const uint8_t g_cycle_colors[7][3] = {
+    {255, 0,   0  },  /* 红 */
+    {0,   255, 0  },  /* 绿 */
+    {0,   0,   255},  /* 蓝 */
+    {255, 255, 0  },  /* 黄 */
+    {0,   255, 255},  /* 青 */
+    {255, 0,   255},  /* 紫 */
+    {255, 255, 255},  /* 白 */
+};
+static uint8_t  s_cycle_idx = 0;   /* 当前颜色索引 */
+static uint16_t s_cycle_cnt = 0;   /* 轮询计数器 */
+#endif
 
 /* JJJ-P2-50505V12MA25-Y010 datasheet:
  * Trst (reset low) minimum is 80us.
@@ -90,30 +106,41 @@ uint8_t RGB_Color_Tab[37][3] = {
 static uint8_t s_temp_trip_cnt;
 static uint8_t s_temp_sample_div;
 static uint8_t s_temp_shutdown_latched;
+static uint8_t s_adc_initialized;       /* ADC GPIO 是否已初始化 */
+static signed short s_adc_calib_value;  /* ADC Rough 校准值 */
+
+/* 温度采样次数（丢弃首次 + 多次采样取平均） */
+#ifndef BYD_TEMP_PROTECT_SAMPLE_COUNT
+#define BYD_TEMP_PROTECT_SAMPLE_COUNT   5u
+#endif
+
+/*
+ * ADC 阈值直接判断（方案①）— 零除法、零浮点
+ *
+ * 电路：VCC(3V) → R_pullup(51K) → ADC(PA4) → NTC(10K@25°C, B3950) → GND
+ * 公式：ADC = 4095 × R_ntc / (R_pullup + R_ntc)
+ *
+ * 手册查表（Rnor 列）+ 插值计算：
+ *   75°C:  R_ntc = 1.459KΩ → ADC = 114
+ *   73°C:  R_ntc ≈ 1.604KΩ → ADC = 125  (2°C 余量)
+ *   -30°C: R_ntc = 175.8KΩ → ADC = 3174
+ *   -28°C: R_ntc ≈ 152.6KΩ → ADC = 3069  (2°C 余量)
+ *
+ * NTC 特性：温度↑ → 阻值↓ → ADC↓
+ *   过热判断：adc ≤ 阈值（阻值小）
+ *   过冷判断：adc ≥ 阈值（阻值大）
+ */
+#ifndef NTC_HOT_ADC_THRESHOLD
+#define NTC_HOT_ADC_THRESHOLD     125u   /* ≤此值=过热(≥73°C) */
+#endif
+#ifndef NTC_COLD_ADC_THRESHOLD
+#define NTC_COLD_ADC_THRESHOLD    3069u  /* ≥此值=过冷(≤-28°C) */
+#endif
 
 static uint8_t byd_temp_det_trip(uint16_t adc)
 {
-    uint32_t r_ntc;
-    uint32_t denom;
-
-    if(adc >= 4095u)
-    {
-        /* Saturated high -> equivalent to extremely high NTC resistance (very cold). */
-        r_ntc = 0xFFFFFFFFu;
-    }
-    else
-    {
-        denom = (uint32_t)(4095u - adc);
-        if(denom == 0u)
-            return 1u;
-        r_ntc = ((uint32_t)BYD_TEMP_PULLUP_RES_OHM * (uint32_t)adc) / denom;
-    }
-
-    /* Hot end: resistance decreases; Cold end: resistance increases. */
-    if(r_ntc <= (uint32_t)BYD_TEMP_HOT_RES_OHM)
-        return 1u;
-    if(r_ntc >= (uint32_t)BYD_TEMP_COLD_RES_OHM)
-        return 1u;
+    if(adc <= NTC_HOT_ADC_THRESHOLD)   return 1u;  /* 过热 */
+    if(adc >= NTC_COLD_ADC_THRESHOLD)  return 1u;  /* 过冷 */
     return 0u;
 }
 
@@ -129,23 +156,53 @@ static void byd_temp_protect_poll(void)
         return;
     s_temp_sample_div = 0u;
 
-    GPIOA_ModeCfg(CH59X_DET_PIN, GPIO_ModeIN_Floating);
-    ADC_ExtSingleChSampInit(SampleFreq_8, ADC_PGA_0);
-    ADC_ChannelCfg(CH59X_DET_CH);
-    adc_det = ADC_ExcutSingleConver();
-
-#if (BYD_TEMP_PROTECT_LOG_ENABLE)
+    /* 首次调用时初始化 ADC GPIO 和校准（参考官方例程） */
+    if(!s_adc_initialized)
     {
-        uint32_t r_ntc_dbg = 0;
-        uint32_t denom_dbg = (uint32_t)(4095u - adc_det);
-        if(denom_dbg != 0u)
-            r_ntc_dbg = ((uint32_t)BYD_TEMP_PULLUP_RES_OHM * (uint32_t)adc_det) / denom_dbg;
-        PRINT("TEMP DET: adc=%u ntc_r=%u ohm trip=%u cnt=%u\n",
-              (unsigned)adc_det, (unsigned)r_ntc_dbg, (unsigned)trip, (unsigned)s_temp_trip_cnt);
-    }
+        GPIOA_ModeCfg(CH59X_DET_PIN, GPIO_ModeIN_Floating);
+        ADC_ExtSingleChSampInit(SampleFreq_8_or_4, ADC_PGA_0);
+        ADC_ChannelCfg(CH59X_DET_CH);
+        R8_ADC_CONVERT |= RB_ADC_SAMPLE_TIME;  /* 7时钟采样时间，高阻抗源必须 */
+        s_adc_calib_value = ADC_DataCalib_Rough();
+        s_adc_initialized = 1u;
+#if (BYD_TEMP_PROTECT_LOG_ENABLE)
+        PRINT("TEMP DET: ADC initialized, calib=%d\n", (int)s_adc_calib_value);
 #endif
+    }
+
+    /* 每次采样前恢复 ADC 配置（麦克风 adc_val_to_rgb_mode() 可能已覆盖通道） */
+    ADC_ExtSingleChSampInit(SampleFreq_8_or_4, ADC_PGA_0);
+    ADC_ChannelCfg(CH59X_DET_CH);
+    R8_ADC_CONVERT |= RB_ADC_SAMPLE_TIME;
+
+    /* 丢弃首次采样（ADC 充电效应，参考官方例程） */
+    ADC_ExcutSingleConver();  /* 丢弃首次 */
+
+    /* 多次采样取平均（参考官方例程：20次采样） */
+    {
+        uint32_t adc_sum = 0u;
+        uint8_t i;
+        for(i = 0; i < (uint8_t)BYD_TEMP_PROTECT_SAMPLE_COUNT; i++)
+        {
+            adc_sum += (uint32_t)ADC_ExcutSingleConver();
+        }
+        adc_det = (uint16_t)(adc_sum / (uint32_t)BYD_TEMP_PROTECT_SAMPLE_COUNT);
+        /* 加上校准值（参考官方例程） */
+        adc_det = (uint16_t)((int)adc_det + (int)s_adc_calib_value);
+    }
 
     trip = byd_temp_det_trip(adc_det);
+
+#if (BYD_TEMP_ADC_NOTIFY_ENABLE)
+    /* BLE notify 上报 ADC 原始值（测试用，恒温箱调试） */
+    temp_adc_notify(adc_det);
+#endif
+
+#if (BYD_TEMP_PROTECT_LOG_ENABLE)
+    PRINT("TEMP: adc=%u hot<=%u cold>=%u trip=%u cnt=%u\n",
+          (unsigned)adc_det, (unsigned)NTC_HOT_ADC_THRESHOLD,
+          (unsigned)NTC_COLD_ADC_THRESHOLD, (unsigned)trip, (unsigned)s_temp_trip_cnt);
+#endif
     if(trip)
     {
         if(s_temp_trip_cnt < 0xFFu)
@@ -165,19 +222,109 @@ static void byd_temp_protect_poll(void)
           (unsigned)adc_det, (unsigned)s_temp_trip_cnt);
 #endif
 
-    /* Cut RGB power first to guarantee lamp-off behavior. */
+    /* Cut RGB power to guarantee lamp-off behavior. */
     GPIOA_ResetBits(CH59X_RGB_VCC_ON);
     tmos_memset(RGBdataArray, 0, sizeof(RGBdataArray));
     Setting_25Group_RGB();
 
 #if (BYD_TEMP_PROTECT_SHUTDOWN_ENABLE)
-    /* Enter shutdown mode after thermal trip. */
-    LowPower_Shutdown(0);
-    while(1)
+    /* Enter Halt loop: CPU paused, GPIO state preserved (RGB power stays off).
+     * RTC wakes CPU every 5s to recheck temperature.
+     * When temperature recovers, clear flag and return to normal TMOS loop.
+     *
+     * Use Halt (not Shutdown) because Shutdown triggers reset,
+     * and startup .highcode copy would overwrite retained RAM. */
     {
-        LowPower_Shutdown(0);
-    }
+        uint32_t rtc_now;
+        uint16_t adc_s;
+        uint32_t adc_t;
+        uint8_t i;
+
+        /* Configure RTC 32K clock source */
+#if (CLK_OSC32K == 1)
+        sys_safe_access_enable();
+        R8_CK32K_CONFIG |= RB_CLK_INT32K_PON;
+        sys_safe_access_disable();
+#elif (CLK_OSC32K == 0)
+        sys_safe_access_enable();
+        R8_CK32K_CONFIG |= RB_CLK_OSC32K_XT | RB_CLK_XT32K_PON;
+        sys_safe_access_disable();
 #endif
+        /* 使能 RTC 唤醒和触发模式 */
+        sys_safe_access_enable();
+        R8_SLP_WAKE_CTRL |= RB_SLP_RTC_WAKE;
+        sys_safe_access_disable();
+        sys_safe_access_enable();
+        R8_RTC_MODE_CTRL |= RB_RTC_TRIG_EN;
+        sys_safe_access_disable();
+        PFIC_EnableIRQ(RTC_IRQn);
+
+        while(1)
+        {
+            /* Recheck temperature (ADC config preserved in RAM) */
+            ADC_ExtSingleChSampInit(SampleFreq_8_or_4, ADC_PGA_0);
+            ADC_ChannelCfg(CH59X_DET_CH);
+            R8_ADC_CONVERT |= RB_ADC_SAMPLE_TIME;
+            ADC_ExcutSingleConver();  /* discard */
+            adc_t = 0u;
+            for(i = 0; i < (uint8_t)BYD_TEMP_PROTECT_SAMPLE_COUNT; i++)
+                adc_t += (uint32_t)ADC_ExcutSingleConver();
+            adc_s = (uint16_t)(adc_t / (uint32_t)BYD_TEMP_PROTECT_SAMPLE_COUNT);
+
+#if (BYD_TEMP_PROTECT_LOG_ENABLE)
+            PRINT("HALT WAKE: adc=%u hot_recover>=%u cold_recover<=%u\n",
+                  (unsigned)adc_s, (unsigned)NTC_HOT_ADC_RECOVER,
+                  (unsigned)NTC_COLD_ADC_RECOVER);
+#endif
+
+            /* Temperature normal → exit Halt loop, return to TMOS
+             * 使用滞回阈值：恢复条件比触发条件宽松，避免在边界反复跳动 */
+            if(adc_s > NTC_HOT_ADC_RECOVER && adc_s < NTC_COLD_ADC_RECOVER)
+                break;
+
+            /* Still hot → set RTC wake in 5s, then Halt */
+            rtc_now = R32_RTC_CNT_32K;
+            sys_safe_access_enable();
+            R32_RTC_TRIG = rtc_now + 160000u;  /* 32000Hz × 5s */
+            sys_safe_access_disable();
+            R8_RTC_FLAG_CTRL = RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR;
+
+            /* 等待 UART 发送完成（带超时，避免死循环） */
+            {
+                volatile uint32_t uart_timeout = 100000u;
+                while(uart_timeout-- > 0u)
+                {
+                    if(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)
+                        break;
+                }
+            }
+
+            FLASH_ROM_SW_RESET();
+            R8_FLASH_CTRL = 0x04;
+            sys_safe_access_enable();
+            R8_SLP_POWER_CTRL &= ~(RB_WAKE_DLY_MOD);
+            R8_SLP_POWER_CTRL |= 0x01;
+            R8_FLASH_CFG = 0x57;
+            R8_FLASH_SCK = R8_FLASH_SCK & (~(1u << 4));
+            R16_CLK_SYS_CFG = CLK_SOURCE_HSI_4MHz;
+            sys_safe_access_disable();
+            PFIC->SCTLR |= (1 << 2);  /* deep sleep */
+            __WFI();
+            __nop(); __nop();
+            /* RTC interrupt woke CPU; clock=4MHz, flash closed */
+            SetSysClock(SYSCLK_FREQ);  /* restore clock for next ADC read */
+        }
+
+        /* Temperature recovered */
+        PFIC_DisableIRQ(RTC_IRQn);
+        s_temp_shutdown_latched = 0u;
+        s_temp_trip_cnt = 0u;
+        GPIOA_SetBits(CH59X_RGB_VCC_ON);  /* 恢复 RGB 供电 */
+#if (BYD_TEMP_PROTECT_LOG_ENABLE)
+        PRINT("TEMP RECOVERED: normal temperature, resuming\n");
+#endif
+    }
+#endif /* BYD_TEMP_PROTECT_SHUTDOWN_ENABLE */
 }
 #endif
 
@@ -329,13 +476,13 @@ static void WS2812_ResetLowHold(void)
 }
 
 /* Prebuilt RGB bytes to keep WS2812 send path jitter-free. */
-uint8_t g_ws2812_tx_rgb[25][3];
+uint8_t g_ws2812_tx_rgb[RGB_LED_COUNT][3];
 
 __attribute__((section(".highcode")))
 static void WS2812_SendFrameOnce(void)
 {
     uint8_t ii;
-    for(ii = 0; ii < 25; ii++)
+    for(ii = 0; ii < RGB_LED_COUNT; ii++)
     {
         /* WS2812 stream must stay continuous: do not do heavy math inside this loop. */
         Send_8bits(g_ws2812_tx_rgb[ii][0]);  // R
@@ -382,7 +529,7 @@ void Setting_25Group_RGB(void)  //RGB
     if (bright_f > 100) bright_f = 100;
     uint16_t bright_val = (uint16_t)bright_f;
 
-    for(ii = 0; ii < 25; ii++)
+    for(ii = 0; ii < RGB_LED_COUNT; ii++)
     {
         uint32_t grb = RGBdataArray[ii];
         uint8_t g = (grb >> 16) & 0xFF;
@@ -423,96 +570,56 @@ void Setting_25Group_RGB(void)  //RGB
 ////////////////////////////////////////effect/////////////////////////////////////////////////////////////////
 
 
-//呼吸灯 - V3.0 动态对比度增强版（解决低亮度无呼吸感问题）
+//呼吸灯 - V5.2 统一步进版（保存原始值，步进统一 6，呼吸周期 850ms）
 __attribute__((section(".highcode")))
 void Effect_Breath(void)
 {
+  static uint8_t breath_val = 255;      /* 初始值设为最高，避免切换时闪烁 */
+  static uint8_t breath_dir = 0;        /* 0=变暗，1=变亮 */
+  static float breath_base = 0.0f;      /* 保存车机发的原始值（映射后） */
 
-  static uint8_t breath_val = 0;
-	static uint8_t breath_dir = 0;
+  const float MIN_BREATH_BRIGHTNESS = 0.02f;  /* 最低亮度 2% */
+  const uint8_t step = 6;                      /* 统一步进 6，周期 850ms */
 
-  if (breath_dir == 0)
-  {
-      if (breath_val > BYD_BREATH_STEP)
-      	breath_val -= BYD_BREATH_STEP;
-      else
-      {
-      	breath_val = 0;
-      	breath_dir = 1;
-      }
-  }
-  else
-  {
-      if (breath_val < 255u - BYD_BREATH_STEP)
-      	breath_val += BYD_BREATH_STEP;
-      else
-      {
-      	breath_val = 255;
-      	breath_dir = 0;
-      }
+  /* ★ 核心修复：保存车机发的原始值，避免被呼吸修改后覆盖
+   * 只在 RGB_Brightness 变化超过 5% 时更新（避免呼吸波动触发） */
+  if (RGB_Brightness > breath_base + 0.05f || RGB_Brightness < breath_base - 0.05f) {
+      breath_base = RGB_Brightness;
   }
 
+  /* 呼吸波形更新 */
+  if (breath_dir == 0)  /* 变暗 */
+  {
+      if (breath_val > step)
+          breath_val -= step;
+      else
+      {
+          breath_val = 0;
+          breath_dir = 1;
+      }
+  }
+  else  /* 变亮 */
+  {
+      if (breath_val < 255u - step)
+          breath_val += step;
+      else
+      {
+          breath_val = 255;
+          breath_dir = 0;
+      }
+  }
 
-   /* ★ V3.0 核心改进：动态对比度增强
-    * ================================
-    * 问题：V2.0版本在低亮度下呼吸感弱（只变暗了一点）
-    * 原因：最小保底5%太高 + Gamma不够激进 → 动态范围被压缩
-    *
-    * 解决策略（三管齐下）：
-    *   1. 降低保底线至 2%（几乎看不见但非零）
-    *   2. 使用超增强Gamma (pow(x, 0.333)) 拉大暗部差异
-    *   3. 低亮度时自动提升对比度倍率（动态boost）
-    */
-   {
-       float base = RGB_Brightness;
-       float wave = (float)breath_val / 255.0f;
-       float boost = (float)BYD_BREATH_BRIGHTNESS_BOOST_PCT / 100.0f;
+  /* 呼吸亮度计算：使用保存的原始值，而不是 RGB_Brightness */
+  float wave = (float)breath_val / 255.0f;     /* 0.0 ~ 1.0 */
+  float breath_brightness = MIN_BREATH_BRIGHTNESS + (breath_base - MIN_BREATH_BRIGHTNESS) * wave;
 
-       /* 线性计算 */
-       float linear = base * wave * boost;
+  /* 范围限制 */
+  if (breath_brightness > 1.0f)
+      breath_brightness = 1.0f;
+  if (breath_brightness < 0.0f)
+      breath_brightness = 0.0f;
 
-       /* ★ 改进1：动态对比度增强
-        * 当base很低时，自动提高有效boost系数，
-        * 确保即使5%的基础亮度也能产生明显的明暗变化。
-        *
-        * 公式：effective_boost = 1.0 + (1.0 - base) * 2.0
-        * - base=1.0(100%) → effective_boost=1.0 (不增强)
-        * - base=0.5 (50%)  → effective_boost=2.0 (翻倍)
-        * - base=0.1 (10%)  → effective_boost=2.8 (近3倍)
-        * - base=0.05(5%)   → effective_boost=2.9 (接近3倍)
-        */
-       float dynamic_boost = 1.0f + (1.0f - base) * 2.0f;
-       float enhanced = linear * dynamic_boost;
-
-       /* ★ 改进2：超激进Gamma校正 (指数0.333 = 1/3)
-        * 相比标准Gamma 2.2 (指数0.4545)，使用更强的非线性：
-        * - pow(0.01, 0.333) = 0.215  (提升21倍!)
-        * - pow(0.001, 0.333) = 0.1 (提升100倍!!)
-        *
-        * 这让极微弱的信号也能产生可见的变化。
-        */
-       float gamma_out;
-       if(enhanced > 0.0f)
-           gamma_out = powf(enhanced, 0.333333f);  /* 1/3 超增强 */
-       else
-           gamma_out = 0.0f;
-
-       /* ★ 改进3：极低保底 (仅防止完全熄灭)
-        * 从5%降到2%，允许更深的暗部，
-        * 让呼吸的"低谷"足够暗，形成强烈对比。
-        */
-       const float MIN_VISIBLE_BRIGHTNESS = 0.02f;  /* 仅2%保底（几乎不可见） */
-       if(gamma_out < MIN_VISIBLE_BRIGHTNESS && base > 0.005f)
-           gamma_out = MIN_VISIBLE_BRIGHTNESS;
-
-       /* 范围限制 */
-       if(gamma_out > 1.0f)
-           gamma_out = 1.0f;
-       if(gamma_out < 0.0f)
-           gamma_out = 0.0f;
-
-       RGB_Brightness = gamma_out;
-   }
+  RGB_Brightness = breath_brightness;
 }
 
 /* ---- Theme multi-color static gradient (progress-based) ---- */
@@ -577,9 +684,9 @@ void Effect_Wave(void)
     stops = g_theme_stops[frame.payload.color_mode - LIGHT_EFFECT_SPORTS];
     nstops = g_theme_count[frame.payload.color_mode - LIGHT_EFFECT_SPORTS];
 
-    for(i = 0; i < 25u; i++)
+    for(i = 0; i < RGB_LED_COUNT; i++)
     {
-        uint16_t pos = (uint16_t)i * 255u / 24u;
+        uint16_t pos = 255u - (uint16_t)i * 255u / RGB_LED_INDEX_MAX;  /* 灯珠0=结束颜色 */
         uint8_t seg = 0;
         uint16_t frac;
         uint16_t range;
@@ -601,11 +708,11 @@ void Effect_Wave(void)
 __attribute__((section(".highcode")))
 static uint8_t audio_active_led_count(void)
 {
-    /* 音频等级 0..36 映射到 0..25 个亮灯。
+    /* 音频等级 0..36 映射到 0..RGB_LED_COUNT 个亮灯。
      * 静音时全灭；音频越高亮灯越多。
-     * 除数 35（非 36）：确保 v=35 时即全亮 25 灯，避免第 25 灯仅在 v=36 极端峰值才亮。 */
+     * 除数 35（非 36）：确保 v=35 时即全亮，避免最后 1 灯仅在 v=36 极端峰值才亮。 */
     uint16_t v = (uint16_t)rgb_color_mode_index;
-    uint16_t n = (uint16_t)(v * 25u + 17u);
+    uint16_t n = (uint16_t)(v * (uint16_t)RGB_LED_COUNT + 17u);
     return (uint8_t)(n / 35u);
 }
 
@@ -628,7 +735,7 @@ static uint8_t audio_lerp_u8(uint8_t a, uint8_t b, uint8_t idx, uint8_t max_idx)
 }
 
 __attribute__((section(".highcode")))
-static void audio_fill_theme_gradient(uint8_t color_mode, uint32_t out[25])
+static void audio_fill_theme_gradient(uint8_t color_mode, uint32_t out[RGB_LED_COUNT])
 {
     /* Same multi-segment interpolation as Effect_Wave(), but output to out[] instead of RGBdataArray[].
      * RGBdataArray[] may already be cleared by audio_clear_strip(), so we recompute from g_theme_stops.
@@ -639,9 +746,9 @@ static void audio_fill_theme_gradient(uint8_t color_mode, uint32_t out[25])
     const ColorStop_t *stops = g_theme_stops[color_mode - LIGHT_EFFECT_SPORTS];
     uint8_t nstops = g_theme_count[color_mode - LIGHT_EFFECT_SPORTS];
 
-    for(uint8_t i = 0; i < 25u; i++)
+    for(uint8_t i = 0; i < RGB_LED_COUNT; i++)
     {
-        uint16_t pos = (uint16_t)i * 255u / 24u;
+        uint16_t pos = 255u - (uint16_t)i * 255u / RGB_LED_INDEX_MAX;  /* 灯珠0=结束颜色 */
         uint8_t seg = 0;
         uint16_t frac;
         uint16_t range;
@@ -661,19 +768,19 @@ static void audio_fill_theme_gradient(uint8_t color_mode, uint32_t out[25])
 }
 
 __attribute__((section(".highcode")))
-static void audio_fill_custom_gradient(uint32_t out[25], uint8_t sr, uint8_t sg, uint8_t sb, uint8_t er, uint8_t eg, uint8_t eb)
+static void audio_fill_custom_gradient(uint32_t out[RGB_LED_COUNT], uint8_t sr, uint8_t sg, uint8_t sb, uint8_t er, uint8_t eg, uint8_t eb)
 {
-    for(uint8_t i = 0; i < 25u; i++)
+    for(uint8_t i = 0; i < RGB_LED_COUNT; i++)
     {
-        uint8_t r = audio_lerp_u8(sr, er, i, 24u);
-        uint8_t g = audio_lerp_u8(sg, eg, i, 24u);
-        uint8_t b = audio_lerp_u8(sb, eb, i, 24u);
+        uint8_t r = audio_lerp_u8(sr, er, i, RGB_LED_INDEX_MAX);
+        uint8_t g = audio_lerp_u8(sg, eg, i, RGB_LED_INDEX_MAX);
+        uint8_t b = audio_lerp_u8(sb, eb, i, RGB_LED_INDEX_MAX);
         out[i] = pack_rgb(r, g, b);
     }
 }
 
 __attribute__((section(".highcode")))
-static void audio_build_color_lut(uint32_t out[25])
+static void audio_build_color_lut(uint32_t out[RGB_LED_COUNT])
 {
     if(frame.payload.color_mode >= LIGHT_EFFECT_SPORTS && frame.payload.color_mode <= LIGHT_EFFECT_FANTASY)
     {
@@ -692,18 +799,18 @@ static void audio_build_color_lut(uint32_t out[25])
     /* LIGHT_EFFECT_MONOCHROME and fallback: fully custom color. */
     {
         uint32_t c = pack_rgb(frame.payload.custom_rgb[0], frame.payload.custom_rgb[1], frame.payload.custom_rgb[2]);
-        for(uint8_t i = 0; i < 25u; i++)
+        for(uint8_t i = 0; i < RGB_LED_COUNT; i++)
             out[i] = c;
     }
 }
 
 __attribute__((section(".highcode")))
-static void audio_apply_by_order(const uint8_t *order, uint8_t active, const uint32_t lut[25])
+static void audio_apply_by_order(const uint8_t *order, uint8_t active, const uint32_t lut[RGB_LED_COUNT])
 {
     uint8_t n = active;
 
-    if(n > 25u)
-        n = 25u;
+    if(n > RGB_LED_COUNT)
+        n = RGB_LED_COUNT;
     for(uint8_t k = 0; k < n; k++)
     {
         uint8_t idx = order[k];
@@ -714,7 +821,7 @@ static void audio_apply_by_order(const uint8_t *order, uint8_t active, const uin
 __attribute__((section(".highcode")))
 static void audio_clear_strip(void)
 {
-    for(uint8_t i = 0; i < 25u; i++)
+    for(uint8_t i = 0; i < RGB_LED_COUNT; i++)
     {
         RGBdataArray[i] = 0u;
     }
@@ -731,11 +838,18 @@ static void audio_prepare_level(void)
 void Audio_light_down_To_up(void)
 {
     uint8_t active;
-    uint32_t lut[25];
+    uint32_t lut[RGB_LED_COUNT];
+#if (RGB_LED_COUNT == 24)
+    static const uint8_t order[24] = {
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+        12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
+    };
+#else
     static const uint8_t order[25] = {
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
         13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
     };
+#endif
 
     audio_prepare_level();
     audio_clear_strip();
@@ -747,11 +861,18 @@ void Audio_light_down_To_up(void)
 void Audio_light_up_To_down(void)
 {
     uint8_t active;
-    uint32_t lut[25];
+    uint32_t lut[RGB_LED_COUNT];
+#if (RGB_LED_COUNT == 24)
+    static const uint8_t order[24] = {
+        23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12,
+        11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0
+    };
+#else
     static const uint8_t order[25] = {
         24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12,
         11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0
     };
+#endif
 
     audio_prepare_level();
     audio_clear_strip();
@@ -763,11 +884,20 @@ void Audio_light_up_To_down(void)
 void Audio_light_middle_To_side(void)
 {
     uint8_t active;
-    uint32_t lut[25];
+    uint32_t lut[RGB_LED_COUNT];
+#if (RGB_LED_COUNT == 24)
+    /* 24灯双中心：从11和12开始向两边交替 */
+    static const uint8_t order[24] = {
+        11, 12, 10, 13, 9, 14, 8, 15, 7, 16, 6, 17,
+        5, 18, 4, 19, 3, 20, 2, 21, 1, 22, 0, 23
+    };
+#else
+    /* 25灯单中心：从12开始向两边交替 */
     static const uint8_t order[25] = {
         12, 11, 13, 10, 14, 9, 15, 8, 16, 7, 17, 6, 18,
         5, 19, 4, 20, 3, 21, 2, 22, 1, 23, 0, 24
     };
+#endif
 
     audio_prepare_level();
     audio_clear_strip();
@@ -779,11 +909,20 @@ void Audio_light_middle_To_side(void)
 void Audio_light_side_To_middle(void)
 {
     uint8_t active;
-    uint32_t lut[25];
+    uint32_t lut[RGB_LED_COUNT];
+#if (RGB_LED_COUNT == 24)
+    /* 24灯双中心：从两边开始向11和12汇聚 */
+    static const uint8_t order[24] = {
+        0, 23, 1, 22, 2, 21, 3, 20, 4, 19, 5, 18,
+        6, 17, 7, 16, 8, 15, 9, 14, 10, 13, 11, 12
+    };
+#else
+    /* 25灯单中心：从两边开始向12汇聚 */
     static const uint8_t order[25] = {
         0, 24, 1, 23, 2, 22, 3, 21, 4, 20, 5, 19, 6,
         18, 7, 17, 8, 16, 9, 15, 10, 14, 11, 13, 12
     };
+#endif
 
     audio_prepare_level();
     audio_clear_strip();
@@ -808,11 +947,46 @@ void Effect_Speed_TriFlow(uint8_t flicker_freq)
     static uint8_t phase = 0;        /* 0=紫色扩散(蓝底), 1=蓝色扩散(紫底) */
     #define FP_ONE       (1u << SPEED_PULSE_SUBPIXEL_SHIFT)
     #define FP_MASK      (FP_ONE - 1u)
-    #define FP_MAX       (12u * FP_ONE)
+    #if (RGB_LED_COUNT == 24)
+     #define FP_MAX      (11u * FP_ONE)  /* 24灯：中心到边缘最大距离=11 */
+    #else
+     #define FP_MAX      (12u * FP_ONE)  /* 25灯：中心到边缘最大距离=12 */
+    #endif
 
-    /* flicker_freq=0: 静态灯效，紫(0~7) 渐变(8~11) 蓝(12) 渐变(13~16) 紫(17~24) */
+    /* flicker_freq=0: 静态灯效 */
     if((flicker_freq & 3u) == 0u)
     {
+#if (RGB_LED_COUNT == 24)
+        /* 24灯双中心静态灯效：紫(0~6) 渐变(7~10) 蓝(11,12) 渐变(13~16) 紫(17~23) */
+        for(uint8_t i = 0; i < 24u; i++)
+        {
+            uint8_t r, g, b;
+            if(i == 11u || i == 12u)      /* 双中心蓝 */
+            {
+                r = SPEED_PULSE_BG_R; g = SPEED_PULSE_BG_G; b = SPEED_PULSE_BG_B;
+            }
+            else if(i >= 7u && i <= 10u)  /* 紫→蓝渐变 */
+            {
+                uint16_t t = (uint16_t)(i - 6u) * 256u / 5u;
+                r = SPEED_PULSE_R + (int16_t)(SPEED_PULSE_BG_R - SPEED_PULSE_R) * t / 256;
+                g = SPEED_PULSE_G + (int16_t)(SPEED_PULSE_BG_G - SPEED_PULSE_G) * t / 256;
+                b = SPEED_PULSE_B + (int16_t)(SPEED_PULSE_BG_B - SPEED_PULSE_B) * t / 256;
+            }
+            else if(i >= 13u && i <= 16u) /* 蓝→紫渐变 */
+            {
+                uint16_t t = (uint16_t)(i - 12u) * 256u / 5u;
+                r = SPEED_PULSE_BG_R + (int16_t)(SPEED_PULSE_R - SPEED_PULSE_BG_R) * t / 256;
+                g = SPEED_PULSE_BG_G + (int16_t)(SPEED_PULSE_G - SPEED_PULSE_BG_G) * t / 256;
+                b = SPEED_PULSE_BG_B + (int16_t)(SPEED_PULSE_B - SPEED_PULSE_BG_B) * t / 256;
+            }
+            else                          /* 紫色 */
+            {
+                r = SPEED_PULSE_R; g = SPEED_PULSE_G; b = SPEED_PULSE_B;
+            }
+            RGBdataArray[i] = pack_rgb(r, g, b);
+        }
+#else
+        /* 25灯单中心静态灯效：紫(0~7) 渐变(8~11) 蓝(12) 渐变(13~16) 紫(17~24) */
         for(uint8_t i = 0; i < 25u; i++)
         {
             uint8_t r, g, b;
@@ -840,6 +1014,7 @@ void Effect_Speed_TriFlow(uint8_t flicker_freq)
             }
             RGBdataArray[i] = pack_rgb(r, g, b);
         }
+#endif
         return;
     }
 
@@ -874,11 +1049,12 @@ void Effect_Speed_TriFlow(uint8_t flicker_freq)
         bg_r  = SPEED_PULSE_R;     bg_g = SPEED_PULSE_G;     bg_b = SPEED_PULSE_B;
     }
 
-    uint8_t center = 12u;
+    /* 使用宏定义的中心点 */
+    uint8_t center = RGB_LED_CENTER;
 
     uint8_t trans = SPEED_PULSE_TRANS_LEN;
 
-    for(uint8_t i = 0; i < 25u; i++)
+    for(uint8_t i = 0; i < RGB_LED_COUNT; i++)
     {
         uint8_t dist = (i > center) ? (i - center) : (center - i);
 
@@ -1101,7 +1277,7 @@ void Audio_Single_Detect(void)
 		rgb_color_mode_index_backup=rgb_color_mode_index;
 		RGB_write_value=(RGB_Color_Tab[rgb_color_mode_index][0]<<16)|(RGB_Color_Tab[rgb_color_mode_index][1]<<8)|RGB_Color_Tab[rgb_color_mode_index][2];
 
-		for(uint8_t jj=0;jj<25;jj++)
+		for(uint8_t jj=0;jj<RGB_LED_COUNT;jj++)
 		{
 			RGBdataArray[jj]=RGB_write_value;
 		}
@@ -1113,16 +1289,39 @@ void Audio_Single_Detect(void)
 
 void HalLedUpdate(void)
 {
-    
+#if (BYD_TEST_COLOR_CYCLE_ENABLE)
+    /* 单色循环测试：每 50ms 计数一次，满 20 次（1 秒）切换颜色 */
+    if (++s_cycle_cnt >= 20u)
+    {
+        s_cycle_cnt = 0u;
+        s_cycle_idx = (s_cycle_idx + 1u) % 7u;
+    }
+
+    /* 设置所有灯珠为当前颜色 */
+    uint32_t c = ((uint32_t)g_cycle_colors[s_cycle_idx][0] << 16)
+               | ((uint32_t)g_cycle_colors[s_cycle_idx][1] << 8)
+               | ((uint32_t)g_cycle_colors[s_cycle_idx][2]);
+    for (uint8_t i = 0; i < RGB_LED_COUNT; i++)
+        RGBdataArray[i] = c;
+
+    RGB_Brightness = 1.0f;  /* 固定最大亮度 */
+    Setting_25Group_RGB();
+
+    /* 温度保护仍运行 */
+#if (BYD_TEMP_PROTECT_ENABLE)
+    byd_temp_protect_poll();
+#endif
+    return;  /* 跳过所有正常灯光逻辑 */
+#endif
+
+    /* === 以下为正常模式 === */
 #if (BYD_FEATURE_RGB_ENABLE)
 #if (BYD_TEMP_PROTECT_ENABLE)
     byd_temp_protect_poll();
 #endif
-	RGB_Effects_Update();   
+    RGB_Effects_Update();
     Setting_25Group_RGB();
 #endif
-  //  printf("HalLedUpdate\n");
-    
 }
 
 

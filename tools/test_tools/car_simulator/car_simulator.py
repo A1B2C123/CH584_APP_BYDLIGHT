@@ -86,6 +86,9 @@ SYNC_PARAM_CHARS = [
 MODEL_NUMBER_UUID = "00002a24-0000-1000-8000-00805f9b34fb"
 FIRMWARE_REV_UUID = "00002a26-0000-1000-8000-00805f9b34fb"
 
+# ModeGroup1 CHAR20 (0x1016) — 温度 ADC 测试通道（notify，2字节小端，未使用的只读描述符）
+TEMP_ADC_CHAR_UUID = mg1_char(0x1016)
+
 # Notify 日志增强：UUID → (短名, 服务名, 值格式化函数)
 RUN_MODE_NAMES = {0: "常亮", 1: "呼吸", 2: "拾音", 3: "速度", 4: "星光", 5: "单色", 6: "渐变色"}
 LIGHT_DIR_NAMES = {0: "底→顶", 1: "顶→底", 2: "中→两边", 3: "两边→中"}
@@ -268,9 +271,13 @@ class DeviceConn:
         self._notify("onDisconnected", self.side)
 
     def notification_handler(self, sender, data):
+        self._log(f"[NOTIFY] Received: {len(data)} bytes, sender={sender.uuid}")
         frm = parse_frame(data)
-        if not frm: return
+        if not frm:
+            self._log(f"[NOTIFY] parse_frame returned None, raw={data.hex()[:40]}...")
+            return
         op = frm["opcode"]
+        self._log(f"[NOTIFY] Parsed: opcode=0x{op:04X}")
         if op == OP_DEV_AUTH:
             self._log(f"[HANDSHAKE] AUTH_RESP received: {len(data)} bytes, opcode=0x{op:04X}")
             self._log(f"[HANDSHAKE] Raw hex: {data.hex()}")
@@ -387,6 +394,13 @@ class DeviceConn:
             self._log(f"{log_prefix}")
             self._notify("onStateSync", self.side, p)
 
+    def _on_temp_adc_notify(self, sender, data):
+        """Handle temperature ADC notify from ModeGroup1 CHAR20 (0x1016).
+        2字节小端序，完整 12-bit ADC 值 (0-4095)。"""
+        if data and len(data) >= 2:
+            adc_val = data[0] | (data[1] << 8)  # 小端序
+            self._log(f"[TEMP_ADC] ADC={adc_val} (0x{adc_val:04X}) raw={data.hex()}")
+
     def write_state2_raw(self, data):
         """Write raw State2 frame to this device's CHAR3."""
         if self.client and self.client.is_connected:
@@ -440,6 +454,14 @@ class DeviceConn:
                         self._log(f"[6] Subscribed to {name} notify")
                     except Exception as e:
                         self._log(f"[6] {name} subscribe failed: {e}")
+                await asyncio.sleep(0.5)
+
+                # Subscribe to temperature ADC notify (ModeGroup1 CHAR20, 0x1016)
+                try:
+                    await client.start_notify(TEMP_ADC_CHAR_UUID, self._on_temp_adc_notify)
+                    self._log(f"[6] Subscribed to temp ADC notify (MG1 CHAR20/0x1016)")
+                except Exception as e:
+                    self._log(f"[6] temp ADC subscribe failed: {e}")
                 await asyncio.sleep(0.5)
 
                 # Read Model ID

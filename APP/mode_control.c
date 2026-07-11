@@ -22,7 +22,7 @@ LightFrame_t volatile frame;
 TouchFrame_t Tframe;
 // 引用 LED 驱动中的全局变量
 extern float RGB_Brightness;
-extern uint32_t RGBdataArray[25];
+extern uint32_t RGBdataArray[RGB_LED_COUNT];
 
 static void modegroup1_encode_color_hex18(const uint8_t in9[9], uint8_t out18[18]);
 
@@ -182,7 +182,7 @@ void RGB_Effects_Update(void)
 {
     if (!frame.payload.sleep_switch)
     {
-		  for(uint8_t ii=0; ii<25; ii++)
+		  for(uint8_t ii=0; ii<RGB_LED_COUNT; ii++)
 	    {
 	   	 RGBdataArray[ii] = 0;
 	    }
@@ -191,10 +191,11 @@ void RGB_Effects_Update(void)
     }
 
     /* 亮度设置：设备端不区分自动/手动，统一使用 manual_bright_val
-     * 车机通过 CHAR15 (0x0014) 写入亮度值，映射到 [13%, 100%]
-     * 映射公式：实际亮度 = 13 + (车机值 * 87 / 100) */
+     * 车机通过 CHAR15 (0x0014) 写入亮度值，映射到 [最低亮度, 最大亮度]
+     * 映射公式：实际亮度 = 最低亮度 + (车机值 * (最大亮度 - 最低亮度) / 100) */
     uint8_t bright = frame.payload.manual_bright_val;
-    uint8_t mapped = 13u + (uint8_t)((uint16_t)bright * 87u / 100u);
+    uint8_t min_bright = (frame.payload.race_mode == RACE_MODE_ON) ? BYD_BRIGHT_MIN_RACE : BYD_BRIGHT_MIN_NORMAL;
+    uint8_t mapped = min_bright + (uint8_t)((uint16_t)bright * (BYD_BRIGHT_MAX - min_bright) / 100u);
     RGB_Brightness = (float)mapped / 100.0f;
 
     // 颜色选择 - 竞速模式跳过（颜色由速度效果函数硬编码）
@@ -211,9 +212,9 @@ void RGB_Effects_Update(void)
              {
                 float ratio;
                 unsigned char r,g,b;
-                for(uint8_t ii=0; ii<25; ii++)
+                for(uint8_t ii=0; ii<RGB_LED_COUNT; ii++)
                 {
-                    ratio = (float)ii / 24.0f;
+                    ratio = (float)ii / (float)RGB_LED_INDEX_MAX;
                     r = frame.payload.custom_rgb[0] + (frame.payload.custom_rgb[0] - frame.payload.custom_rgb[0]) * ratio;
                     g = frame.payload.custom_rgb[1] + (frame.payload.custom_rgb[1] - frame.payload.custom_rgb[1]) * ratio;
                     b = frame.payload.custom_rgb[2] + (frame.payload.custom_rgb[2] - frame.payload.custom_rgb[2]) * ratio;
@@ -224,9 +225,9 @@ void RGB_Effects_Update(void)
              {
                 float ratio;
                 unsigned char r,g,b;
-                for(uint8_t ii=0; ii<25; ii++)
+                for(uint8_t ii=0; ii<RGB_LED_COUNT; ii++)
                 {
-                    ratio = (float)ii / 24.0f;
+                    ratio = (float)ii / (float)RGB_LED_INDEX_MAX;
                     r = frame.payload.grad_start_rgb[0] + (frame.payload.grad_end_rgb[0] - frame.payload.grad_start_rgb[0]) * ratio;
                     g = frame.payload.grad_start_rgb[1] + (frame.payload.grad_end_rgb[1] - frame.payload.grad_start_rgb[1]) * ratio;
                     b = frame.payload.grad_start_rgb[2] + (frame.payload.grad_end_rgb[2] - frame.payload.grad_start_rgb[2]) * ratio;
@@ -247,9 +248,9 @@ void RGB_Effects_Update(void)
     {
 	    case MODE_CONSTANT_ON:
 	        /* Constant mode keeps the precomputed color result from color_mode stage:
-	         * - theme: fixed 25-LED theme palette
+	         * - theme: fixed RGB_LED_COUNT theme palette
 	         * - monochrome: fixed single color
-	         * - gradient: fixed 25-LED gradient from start/end values
+	         * - gradient: fixed RGB_LED_COUNT gradient from start/end values
 	         */
 	        break;
 
@@ -513,16 +514,18 @@ void ModeControl_SetTouchSlide(uint8_t direction, uint8_t steps)
     if (newBright < 0) newBright = 0;
     if (newBright > 100) newBright = 100;
 
+    uint8_t min_bright = (frame.payload.race_mode == RACE_MODE_ON) ? BYD_BRIGHT_MIN_RACE : BYD_BRIGHT_MIN_NORMAL;
+
     if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_MANUAL)
     {
      	frame.payload.manual_bright_val=newBright;
-      uint8_t mapped = 13u + (uint8_t)((uint16_t)newBright * 87u / 100u);
+      uint8_t mapped = min_bright + (uint8_t)((uint16_t)newBright * (BYD_BRIGHT_MAX - min_bright) / 100u);
       RGB_Brightness = (float)mapped / 100.0f;
     }
     else if (frame.payload.auto_bright_switch == BRIGHTNESS_MODE_AUTO)
     {
      	frame.payload.auto_bright_val=newBright;
-      uint8_t mapped = 13u + (uint8_t)((uint16_t)newBright * 87u / 100u);
+      uint8_t mapped = min_bright + (uint8_t)((uint16_t)newBright * (BYD_BRIGHT_MAX - min_bright) / 100u);
     	RGB_Brightness = (float)mapped / 100.0f;
     }
     PRINT("ModeControl_SetTouchSlide: direction=%d, steps=%d, newBright=%d\n", direction, steps, newBright);

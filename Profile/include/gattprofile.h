@@ -50,7 +50,7 @@ extern "C" {
 #define SIMPLEPROFILE_CHAR2_LEN     1
 #define SIMPLEPROFILE_CHAR3_LEN     1
 #define SIMPLEPROFILE_CHAR4_LEN     1
-#define SIMPLEPROFILE_CHAR5_LEN     5
+#define SIMPLEPROFILE_CHAR5_LEN     2
 
 /*********************************************************************
  * TYPEDEFS
@@ -124,6 +124,7 @@ extern bStatus_t SimpleProfile_GetParameter(uint8_t param, void *value);
  *    pNoti - pointer to structure to notify.
  */
 extern bStatus_t simpleProfile_Notify(uint16_t connHandle, attHandleValueNoti_t *pNoti);
+extern bStatus_t simpleProfile_Notify_CHAR5(uint16_t connHandle, attHandleValueNoti_t *pNoti);
 
 /*********************************************************************
 *********************************************************************/

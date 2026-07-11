@@ -206,8 +206,8 @@ static uint16_t g_handshakePayloadLen = 0;
 static uint8_t  g_ephemeralPrecomputed = 0;
 
 /* AUTH_RESP 超时重发 */
-#define AUTH_RESP_RETRY_MAX       2       /* 最大重试次数（总计 3 次发送） */
-#define AUTH_RESP_RETRY_TIMEOUT   300u    /* 超时时间 ms：车机正常 ~200ms 回复，500ms 未收到即重发 */
+#define AUTH_RESP_RETRY_MAX       1000      /* 最大重试次数（总计 3 次发送） */
+#define AUTH_RESP_RETRY_TIMEOUT   500u    /* 超时时间 ms：车机正常 ~200ms 回复，500ms 未收到即重发 */
 static uint8_t  g_authRespRetryBuf[256];  /* 缓存 AUTH_RESP 帧 */
 static uint16_t g_authRespRetryLen = 0;   /* 缓存帧长度 */
 static uint8_t  g_authRespRetryCount = 0; /* 已重试次数 */
@@ -586,9 +586,9 @@ static void touch_send_dev_auth_resp(uint8_t seq)
             tmos_memcpy(g_authRespRetryBuf, out, n);
             g_authRespRetryLen = n;
             g_authRespRetryCount = 0;
-            tmos_start_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT, AUTH_RESP_RETRY_TIMEOUT);
-            PRINT("AUTH RESP RETRY: cached (len=%u), timer started (%ums)\n",
-                  (unsigned)n, (unsigned)AUTH_RESP_RETRY_TIMEOUT);
+            uint8_t ret = tmos_start_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT, AUTH_RESP_RETRY_TIMEOUT);
+            PRINT("AUTH RESP RETRY: cached (len=%u), timer started (%ums), ret=%u\n",
+                  (unsigned)n, (unsigned)AUTH_RESP_RETRY_TIMEOUT, (unsigned)ret);
         }
     }
     else
@@ -1735,6 +1735,8 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
     if(events & AUTH_RESP_RETRY_EVT)
     {
 #if (BYD_TOUCH_CRYPTO_ENABLE)
+        PRINT("AUTH RESP RETRY: EVT fired! len=%u count=%u max=%u\n",
+              (unsigned)g_authRespRetryLen, (unsigned)g_authRespRetryCount, (unsigned)AUTH_RESP_RETRY_MAX);
         if(g_authRespRetryLen > 0u && g_authRespRetryCount < AUTH_RESP_RETRY_MAX)
         {
             g_authRespRetryCount++;
@@ -1743,7 +1745,8 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
                   (unsigned)(AUTH_RESP_RETRY_MAX + 1u),
                   (unsigned)g_authRespRetryLen);
             EVENT_Char3Notify(g_authRespRetryBuf, g_authRespRetryLen);
-            tmos_start_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT, AUTH_RESP_RETRY_TIMEOUT);
+            uint8_t ret = tmos_start_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT, AUTH_RESP_RETRY_TIMEOUT);
+            PRINT("AUTH RESP RETRY: next timer ret=%u\n", (unsigned)ret);
         }
         else
         {
@@ -1966,6 +1969,8 @@ static void peripheralStateNotificationCB(gapRole_States_t newState, gapRoleEven
 #endif
 
             /* 断连时取消 AUTH_RESP 重发定时器 */
+            PRINT("AUTH RESP RETRY: disconnect, stopping timer (len=%u count=%u)\n",
+                  (unsigned)g_authRespRetryLen, (unsigned)g_authRespRetryCount);
             tmos_stop_task(Peripheral_TaskID, AUTH_RESP_RETRY_EVT);
             g_authRespRetryLen = 0;
             g_authRespRetryCount = 0;
@@ -2576,6 +2581,59 @@ static void MODESTATE1_Char6Notify(uint8_t *pValue, uint16_t len)
 void Peripheral_SetOTAStatus(uint8_t status)
 {
     g_otaStatus = status;
+}
+
+/*********************************************************************
+ * @fn      temp_adc_notify
+ *
+ * @brief   通过 SimpleProfile CHAR5 (0xFFE5) notify 上报温度 ADC 原始值。
+ *          测试用，由 BYD_TEMP_ADC_NOTIFY_ENABLE 宏控制。
+ *
+ * @param   adc_val - 12-bit ADC value (0-4095)
+ *
+ * @return  none
+ */
+void temp_adc_notify(uint16_t adc_val)
+{
+#if (BYD_TEMP_ADC_NOTIFY_ENABLE)
+    if(peripheralConnList.connHandle != INVALID_CONNHANDLE)
+    {
+        uint8_t buf[2];
+        attHandleValueNoti_t noti;
+        bStatus_t st;
+
+        buf[0] = (uint8_t)(adc_val & 0xFF);         /* 低字节 */
+        buf[1] = (uint8_t)((adc_val >> 8) & 0xFF);   /* 高字节 */
+
+        noti.len = 2;
+        noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle,
+                                     ATT_HANDLE_VALUE_NOTI, 2, NULL, 0);
+        if(noti.pValue)
+        {
+            tmos_memcpy(noti.pValue, buf, 2);
+            st = MODEGROUP1_Notify_CHAR20(peripheralConnList.connHandle, &noti);
+            if(st != SUCCESS)
+            {
+                PRINT("TEMP_ADC notify FAIL: st=0x%02X adc=%u\n", (unsigned)st, (unsigned)adc_val);
+                GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            }
+            else
+            {
+                PRINT("TEMP_ADC notify OK: adc=%u\n", (unsigned)adc_val);
+            }
+        }
+        else
+        {
+            PRINT("TEMP_ADC alloc fail\n");
+        }
+    }
+    else
+    {
+        PRINT("TEMP_ADC: no conn\n");
+    }
+#else
+    (void)adc_val;
+#endif
 }
 
 /*===========================================================================

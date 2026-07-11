@@ -3,7 +3,7 @@
  * Author             : WCH
  * Version            : V1.0
  * Date               : 2018/12/10
- * Description        : ×Ô¶¨Òå°üº¬ÎåÖÖ²»Í¬ÊôÐÔµÄ·þÎñ£¬°üº¬¿É¶Á¡¢¿ÉÐ´¡¢Í¨Öª¡¢¿É¶Á¿ÉÐ´¡¢°²È«¿É¶Á
+ * Description        : ï¿½Ô¶ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ö²ï¿½Í¬ï¿½ï¿½ï¿½ÔµÄ·ï¿½ï¿½ñ£¬°ï¿½ï¿½ï¿½ï¿½É¶ï¿½ï¿½ï¿½ï¿½ï¿½Ð´ï¿½ï¿½Í¨Öªï¿½ï¿½ï¿½É¶ï¿½ï¿½ï¿½Ð´ï¿½ï¿½ï¿½ï¿½È«ï¿½É¶ï¿½
  *********************************************************************************
  * Copyright (c) 2021 Nanjing Qinheng Microelectronics Co., Ltd.
  * Attention: This software (modified or not) and binary are used for 
@@ -26,6 +26,7 @@
 
 // Position of simpleProfilechar4 value in attribute array
 #define SIMPLEPROFILE_CHAR4_VALUE_POS    11
+#define SIMPLEPROFILE_CHAR5_VALUE_POS    15
 
 /*********************************************************************
  * TYPEDEFS
@@ -122,10 +123,13 @@ static gattCharCfg_t simpleProfileChar4Config[PERIPHERAL_MAX_CONNECTION];
 static uint8_t simpleProfileChar4UserDesp[] = "Characteristic 4\0";
 
 // Simple Profile Characteristic 5 Properties
-static uint8_t simpleProfileChar5Props = GATT_PROP_READ;
+static uint8_t simpleProfileChar5Props = GATT_PROP_READ | GATT_PROP_NOTIFY;
 
 // Characteristic 5 Value
 static uint8_t simpleProfileChar5[SIMPLEPROFILE_CHAR5_LEN] = {0};
+
+// Simple Profile Characteristic 5 Configuration
+static gattCharCfg_t simpleProfileChar5Config[PERIPHERAL_MAX_CONNECTION];
 
 // Simple Profile Characteristic 5 User Description
 static uint8_t simpleProfileChar5UserDesp[] = "Characteristic 5\0";
@@ -244,9 +248,16 @@ static gattAttribute_t simpleProfileAttrTbl[] = {
     // Characteristic Value 5
     {
         {ATT_BT_UUID_SIZE, simpleProfilechar5UUID},
-        GATT_PERMIT_AUTHEN_READ,
+        GATT_PERMIT_READ,
         0,
         simpleProfileChar5},
+
+    // Characteristic 5 configuration
+    {
+        {ATT_BT_UUID_SIZE, clientCharCfgUUID},
+        GATT_PERMIT_READ | GATT_PERMIT_WRITE,
+        0,
+        (uint8_t *)simpleProfileChar5Config},
 
     // Characteristic 5 User Description
     {
@@ -297,6 +308,7 @@ bStatus_t SimpleProfile_AddService(uint32_t services)
 
     // Initialize Client Characteristic Configuration attributes
     GATTServApp_InitCharCfg(INVALID_CONNHANDLE, simpleProfileChar4Config);
+    GATTServApp_InitCharCfg(INVALID_CONNHANDLE, simpleProfileChar5Config);
 
     // Register with Link DB to receive link status change callback
     linkDB_Register(simpleProfile_HandleConnStatusCB);
@@ -487,6 +499,18 @@ bStatus_t simpleProfile_Notify(uint16_t connHandle, attHandleValueNoti_t *pNoti)
         pNoti->handle = simpleProfileAttrTbl[SIMPLEPROFILE_CHAR4_VALUE_POS].handle;
 
         // Send the notification
+        return GATT_Notification(connHandle, pNoti, FALSE);
+    }
+    return bleIncorrectMode;
+}
+
+bStatus_t simpleProfile_Notify_CHAR5(uint16_t connHandle, attHandleValueNoti_t *pNoti)
+{
+    uint16_t value = GATTServApp_ReadCharCfg(connHandle, simpleProfileChar5Config);
+
+    if(value & GATT_CLIENT_CFG_NOTIFY)
+    {
+        pNoti->handle = simpleProfileAttrTbl[SIMPLEPROFILE_CHAR5_VALUE_POS].handle;
         return GATT_Notification(connHandle, pNoti, FALSE);
     }
     return bleIncorrectMode;
@@ -722,6 +746,7 @@ static void simpleProfile_HandleConnStatusCB(uint16_t connHandle, uint8_t change
             (!linkDB_Up(connHandle))))
         {
             GATTServApp_InitCharCfg(connHandle, simpleProfileChar4Config);
+            GATTServApp_InitCharCfg(connHandle, simpleProfileChar5Config);
         }
     }
 }

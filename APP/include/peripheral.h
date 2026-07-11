@@ -36,7 +36,7 @@ extern "C"
 #define STATE2_DEFERRED_SYNC_EVT                          0x4000 /* Deferred State2 sync notify: batch consecutive CHAR writes into single snapshot */
 #define ECC_PRECOMPUTE_EVT                                0x0010 /* ECC k*G precompute: async recompute after cache used/corrupted */
 #define ECC_CRC_CHECK_EVT                                 0x0020 /* ECC CRC check: periodic verify cache integrity every 1s */
-#define AUTH_RESP_RETRY_EVT                               0x8000 /* AUTH_RESP timeout retry: resend if AUTH_RESULT not received */
+#define AUTH_RESP_RETRY_EVT                               0x0040 /* AUTH_RESP timeout retry: resend if AUTH_RESULT not received */
 
 // ECC 预计算触发源
 #define PRECOMPUTE_TRIGGER_HANDSHAKE                      0x01   /* 签名用完缓存后触发 */
@@ -83,6 +83,9 @@ extern void Peripheral_SetTouchSlideData(uint8_t direction, uint8_t steps);
 
 // 设置OTA状态
 extern void Peripheral_SetOTAStatus(uint8_t status);
+
+// 温度 ADC BLE Notify 上报（测试用）
+extern void temp_adc_notify(uint16_t adc_val);
 
 /*********************************************************************
 *********************************************************************/

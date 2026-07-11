@@ -23,6 +23,21 @@ extern "C" {
  */
 #define HAL_LED_POLLING_VALUE    		50
 #define CH59X_RGB_Brightness                0.6  /* 已废弃，使用全局变量 RGB_Brightness */
+
+/* 灯珠数量衍生宏（基于 CONFIG.h 中的 BYD_RGB_LED_COUNT） */
+#define RGB_LED_COUNT                       BYD_RGB_LED_COUNT
+#define RGB_LED_INDEX_MAX                   (RGB_LED_COUNT - 1)
+#if (RGB_LED_COUNT == 24)
+ /* 24灯双中心：左中心11，右中心12 */
+ #define RGB_LED_CENTER_L                   11u
+ #define RGB_LED_CENTER_R                   12u
+ #define RGB_LED_CENTER                     11u  /* 竞速模式主中心 */
+#else
+ /* 25灯单中心：中心12 */
+ #define RGB_LED_CENTER_L                   12u
+ #define RGB_LED_CENTER_R                   12u
+ #define RGB_LED_CENTER                     12u
+#endif
 /* BYD RGB MCU(1).pdf net mapping:
  * DET        -> PA4(A0)
  * RGB DI     -> PA5
