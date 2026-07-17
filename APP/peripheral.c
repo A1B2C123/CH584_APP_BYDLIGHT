@@ -39,6 +39,8 @@
 #include "mode_control.h"
 #include "byd_ota.h"
 
+extern uint16_t crc16_calc(const uint8_t *data, uint16_t len);
+
 #if (BYD_TOUCH_CRYPTO_ENABLE) && !(BYD_TOUCH_AES_GCM_ENABLE)
 typedef struct {
     uint32_t rk[4 * (10 + 1)];
@@ -93,6 +95,41 @@ void WDOG_BAT_IRQHandler(void)
 
 
 /* 广播间隔（单位 625us，160 = 100ms） */
+
+static uint8_t Peripheral_TaskID = 0xff; // Task ID for internal task/event processing
+
+static uint8_t ota_rollback_test_target_match(uint8_t active_flag)
+{
+#if (OTA_ROLLBACK_TEST_ENABLE)
+    if(OTA_ROLLBACK_TEST_TARGET == 0)
+        return 1u;
+    if(OTA_ROLLBACK_TEST_TARGET == 1)
+        return (active_flag == PART_FLAG_A) ? 1u : 0u;
+    if(OTA_ROLLBACK_TEST_TARGET == 2)
+        return (active_flag == PART_FLAG_B) ? 1u : 0u;
+#endif
+    (void)active_flag;
+    return 0u;
+}
+
+static void ota_rollback_test_schedule_if_needed(uint8_t active_flag,
+                                                 uint8_t cur_bootable,
+                                                 uint8_t cur_successful)
+{
+#if (OTA_ROLLBACK_TEST_ENABLE)
+    if(cur_bootable && !cur_successful && ota_rollback_test_target_match(active_flag))
+    {
+        PRINT("OTA ROLLBACK TEST: schedule forced reset in %u ms (Active=0x%02X)\n",
+              (unsigned)OTA_ROLLBACK_TEST_DELAY_MS, (unsigned)active_flag);
+        tmos_start_task(Peripheral_TaskID, OTA_ROLLBACK_TEST_EVT, OTA_ROLLBACK_TEST_DELAY_MS);
+    }
+#else
+    (void)active_flag;
+    (void)cur_bootable;
+    (void)cur_successful;
+#endif
+}
+
 #define DEFAULT_ADVERTISING_INTERVAL         160
 
 /* 广播模式：
@@ -161,7 +198,6 @@ extern uint8_t MODEGROUP1Char7[MODEGROUP1_CHAR7_LEN];
  extern uint8_t MODEGROUP1Char15[MODEGROUP1_CHAR15_LEN];
  extern uint8_t MODEGROUP1Char17[MODEGROUP1_CHAR17_LEN];   
   extern uint8_t MODEGROUP1Char19[MODEGROUP1_CHAR19_LEN];    
-static uint8_t Peripheral_TaskID = 0xff; // Task ID for internal task/event processing
 // 全局变量用于上报状态
 static uint8_t g_otaStatus = 0; // 0=Not in ota, 1=In ota
 static uint8_t g_brightness = 65; // 亮度百分比 0~100
@@ -1331,6 +1367,41 @@ void Peripheral_Init()
 
     // Setup a delayed profile startup
     tmos_set_event(Peripheral_TaskID, SBP_START_DEVICE_EVT);
+
+    /* A/B 双分区回滚：启动 5 秒验证通过定时器
+     * 如果当前分区 bootable=1 且 successful=0（正在验证），
+     * 5 秒后标记 successful=1，表示新固件运行正常。
+     * 必须在所有初始化完成后启动，避免初始化过程中死机导致误判。 */
+    {
+        OTADataFlashInfo_t info;
+        uint8_t cur_flag;
+        uint8_t cur_bootable, cur_successful;
+
+        EEPROM_READ(OTA_DATAFLASH_ADD, &info, sizeof(OTADataFlashInfo_t));
+
+        /* CRC16 校验 */
+        {
+            uint16_t calc_crc = crc16_calc((const uint8_t *)&info, sizeof(OTADataFlashInfo_t) - 2);
+            if(calc_crc != info.Crc16)
+            {
+                PRINT("OTA VERIFY: DataFlash CRC mismatch calc=0x%04X stored=0x%04X, skip timer\n",
+                      calc_crc, info.Crc16);
+                return;  /* Peripheral_Init 中没有 events 参数 */
+            }
+        }
+
+        cur_flag = info.ActiveFlag;
+        cur_bootable = (cur_flag == PART_FLAG_A) ? (info.Bootable & PART_FLAG_A) : (info.Bootable & PART_FLAG_B);
+        cur_successful = (cur_flag == PART_FLAG_A) ? (info.Successful & PART_FLAG_A) : (info.Successful & PART_FLAG_B);
+
+        /* 当前分区 bootable=1 且 successful=0 → 正在验证，启动 5 秒定时器 */
+        if(cur_bootable && !cur_successful)
+        {
+            PRINT("OTA VERIFY: Active=0x%02X bootable but not successful, start 5s timer\n", cur_flag);
+            tmos_start_task(Peripheral_TaskID, OTA_VERIFY_PASS_EVT, 5000);
+            ota_rollback_test_schedule_if_needed(cur_flag, cur_bootable, cur_successful);
+        }
+    }
 }
 
 void PeripheralParamUpdate(uint16_t connInterval, uint16_t connSlaveLatency, uint16_t connTimeout)
@@ -1758,6 +1829,98 @@ uint16_t Peripheral_ProcessEvent(uint8_t task_id, uint16_t events)
         return (events ^ AUTH_RESP_RETRY_EVT);
     }
 
+    /* A/B 双分区回滚：5 秒验证通过标记 */
+    if(events & OTA_ROLLBACK_TEST_EVT)
+    {
+#if (OTA_ROLLBACK_TEST_ENABLE)
+        OTADataFlashInfo_t info;
+        uint8_t cur_flag;
+        uint8_t cur_bootable, cur_successful;
+
+        EEPROM_READ(OTA_DATAFLASH_ADD, &info, sizeof(OTADataFlashInfo_t));
+        {
+            uint16_t calc_crc = crc16_calc((const uint8_t *)&info, sizeof(OTADataFlashInfo_t) - 2);
+            if(calc_crc != info.Crc16)
+            {
+                PRINT("OTA ROLLBACK TEST: DataFlash CRC mismatch, skip forced reset\n");
+                return (events ^ OTA_ROLLBACK_TEST_EVT);
+            }
+        }
+
+        cur_flag = info.ActiveFlag;
+        cur_bootable = (cur_flag == PART_FLAG_A) ? (info.Bootable & PART_FLAG_A) : (info.Bootable & PART_FLAG_B);
+        cur_successful = (cur_flag == PART_FLAG_A) ? (info.Successful & PART_FLAG_A) : (info.Successful & PART_FLAG_B);
+
+        if(cur_bootable && !cur_successful && ota_rollback_test_target_match(cur_flag))
+        {
+            PRINT("OTA ROLLBACK TEST: force reset now (Active=0x%02X before 5s confirm)\n",
+                  (unsigned)cur_flag);
+            mDelaymS(10);
+            SYS_ResetExecute();
+        }
+        else
+        {
+            PRINT("OTA ROLLBACK TEST: skip, state changed (Active=0x%02X Boot=0x%02X OK=0x%02X)\n",
+                  (unsigned)cur_flag, (unsigned)info.Bootable, (unsigned)info.Successful);
+        }
+#endif
+        return (events ^ OTA_ROLLBACK_TEST_EVT);
+    }
+
+    if(events & OTA_VERIFY_PASS_EVT)
+    {
+        OTADataFlashInfo_t info;
+        uint8_t cur_flag;
+        uint8_t cur_bootable, cur_successful;
+
+        EEPROM_READ(OTA_DATAFLASH_ADD, &info, sizeof(OTADataFlashInfo_t));
+
+        /* CRC16 校验 */
+        {
+            uint16_t calc_crc = crc16_calc((const uint8_t *)&info, sizeof(OTADataFlashInfo_t) - 2);
+            if(calc_crc != info.Crc16)
+            {
+                PRINT("OTA VERIFY: DataFlash CRC mismatch, skip\n");
+                return (events ^ OTA_VERIFY_PASS_EVT);
+            }
+        }
+
+        cur_flag = info.ActiveFlag;
+        cur_bootable = (cur_flag == PART_FLAG_A) ? (info.Bootable & PART_FLAG_A) : (info.Bootable & PART_FLAG_B);
+        cur_successful = (cur_flag == PART_FLAG_A) ? (info.Successful & PART_FLAG_A) : (info.Successful & PART_FLAG_B);
+
+        /* 当前分区 bootable=1 且 successful=0 → 标记 successful=1 */
+        if(cur_bootable && !cur_successful)
+        {
+            PRINT("OTA VERIFY: 5s passed, mark successful (Active=0x%02X)\n", cur_flag);
+            if(cur_flag == PART_FLAG_A)
+                info.Successful |= PART_FLAG_A;
+            else
+                info.Successful |= PART_FLAG_B;
+            info.BootCount = 0;
+
+            /* 读-改-写 DataFlash（含 CRC16） */
+            {
+                uint8_t page_buf[EEPROM_PAGE_SIZE];
+                uint32_t page_start = OTA_DATAFLASH_ADD & ~(EEPROM_PAGE_SIZE-1);
+                uint32_t df_offset = OTA_DATAFLASH_ADD & (EEPROM_PAGE_SIZE-1);
+
+                /* 计算 CRC16 */
+                info.Crc16 = crc16_calc((const uint8_t *)&info, sizeof(OTADataFlashInfo_t) - 2);
+
+                EEPROM_READ(page_start, page_buf, EEPROM_PAGE_SIZE);
+                memcpy(page_buf + df_offset, &info, sizeof(OTADataFlashInfo_t));
+                EEPROM_ERASE(page_start, EEPROM_PAGE_SIZE);
+                EEPROM_WRITE(page_start, page_buf, EEPROM_PAGE_SIZE);
+            }
+        }
+        else
+        {
+            PRINT("OTA VERIFY: already successful or not bootable, skip\n");
+        }
+        return (events ^ OTA_VERIFY_PASS_EVT);
+    }
+
     return 0;
 }
 /*********************************************************************
@@ -2048,20 +2211,25 @@ void OTA_IAP_CMDErrDeal(void)
  */
 void SwitchImageFlag(uint8_t new_flag)
 {
-    uint16_t i;
-    uint32_t ver_flag;
+    OTADataFlashInfo_t info;
+    uint8_t page_buf[EEPROM_PAGE_SIZE];
+    uint32_t page_start = OTA_DATAFLASH_ADD & ~(EEPROM_PAGE_SIZE-1);
+    uint32_t df_offset = OTA_DATAFLASH_ADD & (EEPROM_PAGE_SIZE-1);
 
-    /* 读取上一次 */
-    EEPROM_READ(OTA_DATAFLASH_ADD, (uint32_t *)&block_buf[0], 4);
+    /* 读取完整的 OTADataFlashInfo_t 结构 */
+    EEPROM_READ(OTA_DATAFLASH_ADD, &info, sizeof(OTADataFlashInfo_t));
 
-    /* 擦除上一次 */
-    EEPROM_ERASE(OTA_DATAFLASH_ADD, EEPROM_PAGE_SIZE);
+    /* 只修改 ActiveFlag，保留其他字段 */
+    info.ActiveFlag = new_flag;
 
-    /* 更新Image信息 */
-    block_buf[0] = new_flag;
+    /* 重新计算 CRC16 */
+    info.Crc16 = crc16_calc((const uint8_t *)&info, sizeof(OTADataFlashInfo_t) - 2);
 
-    /* 写DataFlash */
-    EEPROM_WRITE(OTA_DATAFLASH_ADD, (uint32_t *)&block_buf[0], 4);
+    /* 读-改-写整页（不破坏同页其他数据） */
+    EEPROM_READ(page_start, page_buf, EEPROM_PAGE_SIZE);
+    memcpy(page_buf + df_offset, &info, sizeof(OTADataFlashInfo_t));
+    EEPROM_ERASE(page_start, EEPROM_PAGE_SIZE);
+    EEPROM_WRITE(page_start, page_buf, EEPROM_PAGE_SIZE);
 }
 
 /*********************************************************************

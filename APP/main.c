@@ -37,10 +37,18 @@ const uint8_t MacAddr[6] = {0x84, 0xC2, 0xE4, 0x03, 0x02, 0x02};
 const uint32_t Address = 0xFFFFFFFF;
 __attribute__((aligned(4))) uint32_t Image_Flag __attribute__((section(".ImageFlag"))) = (uint32_t)&Address;
 
-/* OTA CRC32 校验值占位（post-build 由 patch_crc32.exe 填入实际值）
- * 实际布局（编译器重排，以 .map 为准）：fw_size@0x4008, CRC32@0x400C */
-__attribute__((aligned(4))) const uint32_t g_ota_crc32 __attribute__((section(".ota_crc"))) = 0xFFFFFFFF;
-__attribute__((aligned(4))) const uint32_t g_ota_fw_size __attribute__((section(".ota_crc"))) = 0x00000000;
+/* OTA CRC32 + 镜像分区绑定 header 占位
+ * 布局由 OTA_CrcHeader_t packed struct 保证，不依赖编译器排列。
+ * patch_crc32 填入 fw_size/crc32/magic/link_base。 */
+#include "ota_crc.h"
+__attribute__((aligned(4)))
+const OTA_CrcHeader_t g_ota_header __attribute__((section(".ota_crc"))) = {
+    .fw_size   = 0x00000000,
+    .crc32     = 0xFFFFFFFF,
+    .magic     = OTA_MAGIC_VALUE,
+    .link_base = 0x00000000,   /* patch_crc32 填入实际值 */
+    .reserved  = 0x00000000,
+};
 /* ????????????????flash?????????????��????????��??��??????????��????? */
 /*********************************************************************
  * @fn      ReadImageFlag
@@ -53,13 +61,13 @@ void ReadImageFlag(void)
 {
     OTADataFlashInfo_t p_image_flash;
 
-    EEPROM_READ(OTA_DATAFLASH_ADD, &p_image_flash, 4);
-    CurrImageFlag = p_image_flash.ImageFlag;
+    EEPROM_READ(OTA_DATAFLASH_ADD, &p_image_flash, sizeof(OTADataFlashInfo_t));
+    CurrImageFlag = p_image_flash.ActiveFlag;
 
     /* 程序第一次执行，或者没有更新过，以后更新后在擦除DataFlash */
-    if((CurrImageFlag != IMAGE_A_FLAG) && (CurrImageFlag != IMAGE_B_FLAG))
+    if((CurrImageFlag != PART_FLAG_A) && (CurrImageFlag != PART_FLAG_B))
     {
-        CurrImageFlag = IMAGE_A_FLAG;
+        CurrImageFlag = PART_FLAG_A;
     }
 }
 /*********************************************************************

@@ -70,11 +70,33 @@
 #endif
 #endif
 
-/* �����DataFlash���OTA��Ϣ */
+/* 分区标志位定义（bit0=A区, bit1=B区） */
+#define PART_FLAG_A          0x01  // A 区标志
+#define PART_FLAG_B          0x02  // B 区标志
+
+/* 启动计数器阈值 */
+#define BOOT_COUNT_MAX       3
+
+/* CRC32 校验相关偏移 */
+#define OTA_FW_SIZE_OFFSET   0x0008u  // 固件大小偏移
+#define OTA_CRC32_OFFSET     0x000Cu  // CRC32 校验值偏移
+
+/* 存放在DataFlash里的OTA信息（12字节，含 CRC16 完整性校验）
+ * 语义：
+ *   ActiveFlag   - 当前运行分区（PART_FLAG_A 或 PART_FLAG_B）
+ *   Bootable     - 可启动分区位图（bit0=A, bit1=B）
+ *   Successful   - 验证通过分区位图（bit0=A, bit1=B）
+ *   BootCount    - 当前验证分区的启动失败计数 */
 typedef struct
 {
-    unsigned char ImageFlag; //?????????image???
-    unsigned char Revd[3];
+    unsigned char ActiveFlag;      // 当前运行区：PART_FLAG_A 或 PART_FLAG_B
+    unsigned char Bootable;        // 可启动分区位图：bit0=A可启动, bit1=B可启动
+    unsigned char Successful;      // 验证通过分区位图：bit0=A通过, bit1=B通过
+    unsigned char BootCount;       // 启动失败计数器（crash 计数）
+    unsigned char VersionMajor;    // 版本号主版本
+    unsigned char VersionMinor;    // 版本号次版本
+    unsigned char Reserved[2];     // 保留
+    unsigned short Crc16;          // CRC16 校验（覆盖前 10 字节）
 } OTADataFlashInfo_t;
 
 /* OTA IAP??��?�E?? */

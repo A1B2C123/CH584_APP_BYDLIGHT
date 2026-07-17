@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: "Microsoft YaHei", sans-serif; background: #1a1a2e; color: #eee; padding: 20px; }
+h2 { text-align: center; color: #00d4ff; margin-bottom: 20px; font-size: 20px; }
+.card { background: #16213e; border-radius: 10px; padding: 16px; margin-bottom: 12px; }
+label { display: block; font-size: 13px; color: #aaa; margin-bottom: 4px; }
+.row { display: flex; gap: 8px; align-items: center; }
+input[type="text"], select {
+    flex: 1; padding: 8px 12px; border: 1px solid #333; border-radius: 6px;
+    background: #0f3460; color: #eee; font-size: 14px; outline: none;
+}
+input[type="text"]:focus, select:focus { border-color: #00d4ff; }
+.btn {
+    padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
+    font-size: 14px; font-weight: bold; transition: 0.2s;
+}
+.btn-select { background: #533483; color: #eee; }
+.btn-select:hover { background: #6a42a0; }
+.btn-pack { background: #00d4ff; color: #111; width: 100%; padding: 12px; font-size: 16px; }
+.btn-pack:hover { background: #00b8d4; }
+.btn-pack:disabled { background: #444; color: #888; cursor: not-allowed; }
+.log {
+    background: #0a0a1a; border-radius: 6px; padding: 12px; font-family: Consolas, monospace;
+    font-size: 12px; color: #0f0; min-height: 120px; max-height: 180px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-all;
+}
+.ok { color: #0f0; }
+.err { color: #f44; }
+.info { color: #0af; }
+</style>
+</head>
+<body>
+
+<h2>OTA 打包工具</h2>
+
+<div class="card">
+    <label>固件 bin 文件</label>
+    <div class="row">
+        <input type="text" id="binPath" readonly placeholder="点击右侧按钮选择...">
+        <button class="btn btn-select" onclick="selectBin()">...</button>
+    </div>
+</div>
+
+<div class="card">
+    <label>版本号</label>
+    <input type="text" id="version" placeholder="如 1.7.5.20260625">
+</div>
+
+<div class="card">
+    <label>左右灯</label>
+    <select id="side">
+        <option value="LEFT">左灯 (LEFT) - 0x780B73</option>
+        <option value="RIGHT">右灯 (RIGHT) - 0x167501</option>
+    </select>
+</div>
+
+<button class="btn btn-pack" id="btnPack" onclick="doPack()">打包</button>
+
+<div class="card" style="margin-top:12px">
+    <label>日志</label>
+    <div class="log" id="log"></div>
+</div>
+
+<script>
+const logEl = document.getElementById('log');
+function log(msg, cls) {
+    const span = document.createElement('span');
+    span.className = cls || '';
+    span.textContent = msg + '\n';
+    logEl.appendChild(span);
+    logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function selectBin() {
+    const path = await pywebview.api.select_bin();
+    if (path) {
+        document.getElementById('binPath').value = path;
+        log('已选择: ' + path, 'info');
+    }
+}
+
+async function doPack() {
+    const binPath = document.getElementById('binPath').value;
+    const version = document.getElementById('version').value.trim();
+    const side = document.getElementById('side').value;
+    const btn = document.getElementById('btnPack');
+
+    if (!binPath) { log('请先选择 bin 文件', 'err'); return; }
+    if (!version) { log('请输入版本号', 'err'); return; }
+
+    btn.disabled = true;
+    btn.textContent = '打包中...';
+    logEl.innerHTML = '';
+    log('开始打包...', 'info');
+    log('  版本: ' + version);
+    log('  左右: ' + side);
+
+    try {
+        const result = await pywebview.api.pack(binPath, version, side);
+        if (result.ok) {
+            log('', '');
+            log('=== 打包完成 ===', 'ok');
+            log('  文件: ' + result.zip, 'ok');
+            log('  CRC32: ' + result.crc);
+            log('  MD5: ' + result.md5);
+            log('  固件: ' + result.fw_size + ' bytes');
+            log('  路径: ' + result.zip_path, 'info');
+        } else {
+            log('错误: ' + result.msg, 'err');
+        }
+    } catch (e) {
+        log('异常: ' + e, 'err');
+    }
+
+    btn.disabled = false;
+    btn.textContent = '打包';
+}
+</script>
+
+</body>
+</html>

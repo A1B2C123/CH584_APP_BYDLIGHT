@@ -1,0 +1,749 @@
+OTA WriteAttrCB: uuid=0x2902 len=2 off=0 method=18
+
+OTA WriteAttrCB: uuid=0x200C len=30 off=0 method=18
+OTA_CHAR1 write(128b): len=30 off=0 method=18 head=FE FE 01 11 tail=26
+OTA_CHAR1 bytes: FE FE 01 11 44 F8 00 16 31 2E 38 2E 33 2E 32 30 32 36 30 38 38 38 00 00 01 E8 00 77 5A 26
+BYD OTA CHAR1 write: len=30 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=30 head: FE FE 01 11 44 F8 00 16 31 2E 38 2E 33 2E 32 30
+BYD OTA: CHAR1 bytes: FE FE 01 11 44 F8 00 16 31 2E 38 2E 33 2E 32 30 32 36 30 38 38 38 00 00 01 E8 00 77 5A 26
+BYD OTA: ver target=1.8.3.20260888 curr=1.7.9.20260723 cmp=1
+BYD OTA: runtime addr=0x0000E88C bank=[0x00004000,0x00022000) target=[0x00022000,0x00040000)
+BYD OTA: START ver=1.8.3.20260888 chunk=488 frames=119 pkg_crc=0x5A26
+BYD OTA: curr=1 target=2 target_start=0x00022000
+BYD OTA: START nominal_bytes=58072 (=frames*chunk; last frame may be shorter)
+BYD OTA: erasing target image (async)...
+BYD OTA: erase enter total=30 start=0x00022000 reset_flag=1 wdog_ctrl=0x10
+BYD OTA: erase blk=1 addr=0x00022000 st=0
+BYD OTA: erase 1/30
+BYD OTA: erase blk=2 add
+r=0x00023000 st=0
+BYD OTA: erase blk=3 addr=0x00024000 st=0
+BYD OTA: erase blk=4 addr=0x00025000 st=0
+BYD OTA: erase blk=5 addr=0x00026000 st=0
+BYD OTA: erase blk=6 addr=0x00027000 st=0
+BYD OTA: erase blk=7 addr=0x00028000 st=0
+BYD OTA: erase blk=8 addr=0x00029000 st=0
+BYD OTA: erase blk=9 addr=0x0002A000 st=0
+BYD OTA: erase blk=10 addr=0x0002B000 st=0
+BYD OTA: erase blk=11 addr=0x0002C000 st=0
+BYD OTA: erase blk=12 addr=0x0002D000 st=0
+BYD OTA: erase blk=13 addr=0x0002E000 st=0
+BYD OTA: erase blk=14 addr=0x0002F000 st=0
+BYD OTA: erase blk=15 addr=0x00030000 st=0
+BYD OTA: erase blk=16 addr=0x00031000 st=0
+BYD OTA: erase 16/30
+BYD OTA: erase blk=17 addr=0x00032000 st=0
+BYD OTA: erase blk=18 addr=0x00033000 st=0
+BYD OTA: erase blk=19 addr=0x00034000 st=0
+BYD OTA: erase blk=20 addr=0x00035000 st=0
+BYD OTA: erase blk=21 addr=0x00036000 st=0
+BYD OTA: erase blk=22 addr=0x00037000 st=0
+BYD OTA: erase blk=23 addr=0x00038000 st=0
+BYD OTA: erase blk=24 addr=0x00039000 st=0
+BYD OTA: erase blk=25 addr=0x0003A000 st=0
+BYD
+ OTA: erase blk=26 addr=0x0003B000 st=0
+BYD OTA: erase blk=27 addr=0x0003C000 st=0
+BYD OTA: erase blk=28 addr=0x0003D000 st=0
+BYD OTA: erase blk=29 addr=0x0003E000 st=0
+BYD OTA: erase blk=30 addr=0x0003F000 st=0
+BYD OTA: erase done, session ready
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 BB 96 01 EE 00 00 00 00 00 00 00 00
+BYD OTA: DATA#0 len=488 head: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+BYD OTA: stream-skip frame=0 (fully skipped)
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 2C 8B 01 EE 00 01 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 B9 96 01 EE 00 02 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 2E 8B 01 EE 00 03 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 BF 96 01 EE 00 04 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 28 8B 01 EE 00 05 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 BD 96 01 EE 00 06 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 2A 8B 01 EE 00 07 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 12 1F 01 EE 00 08 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 85 02 01 EE 00 09 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 10 1F 01 EE 00 0A 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 87 02 01 EE 00 0B 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 16 1F 01 EE 00 0C 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 81 02 01 EE 00 0D 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 14 1F 01 EE 00 0E 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 83 02 01 EE 00 0F 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C9 15 01 EE 00 10 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 5E 08 01 EE 00 11 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 CB 15 01 EE 00 12 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 5C 08 01 EE 00 13 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 CD 15 01 EE 00 14 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 5A 08 01 EE 00 15 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 CF 15 01 EE 00 16 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 58 08 01 EE 00 17 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 60 9C 01 EE 00 18 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 F7 81 01 EE 00 19 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 62 9C 01 EE 00 1A 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 F5 81 01 EE 00 1B 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 64 9C 01 EE 00 1C 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 F3 81 01 EE 00 1D 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 66 9C 01 EE 00 1E 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 F1 81 01 EE 00 1F 00 00 00 00 00 00
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 3A 1F 01 EE 00 20 00 00 00 00 00 00
+BYD OTA: stream-skip frame=32 (fully skipped)
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=77
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 4E A2 01 EE 00 21 00 00 00 00 00 00
+BYD OTA: stream-skip boundary frame=33 skip=280 write=208 addr=0x00022000
+BYD OTA: DATA#33 raw_payload[488]: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ..(424)
+BYD OTA: FLASH_WRITE#1 addr=0x00022000 len=208
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=C6
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 4E 8A 01 EE 00 22 00 00 00 00 E7 0F
+BYD OTA: FLASH_WRITE#2 addr=0x000220D0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=22
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 08 68 01 EE 00 23 00 00 00 00 0F 10
+BYD OTA: FLASH_WRITE#3 addr=0x000222B8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=CB
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C9 CA 01 EE 00 24 00 00 00 00 F7 18
+BYD OTA: FLASH_WRITE#4 addr=0x000224A0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=54
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 D1 36 01 EE 00 25 00 00 00 00 B3 87
+BYD OTA: FLASH_WRITE#5 addr=0x00022688 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=E3
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 8D BD 01 EE 00 26 00 00 00 00 42 59
+BYD OTA: FLASH_WRITE#6 addr=0x00022870 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=B3
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 A9 5E 01 EE 00 27 00 00 00 00 01 45
+BYD OTA: FLASH_WRITE#7 addr=0x00022A58 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=DE
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 6C 9C 01 EE 00 28 00 00 00 00 97 E0
+BYD OTA: FLASH_WRITE#8 addr=0x00022C40 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=0D
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C9 29 01 EE 00 29 00 00 00 00 52 DC
+BYD OTA: FLASH_WRITE#9 addr=0x00022E28 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=80
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 D7 7E 01 EE 00 2A 00 00 00 00 61 49
+BYD OTA: FLASH_WRITE#10 addr=0x00023010 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=84
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 3E 8E 01 EE 00 2B 00 00 00 00 93 99
+BYD OTA: FLASH_WRITE#11 addr=0x000231F8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=C6
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 00 E9 01 EE 00 2C 00 00 00 00 A1 46
+BYD OTA: FLASH_WRITE#12 addr=0x000233E0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=86
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C1 EA 01 EE 00 2D 00 00 00 00 AA 89
+BYD OTA: FLASH_WRITE#13 addr=0x000235C8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=85
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 9F 55 01 EE 00 2E 00 00 00 00 A2 85
+BYD OTA: FLASH_WRITE#14 addr=0x000237B0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=85
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 44 55 01 EE 00 2F 00 00 00 00 4E 85
+BYD OTA: FLASH_WRITE#15 addr=0x00023998 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=F0
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 8D F9 01 EE 00 30 00 00 00 00 55 3E
+BYD OTA: FLASH_WRITE#16 addr=0x00023B80 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=05
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 0A F7 01 EE 00 31 00 00 00 00 8F D9
+BYD OTA: FLASH_WRITE#17 addr=0x00023D68 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=85
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 DF 72 01 EE 00 32 00 00 00 00 14 00
+BYD OTA: FLASH_WRITE#18 addr=0x00023F50 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=E0
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 02 1C 01 EE 00 33 00 00 00 00 83 9A
+BYD OTA: FLASH_WRITE#19 addr=0x00024138 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=C0
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 B1 13 01 EE 00 34 00 00 00 00 E7 80
+BYD OTA: FLASH_WRITE#20 addr=0x00024320 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 D3 66 01 EE 00 35 00 00 00 00 AA 84
+BYD OTA: FLASH_WRITE#21 addr=0x00024508 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=80
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 42 61 01 EE 00 36 00 00 00 00 03 47
+BYD OTA: FLASH_WRITE#22 addr=0x000246F0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=80
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 06 B5 01 EE 00 37 00 00 00 00 83 D7
+BYD OTA: FLASH_WRITE#23 addr=0x000248D8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=80
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C3 15 01 EE 00 38 00 00 00 00 80 62
+BYD OTA: FLASH_WRITE#24 addr=0x00024AC0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=FF
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 F7 5C 01 EE 00 39 00 00 00 00 40 1E
+BYD OTA: FLASH_WRITE#25 addr=0x00024CA8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=E1
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 2A 8D 01 EE 00 3A 00 00 00 00 13 34
+BYD OTA: FLASH_WRITE#26 addr=0x00024E90 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 2C AD 01 EE 00 3B 00 00 00 00 1D 71
+BYD OTA: FLASH_WRITE#27 addr=0x00025078 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=05
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 BF 2D 01 EE 00 3C 00 00 00 00 13 05
+BYD OTA: FLASH_WRITE#28 addr=0x00025260 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=08
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 93 C8 01 EE 00 3D 00 00 00 00 25 93
+BYD OTA: FLASH_WRITE#29 addr=0x00025448 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=8B
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 97 4B 01 EE 00 3E 00 00 00 00 97 00
+BYD OTA: FLASH_WRITE#30 addr=0x00025630 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=25
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 58 B9 01 EE 00 3F 00 00 00 00 97 C0
+BYD OTA: FLASH_WRITE#31 addr=0x00025818 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=8B
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 0C 34 01 EE 00 40 00 00 00 00 C1 30
+BYD OTA: FLASH_WRITE#32 addr=0x00025A00 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=9B
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C7 29 01 EE 00 41 00 00 00 00 23 82
+BYD OTA: FLASH_WRITE#33 addr=0x00025BE8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=47
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 02 64 01 EE 00 42 00 00 00 00 F9 02
+BYD OTA: FLASH_WRITE#34 addr=0x00025DD0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=06
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 16 39 01 EE 00 43 00 00 00 00 A7 05
+BYD OTA: FLASH_WRITE#35 addr=0x00025FB8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=49
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 A1 76 01 EE 00 44 00 00 00 00 80 70
+BYD OTA: FLASH_WRITE#36 addr=0x000261A0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 E3 37 01 EE 00 45 00 00 00 00 E9 02
+BYD OTA: FLASH_WRITE#37 addr=0x00026388 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=96
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 68 B8 01 EE 00 46 00 00 00 00 63 1C
+BYD OTA: FLASH_WRITE#38 addr=0x00026570 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=37
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 40 E6 01 EE 00 47 00 00 00 00 33 B7
+BYD OTA: FLASH_WRITE#39 addr=0x00026758 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=02
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 38 61 01 EE 00 48 00 00 00 00 04 80
+BYD OTA: FLASH_WRITE#40 addr=0x00026940 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=05
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 16 A6 01 EE 00 49 00 00 00 00 23 00
+BYD OTA: FLASH_WRITE#41 addr=0x00026B28 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=8E
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 76 93 01 EE 00 4A 00 00 00 00 05 D0
+BYD OTA: FLASH_WRITE#42 addr=0x00026D10 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=CC
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 9F 43 01 EE 00 4B 00 00 00 00 B7 07
+BYD OTA: FLASH_WRITE#43 addr=0x00026EF8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=F3
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 06 28 01 EE 00 4C 00 00 00 00 B2 89
+BYD OTA: FLASH_WRITE#44 addr=0x000270E0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=16
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 D3 3C 01 EE 00 4D 00 00 00 00 93 05
+BYD OTA: FLASH_WRITE#45 addr=0x000272C8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=0B
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 7E F5 01 EE 00 4E 00 00 00 00 98 23
+BYD OTA: FLASH_WRITE#46 addr=0x000274B0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=46
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 B5 25 01 EE 00 4F 00 00 00 00 2B C1
+BYD OTA: FLASH_WRITE#47 addr=0x00027698 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 B1 23 01 EE 00 50 00 00 00 00 81 45
+BYD OTA: FLASH_WRITE#48 addr=0x00027880 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=08
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 AF 81 01 EE 00 51 00 00 00 00 13 05
+BYD OTA: FLASH_WRITE#49 addr=0x00027A68 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=94
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 AF E3 01 EE 00 52 00 00 00 00 08 18
+BYD OTA: FLASH_WRITE#50 addr=0x00027C50 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=45
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 60 23 01 EE 00 53 00 00 00 00 82 97
+BYD OTA: FLASH_WRITE#51 addr=0x00027E38 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=27
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 BB 7D 01 EE 00 54 00 00 00 00 E3 9C
+BYD OTA: FLASH_WRITE#52 addr=0x00028020 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 52 CD 01 EE 00 55 00 00 00 00 C9 13
+BYD OTA: FLASH_WRITE#53 addr=0x00028208 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=40
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 18 73 01 EE 00 56 00 00 00 00 03 A8
+BYD OTA: FLASH_WRITE#54 addr=0x000283F0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=45
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 7A F1 01 EE 00 57 00 00 00 00 22 85
+BYD OTA: FLASH_WRITE#55 addr=0x000285D8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=0A
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 81 28 01 EE 00 58 00 00 00 00 82 80
+BYD OTA: FLASH_WRITE#56 addr=0x000287C0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=97
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 A7 46 01 EE 00 59 00 00 00 00 F1 00
+BYD OTA: FLASH_WRITE#57 addr=0x000289A8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=07
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 30 BC 01 EE 00 5A 00 00 00 00 05 89
+BYD OTA: FLASH_WRITE#58 addr=0x00028B90 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=87
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 44 03 01 EE 00 5B 00 00 00 00 80 02
+BYD OTA: FLASH_WRITE#59 addr=0x00028D78 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=04
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C5 FC 01 EE 00 5C 00 00 00 00 89 47
+BYD OTA: FLASH_WRITE#60 addr=0x00028F60 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=D0
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 83 6A 01 EE 00 5D 00 00 00 00 C4 0C
+BYD OTA: FLASH_WRITE#61 addr=0x00029148 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=06
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 70 F3 01 EE 00 5E 00 00 00 00 FF 8D
+BYD OTA: FLASH_WRITE#62 addr=0x00029330 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=03
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 3C 0B 01 EE 00 5F 00 00 00 00 A6 97
+BYD OTA: FLASH_WRITE#63 addr=0x00029518 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=36
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 A5 B7 01 EE 00 60 00 00 00 00 23 8D
+BYD OTA: FLASH_WRITE#64 addr=0x00029700 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=B5
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 B3 F4 01 EE 00 61 00 00 00 00 07 80
+BYD OTA: FLASH_WRITE#65 addr=0x000298E8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=97
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 6C 09 01 EE 00 62 00 00 00 00 00 00
+BYD OTA: FLASH_WRITE#66 addr=0x00029AD0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=C3
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 3E EC 01 EE 00 63 00 00 00 00 18 23
+BYD OTA: FLASH_WRITE#67 addr=0x00029CB8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=04
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 93 4F 01 EE 00 64 00 00 00 00 75 00
+BYD OTA: FLASH_WRITE#68 addr=0x00029EA0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=56
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 0C 99 01 EE 00 65 00 00 00 00 D2 47
+BYD OTA: FLASH_WRITE#69 addr=0x0002A088 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=8F
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 1A A4 01 EE 00 66 00 00 00 00 81 03
+BYD OTA: FLASH_WRITE#70 addr=0x0002A270 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=43
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 FF 54 01 EE 00 67 00 00 00 00 23 00
+BYD OTA: FLASH_WRITE#71 addr=0x0002A458 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=FF
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 95 B8 01 EE 00 68 00 00 00 00 51 03
+BYD OTA: FLASH_WRITE#72 addr=0x0002A640 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=89
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 0A E1 01 EE 00 69 00 00 00 00 83 47
+BYD OTA: FLASH_WRITE#73 addr=0x0002A828 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=9B
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 E7 EA 01 EE 00 6A 00 00 00 00 E1 9B
+BYD OTA: FLASH_WRITE#74 addr=0x0002AA10 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=9A
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 1C 31 01 EE 00 6B 00 00 00 00 63 9A
+BYD OTA: FLASH_WRITE#75 addr=0x0002ABF8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=97
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 2A F7 01 EE 00 6C 00 00 00 00 83 47
+BYD OTA: FLASH_WRITE#76 addr=0x0002ADE0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=80
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 E5 FC 01 EE 00 6D 00 00 00 00 55 60
+BYD OTA: FLASH_WRITE#77 addr=0x0002AFC8 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=07
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 18 BA 01 EE 00 6E 00 00 00 00 60 93
+BYD OTA: FLASH_WRITE#78 addr=0x0002B1B0 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 78 64 01 EE 00 6F 00 00 00 00 81 02
+BYD OTA: FLASH_WRITE#79 addr=0x0002B398 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=85
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 54 B5 01 EE 00 70 00 00 00 00 33 35
+BYD OTA: FLASH_WRITE#80 addr=0x0002B580 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=FF
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 48 96 01 EE 00 71 00 00 00 00 0D 3D
+BYD OTA: FLASH_WRITE#81 addr=0x0002B768 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 C3 F0 01 EE 00 72 00 00 00 00 A2 07
+BYD OTA: FLASH_WRITE#82 addr=0x0002B950 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=B1
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 8D 68 01 EE 00 73 00 00 00 00 B3 07
+BYD OTA: FLASH_WRITE#83 addr=0x0002BB38 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=A3
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 B1 79 01 EE 00 74 00 00 00 00 EF 60
+BYD OTA: FLASH_WRITE#84 addr=0x0002BD20 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=502 off=0 method=18
+OTA_CHAR1 write(128b): len=502 off=0 method=18 head=FE FE 01 12 tail=86
+BYD OTA CHAR1 write: len=502 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=502 head: FE FE 01 12 32 B8 01 EE 00 75 00 00 00 00 EF 60
+BYD OTA: FLASH_WRITE#85 addr=0x0002BF08 len=488
+
+OTA WriteAttrCB: uuid=0x200C len=154 off=0 method=18
+OTA_CHAR1 write(128b): len=154 off=0 method=18 head=FE FE 01 12 tail=00
+BYD OTA CHAR1 write: len=154 mtu=508 max_write=505
+BYD OTA: CHAR1 rx len=154 head: FE FE 01 12 66 69 00 92 00 76 00 00 00 00 97 05
+BYD OTA: FLASH_WRITE#86 addr=0x0002C0F0 len=140
+BYD OTA: all frames done bytes=57724/119 frames=119 report_target=2 reboot_flag=3
+BYD OTA: CRC32 dbg[0]: 6F 30 50 62 C8 97 00 20 F8 82 01 00 64 26 6C BA
+BYD OTA: CRC32 dbg[10]: 41 44 59 42 00 40 00 00 00 00 00 00 00 00 00 00
+BYD OTA: CRC32 dbg[end-16]: A9 BD F9 F3 A9 BD F9 F3 A9 BD F9 F3 A9 BD F9 F3
+BYD OTA: CRC32 dbg start=0x00022000 fw=99064 exp=0xBA6C2664
+
+BYD OTA: CRC32 dbg crc@256=0x1D75F28A crc@1000=0xE34D06BA
+BYD OTA: CRC32 dbg table=0xAFE3534E bitwise=0xAFE3534E match=1
+BYD OTA: CRC32 FAIL flash=0xAFE3534E expect=0xBA6C2664 fw=99064
+BYD OTA: CRC32 verify FAIL, abort reboot
+
+OTA WriteAttrCB: uuid=0x2902 len=2 off=0 method=18
+

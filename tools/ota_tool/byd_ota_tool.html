@@ -1,0 +1,225 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: 'Microsoft YaHei', sans-serif; background: #1a1a2e; color: #eee; padding: 20px; }
+h1 { text-align: center; color: #4ade80; margin-bottom: 20px; font-size: 20px; }
+.card { background: #16213e; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+.card h2 { color: #4ade80; font-size: 14px; margin-bottom: 12px; }
+.row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.row label { min-width: 70px; font-size: 13px; color: #aaa; }
+input, select { background: #0f3460; border: 1px solid #333; color: #eee; padding: 8px 12px;
+  border-radius: 6px; font-size: 13px; flex: 1; }
+input:focus { outline: none; border-color: #4ade80; }
+button { background: #4ade80; color: #111; border: none; padding: 8px 16px;
+  border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold; }
+button:hover { background: #22c55e; }
+button:disabled { background: #333; color: #666; cursor: not-allowed; }
+button.danger { background: #ef4444; color: #fff; }
+button.danger:hover { background: #dc2626; }
+#deviceList { max-height: 120px; overflow-y: auto; }
+.device-item { padding: 6px 10px; cursor: pointer; border-radius: 4px; font-size: 12px; }
+.device-item:hover { background: #0f3460; }
+.device-item.selected { background: #4ade80; color: #111; }
+.progress-bar { width: 100%; height: 24px; background: #0f3460; border-radius: 12px; overflow: hidden; position: relative; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #4ade80, #22c55e);
+  transition: width 0.3s; display: flex; align-items: center; justify-content: center; }
+.progress-text { font-size: 11px; color: #111; font-weight: bold; position: absolute;
+  width: 100%; text-align: center; line-height: 24px; }
+#logBox { background: #0a0a1a; border-radius: 8px; padding: 10px; height: 200px;
+  overflow-y: auto; font-family: 'Consolas', monospace; font-size: 11px; line-height: 1.5; }
+.log-ok { color: #4ade80; }
+.log-err { color: #ef4444; }
+.log-info { color: #60a5fa; }
+.status { padding: 6px 12px; border-radius: 6px; font-size: 12px; display: inline-block; }
+.status-ok { background: #166534; color: #4ade80; }
+.status-err { background: #7f1d1d; color: #ef4444; }
+.status-warn { background: #78350f; color: #fbbf24; }
+</style>
+</head>
+<body>
+<h1>🚗 BYD 拾音氛围灯 OTA 升级工具</h1>
+
+<div class="card">
+  <h2>📡 设备连接</h2>
+  <div class="row">
+    <button onclick="doScan()" id="btnScan">扫描设备</button>
+    <button onclick="doConnect()" id="btnConnect" disabled>连接</button>
+    <button onclick="doDisconnect()" id="btnDisconnect" class="danger" disabled>断开</button>
+    <span id="connStatus" class="status status-warn">未连接</span>
+  </div>
+  <div id="deviceList"></div>
+</div>
+
+<div class="card">
+  <h2>📦 固件升级</h2>
+  <div class="row">
+    <label>固件文件:</label>
+    <input type="text" id="fwPath" placeholder="选择 .bin 固件文件" readonly>
+    <button onclick="doSelectFile()">浏览</button>
+  </div>
+  <div class="row">
+    <label>版本号:</label>
+    <input type="text" id="fwVersion" value="1.7.3.20260622" placeholder="如 1.7.3.20260622">
+  </div>
+  <div class="row">
+    <label>分片大小:</label>
+    <input type="number" id="chunkSize" value="244" min="1" max="495">
+    <button onclick="doOta()" id="btnOta" disabled>开始升级</button>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      <div class="progress-text" id="progressText">就绪</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📋 日志 <button onclick="clearLog()" style="float:right;font-size:11px;padding:4px 10px;margin-left:6px;">🗑 清除</button><button onclick="copyLog()" style="float:right;font-size:11px;padding:4px 10px;">📋 复制</button></h2>
+  <div id="logBox"></div>
+</div>
+
+<script>
+let selectedAddr = null;
+let isUpgrading = false;
+
+function addLog(msg, cls) {
+  const box = document.getElementById('logBox');
+  const line = document.createElement('div');
+  line.className = cls || '';
+  line.textContent = msg;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function updateProgress(pct, msg) {
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressText').textContent = msg || pct + '%';
+}
+
+function setConnStatus(ok, msg) {
+  const el = document.getElementById('connStatus');
+  el.className = 'status ' + (ok ? 'status-ok' : 'status-warn');
+  el.textContent = msg;
+  document.getElementById('btnConnect').disabled = ok;
+  document.getElementById('btnDisconnect').disabled = !ok;
+  document.getElementById('btnOta').disabled = !ok;
+}
+
+function onScanResult(devices) {
+  document.getElementById('btnScan').disabled = false;
+  const list = document.getElementById('deviceList');
+  list.innerHTML = '';
+  if (devices.length > 0) {
+    devices.forEach(d => {
+      const div = document.createElement('div');
+      div.className = 'device-item';
+      const rssi = d.rssi || 0;
+      const sig = rssi > -60 ? '🟢' : rssi > -80 ? '🟡' : '🔴';
+      div.textContent = sig + ' ' + d.name + '  (' + d.address + ')  ' + rssi + 'dBm';
+      div.onclick = () => {
+        document.querySelectorAll('.device-item').forEach(el => el.classList.remove('selected'));
+        div.classList.add('selected');
+        selectedAddr = d.address;
+        document.getElementById('btnConnect').disabled = false;
+      };
+      list.appendChild(div);
+    });
+    addLog('找到 ' + devices.length + ' 个设备', 'log-ok');
+  } else {
+    addLog('未找到设备', 'log-err');
+  }
+}
+function onScanError(err) {
+  document.getElementById('btnScan').disabled = false;
+  addLog('扫描失败: ' + err, 'log-err');
+}
+function onConnectResult(r) {
+  if (r.ok) {
+    setConnStatus(true, '已连接 (MTU=' + r.mtu + ')');
+    addLog('连接成功 MTU=' + r.mtu, 'log-ok');
+    if (r.info) addLog('设备信息: ' + JSON.stringify(r.info), 'log-info');
+  } else {
+    setConnStatus(false, '连接失败');
+    addLog('连接失败: ' + r.error, 'log-err');
+  }
+}
+function onOtaResult(r) {
+  if (r.ok) {
+    addLog('✓ ' + (r.message || 'OTA 完成'), 'log-ok');
+  } else {
+    addLog('✗ OTA 失败: ' + r.error, 'log-err');
+  }
+  isUpgrading = false;
+  document.getElementById('btnOta').disabled = false;
+}
+
+async function doScan() {
+  document.getElementById('btnScan').disabled = true;
+  await pywebview.api.scan();
+}
+
+async function doConnect() {
+  if (!selectedAddr) return;
+  document.getElementById('btnConnect').disabled = true;
+  addLog('连接 ' + selectedAddr + '...', 'log-info');
+  await pywebview.api.connect(selectedAddr);
+}
+
+async function doDisconnect() {
+  await pywebview.api.disconnect();
+  setConnStatus(false, '已断开');
+  addLog('已断开', 'log-info');
+}
+
+function clearLog() {
+  document.getElementById('logBox').innerHTML = '';
+}
+
+function copyLog() {
+  const box = document.getElementById('logBox');
+  const text = box.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    addLog('已复制到剪贴板', 'log-ok');
+  }).catch(() => {
+    // fallback
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    addLog('已复制到剪贴板', 'log-ok');
+  });
+}
+
+async function doSelectFile() {
+  const r = await pywebview.api.select_file();
+  if (r && r.ok) {
+    document.getElementById('fwPath').value = r.path;
+    addLog('选择固件: ' + r.path, 'log-info');
+  } else {
+    addLog('未选择文件', 'log-err');
+  }
+}
+
+async function doOta() {
+  const path = document.getElementById('fwPath').value;
+  if (!path) { addLog('请先选择固件文件', 'log-err'); return; }
+  if (isUpgrading) return;
+  isUpgrading = true;
+  document.getElementById('btnOta').disabled = true;
+  const ver = document.getElementById('fwVersion').value || '1.0.0.0';
+  const chunk = document.getElementById('chunkSize').value || '244';
+  addLog('=== 开始 OTA 升级 ===', 'log-info');
+  addLog('固件: ' + path, 'log-info');
+  addLog('版本: ' + ver + ' 分片: ' + chunk, 'log-info');
+  await pywebview.api.start_ota(path, ver, chunk);
+}
+</script>
+</body>
+</html>

@@ -193,15 +193,19 @@ static void byd_temp_protect_poll(void)
 
     trip = byd_temp_det_trip(adc_det);
 
+#if !BYD_TEMP_PROTECT_SHUTDOWN_ENABLE
+    trip = 0u;  /* 只读 ADC，不触发保护 */
+#endif
+
 #if (BYD_TEMP_ADC_NOTIFY_ENABLE)
     /* BLE notify 上报 ADC 原始值（测试用，恒温箱调试） */
     temp_adc_notify(adc_det);
 #endif
 
 #if (BYD_TEMP_PROTECT_LOG_ENABLE)
-    PRINT("TEMP: adc=%u hot<=%u cold>=%u trip=%u cnt=%u\n",
-          (unsigned)adc_det, (unsigned)NTC_HOT_ADC_THRESHOLD,
-          (unsigned)NTC_COLD_ADC_THRESHOLD, (unsigned)trip, (unsigned)s_temp_trip_cnt);
+    // PRINT("TEMP: adc=%u hot<=%u cold>=%u trip=%u cnt=%u\n",
+    //       (unsigned)adc_det, (unsigned)NTC_HOT_ADC_THRESHOLD,
+    //       (unsigned)NTC_COLD_ADC_THRESHOLD, (unsigned)trip, (unsigned)s_temp_trip_cnt);
 #endif
     if(trip)
     {
@@ -218,8 +222,8 @@ static void byd_temp_protect_poll(void)
 
     s_temp_shutdown_latched = 1u;
 #if (BYD_TEMP_PROTECT_LOG_ENABLE)
-    PRINT("TEMP PROTECT: trip shutdown, adc_det=%u cnt=%u\n",
-          (unsigned)adc_det, (unsigned)s_temp_trip_cnt);
+    // PRINT("TEMP PROTECT: trip shutdown, adc_det=%u cnt=%u\n",
+    //       (unsigned)adc_det, (unsigned)s_temp_trip_cnt);
 #endif
 
     /* Cut RGB power to guarantee lamp-off behavior. */
@@ -283,36 +287,63 @@ static void byd_temp_protect_poll(void)
                 break;
 
             /* Still hot → set RTC wake in 5s, then Halt */
-            rtc_now = R32_RTC_CNT_32K;
-            sys_safe_access_enable();
-            R32_RTC_TRIG = rtc_now + 160000u;  /* 32000Hz × 5s */
-            sys_safe_access_disable();
-            R8_RTC_FLAG_CTRL = RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR;
-
-            /* 等待 UART 发送完成（带超时，避免死循环） */
+            /* 参考 PM 例程：保存唤醒配置 */
             {
-                volatile uint32_t uart_timeout = 100000u;
-                while(uart_timeout-- > 0u)
-                {
-                    if(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)
-                        break;
-                }
-            }
+                uint8_t wake_ctrl = R8_SLP_WAKE_CTRL;
 
-            FLASH_ROM_SW_RESET();
-            R8_FLASH_CTRL = 0x04;
-            sys_safe_access_enable();
-            R8_SLP_POWER_CTRL &= ~(RB_WAKE_DLY_MOD);
-            R8_SLP_POWER_CTRL |= 0x01;
-            R8_FLASH_CFG = 0x57;
-            R8_FLASH_SCK = R8_FLASH_SCK & (~(1u << 4));
-            R16_CLK_SYS_CFG = CLK_SOURCE_HSI_4MHz;
-            sys_safe_access_disable();
-            PFIC->SCTLR |= (1 << 2);  /* deep sleep */
-            __WFI();
-            __nop(); __nop();
-            /* RTC interrupt woke CPU; clock=4MHz, flash closed */
-            SetSysClock(SYSCLK_FREQ);  /* restore clock for next ADC read */
+                /* 配置 RTC 唤醒 */
+                sys_safe_access_enable();
+                R8_SLP_WAKE_CTRL = RB_WAKE_EV_MODE | RB_SLP_RTC_WAKE;
+                sys_safe_access_disable();
+                sys_safe_access_enable();
+                R8_RTC_MODE_CTRL |= RB_RTC_TRIG_EN;
+                sys_safe_access_disable();
+
+                /* 设置 RTC 触发时间（5秒后，32KHz时钟） */
+                rtc_now = R32_RTC_CNT_32K;
+                {
+                    uint32_t t = rtc_now + 160000u;  /* 32000Hz × 5s */
+                    if(t > RTC_MAX_COUNT)
+                        t -= RTC_MAX_COUNT;
+                    sys_safe_access_enable();
+                    R32_RTC_TRIG = t;
+                    R8_RTC_MODE_CTRL |= RB_RTC_TRIG_EN;
+                    sys_safe_access_disable();
+                }
+
+                /* 等待 UART 发送完成（带超时） */
+                {
+                    volatile uint32_t uart_timeout = 100000u;
+                    while(uart_timeout-- > 0u)
+                    {
+                        if(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)
+                            break;
+                    }
+                }
+
+                /* 关闭 Flash，进入 Halt */
+                FLASH_ROM_SW_RESET();
+                R8_FLASH_CTRL = 0x04;
+                sys_safe_access_enable();
+                R8_SLP_POWER_CTRL &= ~(RB_WAKE_DLY_MOD);
+                R8_SLP_POWER_CTRL |= 0x01;
+                R8_FLASH_CFG = 0x57;
+                R8_FLASH_SCK = R8_FLASH_SCK & (~(1u << 4));
+                R16_CLK_SYS_CFG = CLK_SOURCE_HSI_4MHz;
+                sys_safe_access_disable();
+
+                PFIC->SCTLR |= (1 << 2);  /* deep sleep (Halt mode) */
+                __WFI();  /* Halt 模式用 WFI，不是 WFE */
+                __nop(); __nop();
+
+                /* RTC 唤醒后：清除标志，恢复配置 */
+                R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR);
+                sys_safe_access_enable();
+                R8_SLP_WAKE_CTRL = wake_ctrl;
+                sys_safe_access_disable();
+                HSECFG_Current(HSE_RCur_100);  /* 恢复 HSE 电流 */
+                SetSysClock(SYSCLK_FREQ);  /* 恢复时钟 */
+            }
         }
 
         /* Temperature recovered */

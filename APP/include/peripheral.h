@@ -32,11 +32,13 @@ extern "C"
 #define MODEGROUP1_FANOUT_NOTIFY_EVT                      0x0400 /* State2 fanout notify: queued send with retry */
 #define BYD_STATE2_CONNECT_SYNC_EVT                       0x0800 /* Delayed sync notify after connect (wait CCCD ready) */
 #define TOUCH_CRYPTO_HANDSHAKE_EVT                        0x1000 /* Async crypto handshake (ECDH+ECDSA+HKDF, defer from GATT callback) */
-#define TOUCH_GCM_TEST_EVT                                0x2000 /* GCM test: auto-trigger 3 encrypted slide events after handshake */
+//#define TOUCH_GCM_TEST_EVT                                0x2000 /* GCM test: auto-trigger 3 encrypted slide events after handshake */
+#define OTA_ROLLBACK_TEST_EVT                             0x2000 /* OTA rollback test: force reset during trial boot window */
 #define STATE2_DEFERRED_SYNC_EVT                          0x4000 /* Deferred State2 sync notify: batch consecutive CHAR writes into single snapshot */
 #define ECC_PRECOMPUTE_EVT                                0x0010 /* ECC k*G precompute: async recompute after cache used/corrupted */
 #define ECC_CRC_CHECK_EVT                                 0x0020 /* ECC CRC check: periodic verify cache integrity every 1s */
 #define AUTH_RESP_RETRY_EVT                               0x0040 /* AUTH_RESP timeout retry: resend if AUTH_RESULT not received */
+#define OTA_VERIFY_PASS_EVT                               0x0080 /* A/B 分区验证通过：5 秒后标记 VERIFY_NORMAL */
 
 // ECC 预计算触发源
 #define PRECOMPUTE_TRIGGER_HANDSHAKE                      0x01   /* 签名用完缓存后触发 */

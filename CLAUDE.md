@@ -281,7 +281,9 @@ BYD_AMBIENT_RIGHT_SIDE=1           (0=left/Model 0x780B73, 1=right/Model 0x16750
 BYD_RGB_LED_TYPE=0                 (0=WS2812B/5050, 1=SK6812/4020)
 BYD_STATE2_SYNC_NOTIFY_ENABLE=1    (connect时主动推送全状态同步)
 BYD_STATE_PERSIST_ENABLE=1         (DataFlash持久化灯光状态)
-BYD_TEMP_PROTECT_ENABLE=1          (NTC温度保护: hot>75°C, cold<-30°C)
+BYD_TEMP_PROTECT_ENABLE=1          (NTC温度保护 master switch)
+BYD_TEMP_PROTECT_SHUTDOWN_ENABLE=1 (过热/过冷后进入Halt低功耗，RTC定时唤醒恢复)
+BYD_TEMP_ADC_NOTIFY_ENABLE=0       (测试用：通过MG1 CHAR20/0x1016 notify上报ADC原始值)
 BYD_OTA_REPORT_TRIGGER_REBOOT=1    (等0x13 REPORT再reboot，否则2s自动reboot)
 BYD_TEST_ENABLE=0                  (master test switch, gates BYD_TLOG_* macros)
 BYD_TEST_TOUCH_LOCAL_CONTROL=0     (1=触摸条直控灯光，测试用)
@@ -309,6 +311,24 @@ flicker_freq=0 时为静态灯效：中心1蓝灯 + 两侧各4颗渐变灯 + 其
 BYD_BREATH_STEP = 7                     // 呼吸步进量（越大越快）
 BYD_BREATH_BRIGHTNESS_BOOST_PCT = 40    // 呼吸亮度增强%
 ```
+
+### Temperature protection (CONFIG.h)
+
+电路：`VCC(3V) → R_pullup(51K) → ADC(PA4) → NTC(10K@25°C, B3950) → GND`
+
+```
+NTC_HOT_ADC_THRESHOLD     = 125u     // ≤此值=过热(≥73°C)，直接ADC比较，零除法
+NTC_HOT_ADC_RECOVER       = 200u     // ≥此值=过热恢复(滞回)
+NTC_COLD_ADC_THRESHOLD    = 3069u    // ≥此值=过冷(≤-28°C)
+NTC_COLD_ADC_RECOVER      = 3049u    // ≤此值=过冷恢复(滞回)
+BYD_TEMP_PROTECT_SAMPLE_DIV   = 10u  // 10ms LED轮询下，10=100ms检测一次
+BYD_TEMP_PROTECT_DEBOUNCE_CNT = 3u   // 连续3次异常才触发
+BYD_TEMP_PROTECT_SAMPLE_COUNT = 5u   // 丢弃首次+5次采样取平均
+```
+
+保护流程：ADC 采样 → 直接比较 ADC 阈值（不计算阻值）→ 关灯珠电源 → Halt 模式（CPU 暂停，~μA）→ RTC 5s 唤醒检查温度 → 恢复后清标志返回 TMOS。
+
+测试功能：`BYD_TEMP_ADC_NOTIFY_ENABLE=1` 时通过 ModeGroup1 CHAR20（UUID: 0x1016）notify 上报 ADC 原始值（2字节小端）。
 
 ### Crypto protocol summary
 
@@ -367,6 +387,11 @@ Full protocol spec in `memory/session_handover.md`.
 - `APP/ota_crc.c` — 设备端 CRC32 校验（查表+逐位交叉验证）
 - `APP/include/ota_crc.h` — 偏移常量定义
 
+**IAP Bootloader 项目（独立仓库）：**
+- 路径：`D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_IAP_BYDLIGHT_V00_SRC`
+- 关键文件：`APP/peripheral_main.c` — IAP 主逻辑（B→A 拷贝、跳转）
+- 注意：IAP 代码不在当前 APP 项目中，修改需单独编译烧录
+
 ## Coding conventions
 
 - Type aliases: `u8`, `u16`, `u32`, `u64`, `s8`, `s16`, `s32`, `BOOL`
@@ -380,6 +405,8 @@ Full protocol spec in `memory/session_handover.md`.
 - 亮度映射：车机发 [0,100] 映射到实际 [13%,100%]，公式 `13 + (车机值 * 87 / 100)`，避免灯完全熄灭
 - MTU 检查不拒绝握手，只打印警告（兼容车机 MTU 协商时序）
 - OTA 写入时截断到 `s_target_end`，不写入超出 Image 分区的垃圾字节
+- 温度保护用 ADC 阈值直接比较，不用阻值计算（省掉32位整数除法，消除上拉电阻偏差）
+- 温度 ADC 测试上报通过 ModeGroup1 CHAR20（0x1016）notify，由 `BYD_TEMP_ADC_NOTIFY_ENABLE` 宏控制
 
 ## Git workflow
 

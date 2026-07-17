@@ -220,3 +220,40 @@ uint8_t OTA_VerifyCRC32(uint32_t image_start)
     }
     return 0u;
 }
+
+/**
+ * @brief  校验镜像 link_base 是否匹配目标分区
+ *
+ * 读取 Flash 中 image_start + OTA_MAGIC_OFFSET 处的 magic 和 link_base：
+ *   magic     必须等于 OTA_MAGIC_VALUE (0x42594441)
+ *   link_base 必须等于 image_start
+ *
+ * @param  image_start  分区起始地址 (IMAGE_A_START_ADD 或 IMAGE_B_START_ADD)
+ * @return 1=匹配, 0=不匹配或 magic 错误
+ */
+uint8_t verify_link_base(uint32_t image_start)
+{
+    uint8_t buf[8];
+    uint32_t magic, link_base;
+
+    FLASH_ROM_READ(image_start + (uint32_t)OTA_MAGIC_OFFSET, buf, 8u);
+    magic     = (uint32_t)buf[0] | ((uint32_t)buf[1] << 8)
+              | ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
+    link_base = (uint32_t)buf[4] | ((uint32_t)buf[5] << 8)
+              | ((uint32_t)buf[6] << 16) | ((uint32_t)buf[7] << 24);
+
+    if(magic != (uint32_t)OTA_MAGIC_VALUE)
+    {
+        OTA_DBG_PRINT("  link_base: magic=0x%08lX (expected 0x%08lX)\n",
+              (unsigned long)magic, (unsigned long)OTA_MAGIC_VALUE);
+        return 0u;
+    }
+    if(link_base != image_start)
+    {
+        OTA_DBG_PRINT("  link_base: 0x%08lX != target 0x%08lX\n",
+              (unsigned long)link_base, (unsigned long)image_start);
+        return 0u;
+    }
+    OTA_DBG_PRINT("  link_base: OK (0x%08lX)\n", (unsigned long)link_base);
+    return 1u;
+}

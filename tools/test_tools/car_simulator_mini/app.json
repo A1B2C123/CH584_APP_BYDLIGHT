@@ -1,0 +1,20 @@
+{
+  "pages": [
+    "pages/index/index"
+  ],
+  "window": {
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#0a0a0f",
+    "navigationBarTitleText": "BYD 车机模拟器",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#0a0a0f"
+  },
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于蓝牙设备扫描"
+    }
+  },
+  "requiredPrivateInfos": [
+    "chooseAddress"
+  ]
+}

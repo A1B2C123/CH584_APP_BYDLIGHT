@@ -1,0 +1,182 @@
+<!-- pages/index.wxml -->
+<view class="container">
+  <!-- 标题栏 -->
+  <view class="header">
+    <text class="title">BYD 车机模拟器</text>
+    <view class="mode-switch">
+      <view class="mode-btn {{mode === 'encrypted' ? 'active' : ''}}" bindtap="switchMode" data-mode="encrypted">加密</view>
+      <view class="mode-btn {{mode === 'plaintext' ? 'active' : ''}}" bindtap="switchMode" data-mode="plaintext">明文</view>
+    </view>
+  </view>
+
+  <!-- 左灯面板 -->
+  <view class="panel">
+    <view class="panel-header">
+      <text class="panel-title left">左灯</text>
+      <view class="btn-group">
+        <view class="btn" bindtap="startScan" data-side="L">扫描</view>
+        <view class="btn" wx:if="{{left.connected}}" bindtap="doDisconnect" data-side="L">断开</view>
+      </view>
+    </view>
+    <view class="conn-info">{{left.connInfo}}</view>
+    <view class="fw-rev">{{left.fwRev}}</view>
+
+    <!-- 灯效开关 -->
+    <view class="card">
+      <view class="toggle-row">
+        <text class="label">灯效开关</text>
+        <view class="toggle {{left.sleep ? 'on' : ''}}" bindtap="toggleSleep" data-side="L"></view>
+      </view>
+    </view>
+
+    <!-- 模式选择 -->
+    <view class="card">
+      <text class="card-title">模式</text>
+      <view class="btn-group">
+        <view class="btn {{left.runMode === 0 ? 'active' : ''}}" bindtap="selectMode" data-side="L" data-mode="0">常亮</view>
+        <view class="btn {{left.runMode === 1 ? 'active' : ''}}" bindtap="selectMode" data-side="L" data-mode="1">呼吸</view>
+        <view class="btn {{left.runMode === 2 ? 'active' : ''}}" bindtap="selectMode" data-side="L" data-mode="2">拾音</view>
+      </view>
+    </view>
+
+    <!-- 颜色模式 -->
+    <view class="card">
+      <text class="card-title">颜色</text>
+      <view class="btn-group">
+        <view class="btn {{left.colorMode === 1 ? 'active' : ''}}" bindtap="selectColorMode" data-side="L" data-mode="1">运动赛场</view>
+        <view class="btn {{left.colorMode === 2 ? 'active' : ''}}" bindtap="selectColorMode" data-side="L" data-mode="2">浪漫节日</view>
+        <view class="btn {{left.colorMode === 3 ? 'active' : ''}}" bindtap="selectColorMode" data-side="L" data-mode="3">冥想山林</view>
+        <view class="btn {{left.colorMode === 6 ? 'active' : ''}}" bindtap="selectColorMode" data-side="L" data-mode="6">单色</view>
+      </view>
+    </view>
+
+    <!-- 单色选择 -->
+    <view class="card" wx:if="{{left.colorMode === 6}}">
+      <text class="card-title">单色</text>
+      <view class="color-grid">
+        <view class="color-block" style="background: #ff0000" bindtap="selectColor" data-side="L" data-r="255" data-g="0" data-b="0"></view>
+        <view class="color-block" style="background: #00ff00" bindtap="selectColor" data-side="L" data-r="0" data-g="255" data-b="0"></view>
+        <view class="color-block" style="background: #0000ff" bindtap="selectColor" data-side="L" data-r="0" data-g="0" data-b="255"></view>
+        <view class="color-block" style="background: #ffff00" bindtap="selectColor" data-side="L" data-r="255" data-g="255" data-b="0"></view>
+        <view class="color-block" style="background: #ff00ff" bindtap="selectColor" data-side="L" data-r="255" data-g="0" data-b="255"></view>
+        <view class="color-block" style="background: #00ffff" bindtap="selectColor" data-side="L" data-r="0" data-g="255" data-b="255"></view>
+        <view class="color-block" style="background: #ffffff" bindtap="selectColor" data-side="L" data-r="255" data-g="255" data-b="255"></view>
+      </view>
+    </view>
+
+    <!-- 亮度 -->
+    <view class="card">
+      <text class="card-title">亮度</text>
+      <view class="slider-container">
+        <slider min="0" max="100" value="{{left.brightness}}" activeColor="#4ade80" bindchange="onBrightnessChange" data-side="L"/>
+        <text class="slider-val">{{left.brightness}}%</text>
+      </view>
+    </view>
+
+    <!-- 竞速灯效 -->
+    <view class="card">
+      <text class="card-title">竞速灯效</text>
+      <view class="btn-group">
+        <view class="btn {{left.flickerFreq === 0 ? 'active' : ''}}" bindtap="selectFlicker" data-side="L" data-freq="0">慢速</view>
+        <view class="btn {{left.flickerFreq === 1 ? 'active' : ''}}" bindtap="selectFlicker" data-side="L" data-freq="1">中速</view>
+        <view class="btn {{left.flickerFreq === 2 ? 'active' : ''}}" bindtap="selectFlicker" data-side="L" data-freq="2">快速</view>
+        <view class="btn {{left.flickerFreq === 3 ? 'active' : ''}}" bindtap="selectFlicker" data-side="L" data-freq="3">极速</view>
+      </view>
+      <view class="toggle-row">
+        <text class="label">竞速开关</text>
+        <view class="toggle {{left.raceMode ? 'on' : ''}}" bindtap="toggleRace" data-side="L"></view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 右灯面板 -->
+  <view class="panel">
+    <view class="panel-header">
+      <text class="panel-title right">右灯</text>
+      <view class="btn-group">
+        <view class="btn" bindtap="startScan" data-side="R">扫描</view>
+        <view class="btn" wx:if="{{right.connected}}" bindtap="doDisconnect" data-side="R">断开</view>
+      </view>
+    </view>
+    <view class="conn-info">{{right.connInfo}}</view>
+    <view class="fw-rev">{{right.fwRev}}</view>
+
+    <!-- 灯效开关 -->
+    <view class="card">
+      <view class="toggle-row">
+        <text class="label">灯效开关</text>
+        <view class="toggle {{right.sleep ? 'on' : ''}}" bindtap="toggleSleep" data-side="R"></view>
+      </view>
+    </view>
+
+    <!-- 模式选择 -->
+    <view class="card">
+      <text class="card-title">模式</text>
+      <view class="btn-group">
+        <view class="btn {{right.runMode === 0 ? 'active' : ''}}" bindtap="selectMode" data-side="R" data-mode="0">常亮</view>
+        <view class="btn {{right.runMode === 1 ? 'active' : ''}}" bindtap="selectMode" data-side="R" data-mode="1">呼吸</view>
+        <view class="btn {{right.runMode === 2 ? 'active' : ''}}" bindtap="selectMode" data-side="R" data-mode="2">拾音</view>
+      </view>
+    </view>
+
+    <!-- 颜色模式 -->
+    <view class="card">
+      <text class="card-title">颜色</text>
+      <view class="btn-group">
+        <view class="btn {{right.colorMode === 1 ? 'active' : ''}}" bindtap="selectColorMode" data-side="R" data-mode="1">运动赛场</view>
+        <view class="btn {{right.colorMode === 2 ? 'active' : ''}}" bindtap="selectColorMode" data-side="R" data-mode="2">浪漫节日</view>
+        <view class="btn {{right.colorMode === 3 ? 'active' : ''}}" bindtap="selectColorMode" data-side="R" data-mode="3">冥想山林</view>
+        <view class="btn {{right.colorMode === 6 ? 'active' : ''}}" bindtap="selectColorMode" data-side="R" data-mode="6">单色</view>
+      </view>
+    </view>
+
+    <!-- 单色选择 -->
+    <view class="card" wx:if="{{right.colorMode === 6}}">
+      <text class="card-title">单色</text>
+      <view class="color-grid">
+        <view class="color-block" style="background: #ff0000" bindtap="selectColor" data-side="R" data-r="255" data-g="0" data-b="0"></view>
+        <view class="color-block" style="background: #00ff00" bindtap="selectColor" data-side="R" data-r="0" data-g="255" data-b="0"></view>
+        <view class="color-block" style="background: #0000ff" bindtap="selectColor" data-side="R" data-r="0" data-g="0" data-b="255"></view>
+        <view class="color-block" style="background: #ffff00" bindtap="selectColor" data-side="R" data-r="255" data-g="255" data-b="0"></view>
+        <view class="color-block" style="background: #ff00ff" bindtap="selectColor" data-side="R" data-r="255" data-g="0" data-b="255"></view>
+        <view class="color-block" style="background: #00ffff" bindtap="selectColor" data-side="R" data-r="0" data-g="255" data-b="255"></view>
+        <view class="color-block" style="background: #ffffff" bindtap="selectColor" data-side="R" data-r="255" data-g="255" data-b="255"></view>
+      </view>
+    </view>
+
+    <!-- 亮度 -->
+    <view class="card">
+      <text class="card-title">亮度</text>
+      <view class="slider-container">
+        <slider min="0" max="100" value="{{right.brightness}}" activeColor="#4ade80" bindchange="onBrightnessChange" data-side="R"/>
+        <text class="slider-val">{{right.brightness}}%</text>
+      </view>
+    </view>
+
+    <!-- 竞速灯效 -->
+    <view class="card">
+      <text class="card-title">竞速灯效</text>
+      <view class="btn-group">
+        <view class="btn {{right.flickerFreq === 0 ? 'active' : ''}}" bindtap="selectFlicker" data-side="R" data-freq="0">慢速</view>
+        <view class="btn {{right.flickerFreq === 1 ? 'active' : ''}}" bindtap="selectFlicker" data-side="R" data-freq="1">中速</view>
+        <view class="btn {{right.flickerFreq === 2 ? 'active' : ''}}" bindtap="selectFlicker" data-side="R" data-freq="2">快速</view>
+        <view class="btn {{right.flickerFreq === 3 ? 'active' : ''}}" bindtap="selectFlicker" data-side="R" data-freq="3">极速</view>
+      </view>
+      <view class="toggle-row">
+        <text class="label">竞速开关</text>
+        <view class="toggle {{right.raceMode ? 'on' : ''}}" bindtap="toggleRace" data-side="R"></view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 日志 -->
+  <view class="log-card">
+    <text class="log-title">日志</text>
+    <view class="log-area">
+      <view class="log-entry" wx:for="{{logs}}" wx:key="index">
+        <text class="time">{{item.time}}</text>
+        <text class="{{item.cls}}">{{item.msg}}</text>
+      </view>
+    </view>
+  </view>
+</view>

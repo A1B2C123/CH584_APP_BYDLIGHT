@@ -25,6 +25,7 @@
 extern void SwitchImageFlag(uint8_t new_flag);
 extern void DisableAllIRQ(void);
 extern void Peripheral_SetOTAStatus(uint8_t status);
+extern uint16_t crc16_calc(const uint8_t *data, uint16_t len);
 
 #ifndef SUCCESS
 #define SUCCESS 0
@@ -100,10 +101,10 @@ static void byd_sync_curr_from_eeprom(void)
 {
     OTADataFlashInfo_t info;
 
-    EEPROM_READ(OTA_DATAFLASH_ADD, &info, 4);
-    CurrImageFlag = info.ImageFlag;
-    if((CurrImageFlag != IMAGE_A_FLAG) && (CurrImageFlag != IMAGE_B_FLAG))
-        CurrImageFlag = IMAGE_A_FLAG;
+    EEPROM_READ(OTA_DATAFLASH_ADD, &info, sizeof(OTADataFlashInfo_t));
+    CurrImageFlag = info.ActiveFlag;
+    if((CurrImageFlag != PART_FLAG_A) && (CurrImageFlag != PART_FLAG_B))
+        CurrImageFlag = PART_FLAG_A;
 }
 
 /* If only APP is reflashed, EEPROM flag may stay stale.
@@ -115,15 +116,15 @@ static void byd_reconcile_curr_with_flash(void)
     int      a_ok = (va != 0xFFFFFFFFu) && (va != 0u);
     int      b_ok = (vb != 0xFFFFFFFFu) && (vb != 0u);
 
-    if((CurrImageFlag == IMAGE_B_FLAG) && !b_ok && a_ok)
+    if((CurrImageFlag == PART_FLAG_B) && !b_ok && a_ok)
     {
         OTA_DBG_PRINT("BYD OTA: reconcile EEPROM=B but B empty, A valid -> curr=A\n");
-        CurrImageFlag = IMAGE_A_FLAG;
+        CurrImageFlag = PART_FLAG_A;
     }
-    else if((CurrImageFlag == IMAGE_A_FLAG) && !a_ok && b_ok)
+    else if((CurrImageFlag == PART_FLAG_A) && !a_ok && b_ok)
     {
         OTA_DBG_PRINT("BYD OTA: reconcile EEPROM=A but A empty, B valid -> curr=B\n");
-        CurrImageFlag = IMAGE_B_FLAG;
+        CurrImageFlag = PART_FLAG_B;
     }
 }
 
@@ -269,11 +270,11 @@ static void send_result_only(uint8_t msg, uint8_t result)
 static void byd_log_flash_write(uint32_t addr, const uint8_t *buf, uint16_t len)
 {
     uint16_t i;
-
-    OTA_DBG_PRINT("BYD OTA: FLASH_WRITE#%lu addr=0x%08lX len=%u",
+    OTA_DBG_PRINT("BYD OTA: FLASH_WRITE#%lu addr=0x%08lX len=%u\n",
           (unsigned long)s_flash_write_cnt,
           (unsigned long)addr,
           (unsigned)len);
+#if 0  /* 数据 dump 日志，调试时打开 */
     for(i = 0; i < len; i++)
     {
         if((i % 16u) == 0u)
@@ -281,6 +282,7 @@ static void byd_log_flash_write(uint32_t addr, const uint8_t *buf, uint16_t len)
         PRINT(" %02X", (unsigned)buf[i]);
     }
     PRINT("\n");
+#endif
 }
 
 
@@ -327,7 +329,7 @@ static void session_clear(void)
     s_write_addr = s_target_start;
     s_recv_bytes = 0;
     s_frames_done = 0;
-    s_target_image_flag = IMAGE_B_FLAG;
+    s_target_image_flag = PART_FLAG_B;
     s_flash_write_cnt = 0;
     tmos_memset(s_target_ver, 0, sizeof(s_target_ver));
     frame_bitmap_clear();
@@ -428,15 +430,15 @@ static uint8_t byd_erase_range_ok(uint32_t start, uint32_t blk_total)
 /* Ensure target bank is the opposite of the current running bank */
 static uint8_t byd_target_matches_curr(uint32_t start, uint8_t target_flag)
 {
-    if(CurrImageFlag == IMAGE_B_FLAG)
+    if(CurrImageFlag == PART_FLAG_B)
     {
-        if(start != IMAGE_A_START_ADD || target_flag != IMAGE_A_FLAG)
+        if(start != IMAGE_A_START_ADD || target_flag != PART_FLAG_A)
             return 0u;
         return 1u;
     }
-    if(CurrImageFlag == IMAGE_A_FLAG)
+    if(CurrImageFlag == PART_FLAG_A)
     {
-        if(start != IMAGE_B_START_ADD || target_flag != IMAGE_B_FLAG)
+        if(start != IMAGE_B_START_ADD || target_flag != PART_FLAG_B)
             return 0u;
         return 1u;
     }
@@ -587,7 +589,7 @@ void BYD_OTA_Init(void)
     uint8_t status = 0;
     uint8_t partition = 0;
     /* Expose current running partition to OTA CHAR5: 0=A, 1=B */
-    if(CurrImageFlag == IMAGE_B_FLAG)
+    if(CurrImageFlag == PART_FLAG_B)
         partition = 1;
     else
         partition = 0;
@@ -705,6 +707,14 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
                 send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_DATA_ERR);
                 return;
             }
+            /* 帧去重位图只支持 512 帧，超过则拒绝 */
+            if(s_total_frames > (BYD_OTA_FRAME_BITMAP_SIZE * 8u))
+            {
+                OTA_DBG_PRINT("BYD OTA: total_frames=%u exceeds bitmap capacity=%u\n",
+                              (unsigned)s_total_frames, (unsigned)(BYD_OTA_FRAME_BITMAP_SIZE * 8u));
+                send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_DATA_ERR);
+                return;
+            }
             total_bytes = (uint32_t)s_total_frames * (uint32_t)s_chunk_limit;
             /* Ignore leading hole bytes in stream; remaining payload must fit one image slot.
              * Keep one-chunk slack since last frame may be shorter than chunk_limit.
@@ -716,15 +726,75 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
             }
         }
 
-        /* A/B safety: always write to the opposite partition. */
-        if(CurrImageFlag == IMAGE_B_FLAG)
+        /* 版本防回滚：数字段比较（X.Y.Z.BUILD 格式）
+         * 示例：1.7.9.20260713 → [1, 7, 9, 20260713]
+         * strcmp 会误判 1.10.0 < 1.9.9，所以必须解析为数字段 */
         {
-            s_target_image_flag = IMAGE_A_FLAG;
+            const char *curr_ver = (const char *)devInfoFirmwareRev;
+            char target_ver_str[BYD_START_TARGET_VER_LEN + 1];
+            uint32_t t_fields[4] = {0, 0, 0, 0};
+            uint32_t c_fields[4] = {0, 0, 0, 0};
+            uint8_t i;
+            int cmp = 0;
+
+            tmos_memcpy(target_ver_str, s_target_ver, BYD_START_TARGET_VER_LEN);
+            target_ver_str[BYD_START_TARGET_VER_LEN] = '\0';
+
+            /* 解析目标版本 "X.Y.Z.BUILD" */
+            {
+                const char *p = target_ver_str;
+                for(i = 0; i < 4 && *p; i++)
+                {
+                    t_fields[i] = 0;
+                    while(*p >= '0' && *p <= '9')
+                        t_fields[i] = t_fields[i] * 10 + (*p++ - '0');
+                    if(*p == '.') p++;
+                }
+            }
+
+            /* 解析当前版本 */
+            {
+                const char *p = curr_ver;
+                for(i = 0; i < 4 && *p; i++)
+                {
+                    c_fields[i] = 0;
+                    while(*p >= '0' && *p <= '9')
+                        c_fields[i] = c_fields[i] * 10 + (*p++ - '0');
+                    if(*p == '.') p++;
+                }
+            }
+
+            /* 逐字段比较 */
+            for(i = 0; i < 4; i++)
+            {
+                if(t_fields[i] > c_fields[i]) { cmp = 1; break; }
+                if(t_fields[i] < c_fields[i]) { cmp = -1; break; }
+            }
+
+            OTA_DBG_PRINT("BYD OTA: ver target=%u.%u.%u.%u curr=%u.%u.%u.%u cmp=%d\n",
+                          (unsigned)t_fields[0], (unsigned)t_fields[1],
+                          (unsigned)t_fields[2], (unsigned)t_fields[3],
+                          (unsigned)c_fields[0], (unsigned)c_fields[1],
+                          (unsigned)c_fields[2], (unsigned)c_fields[3], cmp);
+
+            /* 目标版本低于当前版本，拒绝升级（同版本允许重刷） */
+            if(cmp < 0)
+            {
+                OTA_DBG_PRINT("BYD OTA: REJECT downgrade\n");
+                send_result_only(BYD_OTA_MSG_START, BYD_OTA_RES_INSTALL_FAIL);
+                return;
+            }
+        }
+
+        /* A/B safety: always write to the opposite partition. */
+        if(CurrImageFlag == PART_FLAG_B)
+        {
+            s_target_image_flag = PART_FLAG_A;
             s_target_start = IMAGE_A_START_ADD;
         }
         else
         {
-            s_target_image_flag = IMAGE_B_FLAG;
+            s_target_image_flag = PART_FLAG_B;
             s_target_start = IMAGE_B_START_ADD;
         }
         s_target_end = s_target_start + (uint32_t)IMAGE_SIZE;
@@ -972,7 +1042,18 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
                         full_reset();
                         return;
                     }
-                    OTA_DBG_PRINT("BYD OTA: FLASH verify OK\n");
+                    OTA_DBG_PRINT("BYD OTA: CRC32 OK\n");
+                    /* 镜像分区绑定：校验 link_base 是否匹配目标分区 */
+                    if(!verify_link_base(s_target_start))
+                    {
+                        OTA_DBG_PRINT("BYD OTA: link_base mismatch (target=0x%08lX), reject\n",
+                              (unsigned long)s_target_start);
+                        s_last_result = BYD_OTA_RES_INSTALL_FAIL;
+                        send_report_reply();
+                        full_reset();
+                        return;
+                    }
+                    OTA_DBG_PRINT("BYD OTA: CRC32 + link_base OK\n");
                     s_last_result = BYD_OTA_RES_OK;
                     s_boot_ready = 1;
                     OTA_DBG_PRINT("BYD OTA: all done, wait for REPORT(0x13) to reboot\n");
@@ -989,9 +1070,47 @@ static void handle_cmd(uint8_t cmd, const uint8_t *data, uint16_t dlen)
         if(s_boot_ready)
         {
             OTA_DBG_PRINT("BYD OTA: REPORT(0x13) received while boot_ready -> reboot now (no reply)\n");
-            full_reset();
+
+            /* A/B 双分区回滚：设置验证状态，让 IAP 跳新分区验证
+             * 注意：DataFlash 擦写约 280ms，必须在看门狗恢复前完成
+             * 使用 s_target_image_flag（START 阶段已计算），不依赖 EEPROM 翻转
+             * 新状态模型：bootable=1, successful=0, BootCount=0 */
+            {
+                OTADataFlashInfo_t info;
+                uint8_t target_flag = s_target_image_flag;
+
+                EEPROM_READ(OTA_DATAFLASH_ADD, &info, sizeof(OTADataFlashInfo_t));
+
+                /* 直接使用 START 阶段计算的目标分区 */
+                info.ActiveFlag = target_flag;
+                /* 标记目标分区可启动，但尚未验证通过 */
+                info.Bootable |= target_flag;
+                info.Successful &= ~target_flag;
+                info.BootCount = 0;  /* 清零计数器 */
+
+                /* 读-改-写 DataFlash（不破坏同页其他数据，含 CRC16） */
+                {
+                    uint8_t page_buf[EEPROM_PAGE_SIZE];
+                    uint32_t page_start = OTA_DATAFLASH_ADD & ~(EEPROM_PAGE_SIZE-1);
+                    uint32_t df_offset = OTA_DATAFLASH_ADD & (EEPROM_PAGE_SIZE-1);
+
+                    /* 计算 CRC16 */
+                    info.Crc16 = crc16_calc((const uint8_t *)&info, sizeof(OTADataFlashInfo_t) - 2);
+
+                    EEPROM_READ(page_start, page_buf, EEPROM_PAGE_SIZE);
+                    memcpy(page_buf + df_offset, &info, sizeof(OTADataFlashInfo_t));
+                    EEPROM_ERASE(page_start, EEPROM_PAGE_SIZE);
+                    EEPROM_WRITE(page_start, page_buf, EEPROM_PAGE_SIZE);
+                }
+
+                OTA_DBG_PRINT("BYD OTA: set Active=0x%02X Boot=0x%02X OK=0x%02X (target=0x%02X), reboot\n",
+                              info.ActiveFlag, info.Bootable, info.Successful, target_flag);
+            }
+
+            /* DataFlash 写入完成，现在可以清理状态并重启 */
+            session_clear();
+            s_boot_ready = 0;
             DisableAllIRQ();
-            SwitchImageFlag(IMAGE_IAP_FLAG);
             mDelaymS(10);
             SYS_ResetExecute();
             return;

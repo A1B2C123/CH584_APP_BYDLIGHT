@@ -239,7 +239,7 @@ typedef  enum{
 
 /* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
 #ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.7.7.20260742"
+#define BYD_FIRMWARE_VERSION                "1.7.9.20260724"
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
@@ -250,6 +250,48 @@ typedef  enum{
 #define BYD_AMBIENT_RIGHT_SIDE              1
 #endif
 
+/* 单色循环测试模式（测试用）：
+ * 1 = 开启，上电后锁定在 7 色循环（红→绿→蓝→黄→青→紫→白），每秒切换
+ * 0 = 关闭（默认）
+ */
+#ifndef BYD_TEST_COLOR_CYCLE_ENABLE
+#define BYD_TEST_COLOR_CYCLE_ENABLE             0
+#endif
+
+/* OTA 回滚测试开关（默认关闭，不影响正式功能）
+ * OTA_ROLLBACK_TEST_ENABLE:
+ *   0 = 关闭
+ *   1 = 开启；仅在 bootable=1 且 successful=0 的试运行窗口内生效
+ * OTA_ROLLBACK_TEST_TARGET:
+ *   0 = 当前试运行分区都可触发
+ *   1 = 仅 A 分区触发
+ *   2 = 仅 B 分区触发
+ * OTA_ROLLBACK_TEST_DELAY_MS:
+ *   触发强制复位前的延时，必须小于 5000ms 健康确认窗口
+ */
+#ifndef OTA_ROLLBACK_TEST_ENABLE
+#define OTA_ROLLBACK_TEST_ENABLE              0
+#endif
+#ifndef OTA_ROLLBACK_TEST_TARGET
+#define OTA_ROLLBACK_TEST_TARGET              0
+#endif
+#ifndef OTA_ROLLBACK_TEST_DELAY_MS
+#define OTA_ROLLBACK_TEST_DELAY_MS            1200
+#endif
+
+
+#ifndef BYD_TEMP_PROTECT_SHUTDOWN_ENABLE
+#define BYD_TEMP_PROTECT_SHUTDOWN_ENABLE    1     //1关闭       是否开启温度保护
+#endif
+
+
+
+/* 温度 ADC 值 BLE Notify 上报（测试用，恒温箱调试时打开）
+ * 通过 ModeGroup1 CHAR20 (UUID: 0x1016) notify 上报 ADC 原始值（2字节小端）
+ * 车机模拟器需订阅 0x1016 的 CCCD 才能收到 */
+#ifndef BYD_TEMP_ADC_NOTIFY_ENABLE
+#define BYD_TEMP_ADC_NOTIFY_ENABLE          0
+#endif
 /* ============================
  * External peripheral switches
  * ============================
@@ -416,13 +458,6 @@ typedef  enum{
 #define BYD_TEST_TOUCH_LOCAL_CONTROL            0
 #endif
 
-/* 单色循环测试模式（测试用）：
- * 1 = 开启，上电后锁定在 7 色循环（红→绿→蓝→黄→青→紫→白），每秒切换
- * 0 = 关闭（默认）
- */
-#ifndef BYD_TEST_COLOR_CYCLE_ENABLE
-#define BYD_TEST_COLOR_CYCLE_ENABLE             0
-#endif
 
 /* 连接/同步链路（0x0018）详细日志 */
 #ifndef BYD_TEST_LOG_STATE2
@@ -656,20 +691,18 @@ typedef  enum{
 #ifndef BYD_TEMP_PROTECT_ENABLE
 #define BYD_TEMP_PROTECT_ENABLE             1
 #endif
-#ifndef BYD_TEMP_PROTECT_SHUTDOWN_ENABLE
-#define BYD_TEMP_PROTECT_SHUTDOWN_ENABLE    1
-#endif
+
 #ifndef NTC_HOT_ADC_THRESHOLD
-#define NTC_HOT_ADC_THRESHOLD               125u    /* ≤此值=过热 */
+#define NTC_HOT_ADC_THRESHOLD               55u    /* ≤此值=过热 */
 #endif
 #ifndef NTC_HOT_ADC_RECOVER
-#define NTC_HOT_ADC_RECOVER                 200u    /* ≥此值=过热恢复(滞回，比触发高) */
+#define NTC_HOT_ADC_RECOVER                 60u    /* ≥此值=过热恢复(滞回，比触发高) 70度*/   
 #endif
 #ifndef NTC_COLD_ADC_THRESHOLD
-#define NTC_COLD_ADC_THRESHOLD              3069u   /* ≥此值=过冷(≤-28°C) */
+#define NTC_COLD_ADC_THRESHOLD              1450   /* ≥此值=过冷(≤-30°C) */
 #endif
 #ifndef NTC_COLD_ADC_RECOVER
-#define NTC_COLD_ADC_RECOVER                3049u   /* ≤此值=过冷恢复(滞回，比触发低20) */
+#define NTC_COLD_ADC_RECOVER                1229u   /* ≤此值=过冷恢复(滞回，比触发低20)   -25度*/
 #endif
 /* 10ms LED轮询下，10=100ms检测一次 */
 #ifndef BYD_TEMP_PROTECT_SAMPLE_DIV
@@ -688,12 +721,7 @@ typedef  enum{
 #define BYD_TEMP_PROTECT_SAMPLE_COUNT       5u
 #endif
 
-/* 温度 ADC 值 BLE Notify 上报（测试用，恒温箱调试时打开）
- * 通过 ModeGroup1 CHAR20 (UUID: 0x1016) notify 上报 ADC 原始值（2字节小端）
- * 车机模拟器需订阅 0x1016 的 CCCD 才能收到 */
-#ifndef BYD_TEMP_ADC_NOTIFY_ENABLE
-#define BYD_TEMP_ADC_NOTIFY_ENABLE          1
-#endif
+
 
 /* 亮度映射范围（百分比）
  * 最低亮度：避免灯完全熄灭，竞速模式用 RACE 值，其他模式用 NORMAL 值

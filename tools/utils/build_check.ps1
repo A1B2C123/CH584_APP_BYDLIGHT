@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $outDir = Join-Path $root "_build_check"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
@@ -21,6 +21,7 @@ $incs = @(
   "$root\Ld",
   "$root\LIB",
   "$root\RVMSIS",
+  "$root\Enc",
   "$root\ThirdParty\mbedtls\mbedtls-3.6.6\include",
   "$root\ThirdParty\mbedtls\port"
 ) | ForEach-Object { "-I$_" }
@@ -56,8 +57,11 @@ $sources += Get-CFiles (Join-Path $root "Profile")
 $sources += Get-CFiles (Join-Path $root "HAL")
 $sources += Get-CFiles (Join-Path $root "StdPeriphDriver")
 $sources += Get-CFiles (Join-Path $root "RVMSIS")
+$sources += Get-CFiles (Join-Path $root "Enc")
 function Get-MbedTlsSources([string]$mbedRoot) {
+  if (-not (Test-Path $mbedRoot)) { return @() }
   $lib = Join-Path $mbedRoot "library"
+  if (-not (Test-Path $lib)) { return @() }
   $need = @(
     "constant_time.c",
     "aes.c",
