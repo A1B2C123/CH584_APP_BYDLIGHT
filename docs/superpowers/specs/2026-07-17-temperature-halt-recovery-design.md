@@ -1,10 +1,10 @@
 # NTC 温度保护 Halt 恢复设计
 
-**版本**：v1.0
+**版本**：v1.1
 
 **日期**：2026-07-17
 
-**状态**：设计已确认，待实现
+**状态**：已实现，静态验收通过，真机验收待完成
 
 **适用工程**：CH584_APP_BYDLIGHT_V00_SRC
 
@@ -71,10 +71,10 @@
 
 1. 置位 `s_temp_shutdown_latched`。
 2. 拉低 RGB VCC，清空 RGB 缓冲并发送关灯数据。
-3. 保存 `R8_SLP_WAKE_CTRL`、`R8_RTC_MODE_CTRL` 和当前 PFIC 中断使能状态。
+3. 保存 `R8_SLP_WAKE_CTRL`、`R8_RTC_MODE_CTRL`、`R32_RTC_TRIG`、`RTCTigFlag` 和当前 PFIC 中断使能状态。
 4. 调用 `SYS_DisableAllIrq(&irq_status)` 关闭现有中断。
 5. 清 RTC 触发标志，仅重新使能 `RTC_IRQn`。
-6. 将休眠唤醒源临时设置为 RTC，避免 BLE、GPIO 或普通外设中断在 Flash 关闭窗口抢占。
+6. 临时关闭 RTC timer 模式，仅启用 RTC trigger，并将休眠唤醒源设置为 RTC，避免周期 timer、BLE、GPIO 或普通外设中断在 Flash 关闭窗口抢占。
 
 进入保护后不立即打印 `HALT WAKE`。只有 `LowPower_Halt()` 返回并确认完成一次 RTC 唤醒后，才打印该日志。
 
@@ -103,7 +103,7 @@
 恢复顺序：
 
 1. 禁用本次临时启用的 RTC 中断并清 RTC 标志。
-2. 恢复进入保护前的 RTC 模式和唤醒源寄存器。
+2. 恢复进入保护前的 RTC trigger 比较值、模式、软件标志和唤醒源寄存器。
 3. 调用 `SYS_RecoverIrq(irq_status)` 恢复进入保护前的中断使能状态。
 4. 清除 `s_temp_shutdown_latched` 和 `s_temp_trip_cnt`。
 5. 打开 RGB VCC。
@@ -114,7 +114,9 @@
 ## 5. 异常与边界处理
 
 - RTC 计数回绕由 `RTC_TRIGFunCfg()` 处理，不保留手工加法。
+- 温保保护期间独占 RTC trigger，原 RTC timer/trigger 状态在最终恢复时还原。
 - ADC 校准后使用有符号中间值，并在转换为 `uint16_t` 前进行上下界限制，避免负校准导致无符号回绕。
+- `BYD_TEMP_PROTECT_SAMPLE_COUNT` 必须处于 `1..255`，非法配置在编译期失败。
 - UART 等待必须有超时，禁止因串口异常阻止进入 Halt。
 - 保护期间非 RTC 中断保持关闭；每次 RTC 唤醒只执行复测，不临时恢复 BLE/TMOS 中断。
 - 所有进入保护前保存的寄存器和中断状态只在最终恢复时还原，避免每轮休眠污染原系统配置。

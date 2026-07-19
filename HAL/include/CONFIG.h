@@ -693,13 +693,13 @@ typedef  enum{
 #endif
 
 #ifndef NTC_HOT_ADC_THRESHOLD
-#define NTC_HOT_ADC_THRESHOLD               55u    /* ≤此值=过热 */
+#define NTC_HOT_ADC_THRESHOLD               55u//500//55u    /* ≤此值=过热 */
 #endif
 #ifndef NTC_HOT_ADC_RECOVER
-#define NTC_HOT_ADC_RECOVER                 60u    /* ≥此值=过热恢复(滞回，比触发高) 70度*/   
+#define NTC_HOT_ADC_RECOVER                 60u//520//60u    /* ≥此值=过热恢复(滞回，比触发高) 70度*/   
 #endif
 #ifndef NTC_COLD_ADC_THRESHOLD
-#define NTC_COLD_ADC_THRESHOLD              1450   /* ≥此值=过冷(≤-30°C) */
+#define NTC_COLD_ADC_THRESHOLD              1450u   /* ≥此值=过冷(≤-30°C) */
 #endif
 #ifndef NTC_COLD_ADC_RECOVER
 #define NTC_COLD_ADC_RECOVER                1229u   /* ≤此值=过冷恢复(滞回，比触发低20)   -25度*/

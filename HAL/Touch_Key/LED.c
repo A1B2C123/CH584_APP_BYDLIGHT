@@ -114,6 +114,14 @@ static signed short s_adc_calib_value;  /* ADC Rough 校准值 */
 #define BYD_TEMP_PROTECT_SAMPLE_COUNT   5u
 #endif
 
+#if (BYD_TEMP_PROTECT_SAMPLE_COUNT == 0u) || (BYD_TEMP_PROTECT_SAMPLE_COUNT > 255u)
+#error "BYD_TEMP_PROTECT_SAMPLE_COUNT must be in range 1..255"
+#endif
+
+#define BYD_TEMP_ADC_MAX                 4095u
+#define BYD_TEMP_HALT_RECHECK_MS         5000u
+#define BYD_TEMP_UART_DRAIN_TIMEOUT      100000u
+
 /*
  * ADC 阈值直接判断（方案①）— 零除法、零浮点
  *
@@ -144,6 +152,31 @@ static uint8_t byd_temp_det_trip(uint16_t adc)
     return 0u;
 }
 
+static uint16_t byd_temp_read_adc(void)
+{
+    uint32_t adc_sum = 0u;
+    int32_t adc_calibrated;
+    uint8_t i;
+
+    /* The microphone path may have selected another ADC channel. */
+    ADC_ExtSingleChSampInit(SampleFreq_8_or_4, ADC_PGA_0);
+    ADC_ChannelCfg(CH59X_DET_CH);
+    R8_ADC_CONVERT |= RB_ADC_SAMPLE_TIME;
+
+    ADC_ExcutSingleConver();
+    for(i = 0; i < (uint8_t)BYD_TEMP_PROTECT_SAMPLE_COUNT; i++)
+        adc_sum += (uint32_t)ADC_ExcutSingleConver();
+
+    adc_calibrated = (int32_t)(adc_sum / (uint32_t)BYD_TEMP_PROTECT_SAMPLE_COUNT) +
+                     (int32_t)s_adc_calib_value;
+    if(adc_calibrated < 0)
+        adc_calibrated = 0;
+    else if(adc_calibrated > (int32_t)BYD_TEMP_ADC_MAX)
+        adc_calibrated = (int32_t)BYD_TEMP_ADC_MAX;
+
+    return (uint16_t)adc_calibrated;
+}
+
 static void byd_temp_protect_poll(void)
 {
     uint16_t adc_det;
@@ -170,26 +203,7 @@ static void byd_temp_protect_poll(void)
 #endif
     }
 
-    /* 每次采样前恢复 ADC 配置（麦克风 adc_val_to_rgb_mode() 可能已覆盖通道） */
-    ADC_ExtSingleChSampInit(SampleFreq_8_or_4, ADC_PGA_0);
-    ADC_ChannelCfg(CH59X_DET_CH);
-    R8_ADC_CONVERT |= RB_ADC_SAMPLE_TIME;
-
-    /* 丢弃首次采样（ADC 充电效应，参考官方例程） */
-    ADC_ExcutSingleConver();  /* 丢弃首次 */
-
-    /* 多次采样取平均（参考官方例程：20次采样） */
-    {
-        uint32_t adc_sum = 0u;
-        uint8_t i;
-        for(i = 0; i < (uint8_t)BYD_TEMP_PROTECT_SAMPLE_COUNT; i++)
-        {
-            adc_sum += (uint32_t)ADC_ExcutSingleConver();
-        }
-        adc_det = (uint16_t)(adc_sum / (uint32_t)BYD_TEMP_PROTECT_SAMPLE_COUNT);
-        /* 加上校准值（参考官方例程） */
-        adc_det = (uint16_t)((int)adc_det + (int)s_adc_calib_value);
-    }
+    adc_det = byd_temp_read_adc();
 
     trip = byd_temp_det_trip(adc_det);
 
@@ -203,9 +217,9 @@ static void byd_temp_protect_poll(void)
 #endif
 
 #if (BYD_TEMP_PROTECT_LOG_ENABLE)
-    // PRINT("TEMP: adc=%u hot<=%u cold>=%u trip=%u cnt=%u\n",
-    //       (unsigned)adc_det, (unsigned)NTC_HOT_ADC_THRESHOLD,
-    //       (unsigned)NTC_COLD_ADC_THRESHOLD, (unsigned)trip, (unsigned)s_temp_trip_cnt);
+    PRINT("TEMP: adc=%u hot<=%u cold>=%u trip=%u cnt=%u\n",
+          (unsigned)adc_det, (unsigned)NTC_HOT_ADC_THRESHOLD,
+          (unsigned)NTC_COLD_ADC_THRESHOLD, (unsigned)trip, (unsigned)s_temp_trip_cnt);
 #endif
     if(trip)
     {
@@ -232,19 +246,16 @@ static void byd_temp_protect_poll(void)
     Setting_25Group_RGB();
 
 #if (BYD_TEMP_PROTECT_SHUTDOWN_ENABLE)
-    /* Enter Halt loop: CPU paused, GPIO state preserved (RGB power stays off).
-     * RTC wakes CPU every 5s to recheck temperature.
-     * When temperature recovers, clear flag and return to normal TMOS loop.
-     *
-     * Use Halt (not Shutdown) because Shutdown triggers reset,
-     * and startup .highcode copy would overwrite retained RAM. */
+    /* Only the RTC IRQ remains enabled while Flash is unavailable in Halt. */
     {
-        uint32_t rtc_now;
+        uint32_t irq_status;
+        uint32_t rtc_trig = R32_RTC_TRIG;
+        uint32_t rtc_tig_flag = RTCTigFlag;
         uint16_t adc_s;
-        uint32_t adc_t;
-        uint8_t i;
+        uint8_t wake_ctrl = R8_SLP_WAKE_CTRL;
+        uint8_t rtc_mode_ctrl = R8_RTC_MODE_CTRL;
 
-        /* Configure RTC 32K clock source */
+        /* Ensure the configured 32K source is powered before scheduling RTC. */
 #if (CLK_OSC32K == 1)
         sys_safe_access_enable();
         R8_CK32K_CONFIG |= RB_CLK_INT32K_PON;
@@ -254,26 +265,45 @@ static void byd_temp_protect_poll(void)
         R8_CK32K_CONFIG |= RB_CLK_OSC32K_XT | RB_CLK_XT32K_PON;
         sys_safe_access_disable();
 #endif
-        /* 使能 RTC 唤醒和触发模式 */
+
+        SYS_DisableAllIrq(&irq_status);
+        R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR);
+        PFIC_ClearPendingIRQ(RTC_IRQn);
+
         sys_safe_access_enable();
-        R8_SLP_WAKE_CTRL |= RB_SLP_RTC_WAKE;
-        sys_safe_access_disable();
-        sys_safe_access_enable();
+        R8_SLP_WAKE_CTRL = RB_WAKE_EV_MODE | RB_SLP_RTC_WAKE;
+        R8_RTC_MODE_CTRL &= ~(RB_RTC_TMR_MODE | RB_RTC_TMR_EN | RB_RTC_TRIG_EN);
         R8_RTC_MODE_CTRL |= RB_RTC_TRIG_EN;
         sys_safe_access_disable();
         PFIC_EnableIRQ(RTC_IRQn);
 
         while(1)
         {
-            /* Recheck temperature (ADC config preserved in RAM) */
-            ADC_ExtSingleChSampInit(SampleFreq_8_or_4, ADC_PGA_0);
-            ADC_ChannelCfg(CH59X_DET_CH);
-            R8_ADC_CONVERT |= RB_ADC_SAMPLE_TIME;
-            ADC_ExcutSingleConver();  /* discard */
-            adc_t = 0u;
-            for(i = 0; i < (uint8_t)BYD_TEMP_PROTECT_SAMPLE_COUNT; i++)
-                adc_t += (uint32_t)ADC_ExcutSingleConver();
-            adc_s = (uint16_t)(adc_t / (uint32_t)BYD_TEMP_PROTECT_SAMPLE_COUNT);
+            volatile uint32_t uart_timeout = BYD_TEMP_UART_DRAIN_TIMEOUT;
+
+            RTCTigFlag = 0u;
+            R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR);
+            PFIC_ClearPendingIRQ(RTC_IRQn);
+            RTC_TRIGFunCfg(MS_TO_RTC(BYD_TEMP_HALT_RECHECK_MS));
+
+            while(uart_timeout-- > 0u)
+            {
+                if(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)
+                    break;
+            }
+
+            LowPower_Halt();
+            HSECFG_Current(HSE_RCur_100);
+
+            if(!RTCTigFlag)
+            {
+#if (BYD_TEMP_PROTECT_LOG_ENABLE)
+                PRINT("TEMP HALT: unexpected wake, retry\n");
+#endif
+                continue;
+            }
+
+            adc_s = byd_temp_read_adc();
 
 #if (BYD_TEMP_PROTECT_LOG_ENABLE)
             PRINT("HALT WAKE: adc=%u hot_recover>=%u cold_recover<=%u\n",
@@ -281,76 +311,25 @@ static void byd_temp_protect_poll(void)
                   (unsigned)NTC_COLD_ADC_RECOVER);
 #endif
 
-            /* Temperature normal → exit Halt loop, return to TMOS
-             * 使用滞回阈值：恢复条件比触发条件宽松，避免在边界反复跳动 */
-            if(adc_s > NTC_HOT_ADC_RECOVER && adc_s < NTC_COLD_ADC_RECOVER)
+            if(adc_s >= NTC_HOT_ADC_RECOVER && adc_s <= NTC_COLD_ADC_RECOVER)
                 break;
-
-            /* Still hot → set RTC wake in 5s, then Halt */
-            /* 参考 PM 例程：保存唤醒配置 */
-            {
-                uint8_t wake_ctrl = R8_SLP_WAKE_CTRL;
-
-                /* 配置 RTC 唤醒 */
-                sys_safe_access_enable();
-                R8_SLP_WAKE_CTRL = RB_WAKE_EV_MODE | RB_SLP_RTC_WAKE;
-                sys_safe_access_disable();
-                sys_safe_access_enable();
-                R8_RTC_MODE_CTRL |= RB_RTC_TRIG_EN;
-                sys_safe_access_disable();
-
-                /* 设置 RTC 触发时间（5秒后，32KHz时钟） */
-                rtc_now = R32_RTC_CNT_32K;
-                {
-                    uint32_t t = rtc_now + 160000u;  /* 32000Hz × 5s */
-                    if(t > RTC_MAX_COUNT)
-                        t -= RTC_MAX_COUNT;
-                    sys_safe_access_enable();
-                    R32_RTC_TRIG = t;
-                    R8_RTC_MODE_CTRL |= RB_RTC_TRIG_EN;
-                    sys_safe_access_disable();
-                }
-
-                /* 等待 UART 发送完成（带超时） */
-                {
-                    volatile uint32_t uart_timeout = 100000u;
-                    while(uart_timeout-- > 0u)
-                    {
-                        if(R8_UART1_LSR & RB_LSR_TX_ALL_EMP)
-                            break;
-                    }
-                }
-
-                /* 关闭 Flash，进入 Halt */
-                FLASH_ROM_SW_RESET();
-                R8_FLASH_CTRL = 0x04;
-                sys_safe_access_enable();
-                R8_SLP_POWER_CTRL &= ~(RB_WAKE_DLY_MOD);
-                R8_SLP_POWER_CTRL |= 0x01;
-                R8_FLASH_CFG = 0x57;
-                R8_FLASH_SCK = R8_FLASH_SCK & (~(1u << 4));
-                R16_CLK_SYS_CFG = CLK_SOURCE_HSI_4MHz;
-                sys_safe_access_disable();
-
-                PFIC->SCTLR |= (1 << 2);  /* deep sleep (Halt mode) */
-                __WFI();  /* Halt 模式用 WFI，不是 WFE */
-                __nop(); __nop();
-
-                /* RTC 唤醒后：清除标志，恢复配置 */
-                R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR);
-                sys_safe_access_enable();
-                R8_SLP_WAKE_CTRL = wake_ctrl;
-                sys_safe_access_disable();
-                HSECFG_Current(HSE_RCur_100);  /* 恢复 HSE 电流 */
-                SetSysClock(SYSCLK_FREQ);  /* 恢复时钟 */
-            }
         }
 
-        /* Temperature recovered */
         PFIC_DisableIRQ(RTC_IRQn);
+        PFIC_ClearPendingIRQ(RTC_IRQn);
+        R8_RTC_FLAG_CTRL = (RB_RTC_TMR_CLR | RB_RTC_TRIG_CLR);
+        sys_safe_access_enable();
+        R8_RTC_MODE_CTRL &= ~(RB_RTC_TMR_MODE | RB_RTC_TMR_EN | RB_RTC_TRIG_EN);
+        R32_RTC_TRIG = rtc_trig;
+        R8_RTC_MODE_CTRL = rtc_mode_ctrl;
+        R8_SLP_WAKE_CTRL = wake_ctrl;
+        sys_safe_access_disable();
+        RTCTigFlag = rtc_tig_flag;
+        SYS_RecoverIrq(irq_status);
+
         s_temp_shutdown_latched = 0u;
         s_temp_trip_cnt = 0u;
-        GPIOA_SetBits(CH59X_RGB_VCC_ON);  /* 恢复 RGB 供电 */
+        GPIOA_SetBits(CH59X_RGB_VCC_ON);
 #if (BYD_TEMP_PROTECT_LOG_ENABLE)
         PRINT("TEMP RECOVERED: normal temperature, resuming\n");
 #endif

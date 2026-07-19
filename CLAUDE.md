@@ -48,7 +48,7 @@
 
 BYD pickup ambient light (拾音氛围灯) firmware — CH584F RISC-V MCU (兼容CH585烧录, RV32IMC, 120KB Flash, 76KB RAM), integrated BLE 5.x radio. Drives 24/25 WS2812B RGB 灯珠 (configurable via `BYD_RGB_LED_COUNT`), reads a 6-key capacitive touch bar (SG3259M), includes a microphone for sound-reactive effects. Produced in left/right side variants (`BYD_AMBIENT_RIGHT_SIDE`).
 
-Firmware version: `1.7.4.20260625`.
+Firmware version: `1.7.9.20260724`.
 
 ## Build
 
@@ -68,7 +68,9 @@ To add a new C file, register it in the corresponding `obj/<subdir>/subdir.mk`.
 cd obj && make clean && make -j$(nproc) all
 ```
 
-Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.bin` (post-build) → `.lst` → `.siz`
+Output: `obj/BackupUpgrade_OTA.elf` → A/B 双产物（post-build 自动执行）：
+- `APP_A.bin.tmp` / `APP_A.hex` / `APP_A.bin`（A 分区）
+- `APP_B.bin.tmp` / `APP_B.hex` / `APP_B.bin`（B 分区）
 
 ### Test tools (`tools/`)
 
@@ -76,7 +78,9 @@ Output: `obj/BackupUpgrade_OTA.elf` → `.hex` → `.bin` (post-build) → `.lst
 |------|---------|
 | `test_tools/car_simulator/dist/BYD_Car_Simulator.exe` | **主工具** — BLE 连接 + OTA 升级 + OTA 打包（PyInstaller 独立 exe） |
 | `test_tools/car_simulator/car_simulator.py` | 车机模拟器源码（pywebview GUI + bleak BLE） |
-| `ota升级包/ota_pack.py` | 独立打包脚本（编译+CRC32+zip，不依赖车机模拟器） |
+| `obj/ota_pack.py` | **OTA 打包** — 读取版本号/左右侧，校验 header，生成 BYD zip |
+| `tools/patch_crc32.py` | 裸镜像 CRC32 + header 嵌入（`--link-base` 必填） |
+| `tools/make_ota_image.py` | 裸镜像前补 16KB 零，生成 OTA 镜像 |
 | `test_tools/ble_crypto_test.py` | PC端BLE加密握手测试（AES-128-ECB，扫描"氛围灯"） |
 | `test_tools/ble_gcm_test.py` | PC端BLE加密握手测试（AES-256-GCM，auto-detect ECB） |
 | `test_tools/touch_crypto_test_tool.html` | 浏览器端加密测试（handshake/decrypt/encrypt/protocol四个tab） |
@@ -208,7 +212,7 @@ Context █████░░░░░ 45% │ Usage ██░░░░░░░
 
 - **`.highcode`** — code that must execute from RAM (flash write routines, `Main_Circulation`, all ECC/crypto hot-path functions). Copied from FLASH to RAM at init. Current size: ~15.4KB.
 - **`.ImageFlag`** — OTA dual-bank flag (Image A vs Image B). 0x4004.
-- **`.ota_crc`** — CRC32 校验值 + 固件大小占位。0x4008 (fw_size), 0x400C (CRC32)。打包时由 patch_crc32.exe 填入实际值。
+- **`.ota_crc`** — `OTA_CrcHeader_t` packed struct 占位。0x4008 (fw_size), 0x400C (CRC32), 0x4010 (magic=0x42594441), 0x4014 (link_base), 0x4018 (reserved)。打包时由 `patch_crc32.py --link-base` 填入实际值。
 
 ### RAM layout（典型）
 
@@ -345,51 +349,106 @@ Frame format: A9 CE 31 ∥ Ver(0x10) ∥ BizID(0x02) ∥ Flags ∥ Seq ∥ Opcod
 
 Full protocol spec in `memory/session_handover.md`.
 
-## OTA 工具链
+## 真 A/B 双分区 OTA
 
-**主工具**：`BYD_Car_Simulator.exe`（车机模拟器，含 BLE 连接 + OTA 升级 + OTA 打包）
+### Flash 布局
+
+```
+┌──────────────┐ 0x00000
+│  Bootloader  │ (IAP, 独立项目)
+├──────────────┤ 0x04000
+│  Partition A │ 120K — Link.ld, APP_A.bin
+├──────────────┤ 0x22000
+│  Partition B │ 120K — Link_B.ld, APP_B.bin
+└──────────────┘ 0x3E000
+```
+
+### 构建产物
+
+每次构建产出 A/B 两套：
+
+| 文件 | 用途 |
+|------|------|
+| `APP_A.bin.tmp` | A 裸镜像（手工烧录） |
+| `APP_A.hex` | A 烧录文件（从 bin.tmp 导出） |
+| `APP_A.bin` | A OTA 镜像（16KB 零 + 裸镜像） |
+| `APP_B.bin.tmp` | B 裸镜像 |
+| `APP_B.hex` | B 烧录文件 |
+| `APP_B.bin` | B OTA 镜像 |
+
+构建入口：`.cproject` postbuildStep / `BackupUpgrade_OTA.wvproj` / `obj/makefile`
+
+### OTA 包格式
+
+`ota_pack.py` 生成 BYD OTA zip：
+
+```
+1.7.9.20260724_RIGHT.zip
+├── 1.7.9.20260724_A.bin
+├── 1.7.9.20260724_B.bin
+└── Config.xml (ModelID + 各自 MD5)
+```
+
+打包前强制校验：magic=0x42594441、link_base 匹配、MD5_A≠MD5_B、Config.xml 回读、zip 文件集合精确匹配。
+
+### .ota_crc section 布局
+
+```c
+typedef struct __attribute__((packed, aligned(4))) {
+    volatile uint32_t fw_size;    /* 0x08: 固件大小 */
+    volatile uint32_t crc32;      /* 0x0C: CRC32 校验值 */
+    volatile uint32_t magic;      /* 0x10: 0x42594441 ("BYDA") */
+    volatile uint32_t link_base;  /* 0x14: 0x4000 或 0x22000 */
+    volatile uint32_t reserved;   /* 0x18: 保留 */
+} OTA_CrcHeader_t;
+```
+
+- `patch_crc32.py --link-base 0xXXXX` 写入 magic + link_base + CRC32
+- header（0x10~0x1B）参与 CRC32 计算，CRC32 仅跳过 0x08~0x0F
+- `main.c` 中 `g_ota_header` 占位，packed struct 保证布局固定
+
+### 镜像分区绑定保护
+
+**APP 侧**（`byd_ota.c`）：CRC32 通过后、REPORT 前，校验 `verify_link_base(s_target_start)`。link_base 不匹配 → 拒绝 reboot。
+
+**IAP 侧**（`peripheral_main.c`）：`partition_runnable()` 统一校验 `validate_partition + verify_crc32 + verify_link_base`。全部通过才算可运行。
+
+防护效果：B bin 写到 A 区 → CRC32 通过但 link_base=0x22000≠0x4000 → 拒绝。
+
+### IAP 启动流程（两层决策）
+
+**Layer 1：物理可运行性**（`partition_runnable()`，永远执行）
+- `validate_partition()` — 首字节=0x6F（JAL 指令）
+- `verify_crc32()` — Flash 回读 CRC32
+- `verify_link_base()` — magic + link_base 匹配
+
+**Layer 2：试运行确认**（Successful/BootCount）
+- 已确认分区（Successful=1）→ 直接跳
+- 未确认分区 → BootCount++，超限（3次）回滚到对侧
+
+**自修复**：ActiveFlag 指向坏分区 + 对侧可运行 → 自动切换 ActiveFlag + Bootable，不设 Successful（由 APP 健康检查确认）。
+
+**APP 健康检查**：启动后 5 秒内无崩溃 → `Successful |= target`。`OTA_ROLLBACK_TEST_ENABLE` 可在 1.2s 强制重启模拟崩溃。
+
+### OTA 工具链
+
+**主工具**：`BYD_Car_Simulator.exe`（BLE 连接 + OTA 升级 + OTA 打包）
+
+**打包工具**：`obj/ota_pack.py`（读取版本号/左右侧，校验 header，生成 zip）
 
 **辅助工具**：
-- `ota_pack.py` — 独立打包脚本（编译+CRC32+zip），内部调用 `patch_crc32.exe` 嵌入 CRC32
-- `patch_crc32.py` / `patch_crc32.exe` — CRC32 嵌入工具（.exe 为 .py 的编译产物，被 ota_pack.py 调用）
-
-注：车机模拟器和 ota_gui.exe 内部独立实现 CRC32 计算，不调用任何外部脚本。
-
-## OTA CRC32 校验机制
-
-打包工具嵌入 CRC32 + fw_size 到 bin 文件，设备端回读 Flash 验证。
-
-**数据布局（.ota_crc section）：**
-```
-0x4008: fw_size (4B, 小端序) — 固件实际大小（chunk 对齐后）
-0x400C: CRC32   (4B, 小端序) — 固件区域 CRC32 校验值
-```
-
-**校验流程：**
-1. 打包工具（车机模拟器 ota_pack 或 ota_pack.py）计算 CRC32 并嵌入 bin
-2. OTA 传输时，设备跳过 bin 前 0x4000 字节（stream-skip，IAP 区域），从 offset 0x4000 开始写入目标 bank
-3. 每帧写入后，`FLASH_ROM_VERIFY()` 硬件回读校验，失败则 abort
-4. 传输层每帧有 CRC16 校验（Package CRC16），丢帧会重传
-5. 全部帧写入完成后，`OTA_VerifyCRC32()` 从 Flash 读取 fw_size（0x4008）和预期 CRC32（0x400C）
-6. 按 fw_size 字节回读 Flash，跳过 offset 8-15（CRC+size 区域，视为 0）计算 CRC32
-7. 与预期值对比，不匹配则拒绝 reboot
-
-**IAP 流程：**
-1. 设备重启后 IAP 读取 DataFlash 中的 ImageFlag
-2. 校验目标 bank 前 4 字节：排除 0xFFFFFFFF（擦除态）和 0x00000000（全零），无效则跳过拷贝直接启动旧固件
-3. 擦除目标 bank → 逐块拷贝 → 每块 FLASH_ROM_VERIFY 回读校验
-4. 切换 ImageFlag → 擦除源 bank → 跳转新固件
+- `tools/patch_crc32.py` — 裸镜像 CRC32 + header 嵌入（`--link-base` 必填）
+- `tools/make_ota_image.py` — 裸镜像前补 16KB 零，生成 OTA 镜像
 
 **关键文件：**
-- `tools/test_tools/car_simulator/dist/BYD_Car_Simulator.exe` — 主工具（BLE + OTA 升级 + 打包，独立实现 CRC32）
-- `ota升级包/ota_pack.py` — 独立打包脚本，调用 `tools/patch_crc32.exe`
-- `tools/patch_crc32.py` / `tools/patch_crc32.exe` — CRC32 嵌入工具（被 ota_pack.py 调用）
-- `APP/ota_crc.c` — 设备端 CRC32 校验（查表+逐位交叉验证）
-- `APP/include/ota_crc.h` — 偏移常量定义
+- `APP/ota_crc.c` — CRC32 校验 + `verify_link_base()`
+- `APP/include/ota_crc.h` — `OTA_CrcHeader_t` 结构体 + 偏移常量
+- `APP/byd_ota.c` — OTA 协议 + stream-skip + link_base 校验
+- `APP/main.c` — `g_ota_header` 占位
 
 **IAP Bootloader 项目（独立仓库）：**
 - 路径：`D:\AAA_DY\my_project\BYD_LED\AAA_project_OK\4.14\4_27\CH584_4_27_updata\CH584_IAP_BYDLIGHT_V00_SRC`
-- 关键文件：`APP/peripheral_main.c` — IAP 主逻辑（B→A 拷贝、跳转）
+- 关键文件：`APP/peripheral_main.c` — IAP 主逻辑（`partition_runnable()` + 试运行回滚 + 自修复）
 - 注意：IAP 代码不在当前 APP 项目中，修改需单独编译烧录
 
 ## Coding conventions
@@ -407,6 +466,12 @@ Full protocol spec in `memory/session_handover.md`.
 - OTA 写入时截断到 `s_target_end`，不写入超出 Image 分区的垃圾字节
 - 温度保护用 ADC 阈值直接比较，不用阻值计算（省掉32位整数除法，消除上拉电阻偏差）
 - 温度 ADC 测试上报通过 ModeGroup1 CHAR20（0x1016）notify，由 `BYD_TEMP_ADC_NOTIFY_ENABLE` 宏控制
+- OTA 打包用 `obj/ota_pack.py`，自动从 CONFIG.h 读取版本号/左右侧，强制校验 header
+- `patch_crc32.py` 必须带 `--link-base` 参数，不允许推断
+- hex 从已 patch 的 bin.tmp 导出（`objcopy -I binary -O ihex`），不是从 ELF 直接转
+- `OTA_CrcHeader_t` packed struct 保证 .ota_crc 布局固定，不依赖编译器排列顺序
+- Successful 只由 APP 健康检查置位，IAP 只清不置
+- 温度保护进入 Halt 后 RTC 5s 唤醒检查，恢复阈值 `NTC_HOT_ADC_RECOVER` 需比触发阈值有足够滞回
 
 ## Git workflow
 
@@ -419,7 +484,7 @@ Chinese commit messages. `git add <specific files>`, not `-A`. Never push withou
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (12760 symbols, 16365 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (13396 symbols, 17324 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 

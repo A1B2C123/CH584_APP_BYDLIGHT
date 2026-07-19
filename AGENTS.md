@@ -1,7 +1,20 @@
+# Project Onboarding
+
+Before analyzing or modifying this repository, read:
+
+- obj/project_master_guide.md
+
+Use that document as the project map and handover entry point. Pay particular
+attention to its status terminology, evidence matrix, known risks, APP/IAP
+cross-repository constraints, and production checklist. The guide is not a
+replacement for source code, linker scripts, build configuration, current test
+logs, or the official BYD/WCH documents; verify task-specific facts against
+those primary sources before making changes.
+
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (12760 symbols, 16365 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (13396 symbols, 17324 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
 
