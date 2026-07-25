@@ -11,6 +11,7 @@ C_SRCS += \
 ../APP/mode_control.c \
 ../APP/ota_crc.c \
 ../APP/peripheral.c \
+../APP/sn_store.c \
 ../APP/touch_crypto.c \
 ../APP/touch_proto.c \
 ../APP/touch_security_proto.c \
@@ -23,6 +24,7 @@ C_DEPS += \
 ./APP/mode_control.d \
 ./APP/ota_crc.d \
 ./APP/peripheral.d \
+./APP/sn_store.d \
 ./APP/touch_crypto.d \
 ./APP/touch_proto.d \
 ./APP/touch_security_proto.d \
@@ -35,6 +37,7 @@ OBJS += \
 ./APP/mode_control.o \
 ./APP/ota_crc.o \
 ./APP/peripheral.o \
+./APP/sn_store.o \
 ./APP/touch_crypto.o \
 ./APP/touch_proto.o \
 ./APP/touch_security_proto.o \

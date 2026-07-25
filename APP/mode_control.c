@@ -182,12 +182,19 @@ void RGB_Effects_Update(void)
 {
     if (!frame.payload.sleep_switch)
     {
-		  for(uint8_t ii=0; ii<RGB_LED_COUNT; ii++)
-	    {
-	   	 RGBdataArray[ii] = 0;
-	    }
-      Setting_25Group_RGB(); // 立即关闭所有灯珠
-      return;
+        // 	  for(uint8_t ii=0; ii<RGB_LED_COUNT; ii++)
+        //     {
+        //    	 RGBdataArray[ii] = 0;
+        //     }
+        //   Setting_25Group_RGB(); // 立即关闭所有灯珠
+        GPIOA_ResetBits(CH59X_RGB_VCC_ON);
+
+        return;
+    }
+    else
+    {
+
+        GPIOA_SetBits(CH59X_RGB_VCC_ON);
     }
 
     /* 亮度设置：设备端不区分自动/手动，统一使用 manual_bright_val

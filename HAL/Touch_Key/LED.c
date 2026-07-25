@@ -29,10 +29,10 @@ extern LightFrame_t volatile frame;
 
 /* 单色循环测试模式 */
 #if (BYD_TEST_COLOR_CYCLE_ENABLE)
-static const uint8_t g_cycle_colors[7][3] = {
-    {255, 0,   0  },  /* 红 */
-    {0,   255, 0  },  /* 绿 */
-    {0,   0,   255},  /* 蓝 */
+static const uint8_t g_cycle_colors[4][3] = {
+    // {255, 0,   0  },  /* 红 */
+    // {0,   255, 0  },  /* 绿 */
+    // {0,   0,   255},  /* 蓝 */
     {255, 255, 0  },  /* 黄 */
     {0,   255, 255},  /* 青 */
     {255, 0,   255},  /* 紫 */
@@ -1300,11 +1300,25 @@ void Audio_Single_Detect(void)
 void HalLedUpdate(void)
 {
 #if (BYD_TEST_COLOR_CYCLE_ENABLE)
+
+    if (!frame.payload.sleep_switch)
+    {
+
+        GPIOA_ResetBits(CH59X_RGB_VCC_ON);
+
+        return;
+    }
+    else
+    {
+
+        GPIOA_SetBits(CH59X_RGB_VCC_ON);
+    }
+
     /* 单色循环测试：每 50ms 计数一次，满 20 次（1 秒）切换颜色 */
     if (++s_cycle_cnt >= 20u)
     {
         s_cycle_cnt = 0u;
-        s_cycle_idx = (s_cycle_idx + 1u) % 7u;
+        s_cycle_idx = (s_cycle_idx + 1u) % 4u;
     }
 
     /* 设置所有灯珠为当前颜色 */

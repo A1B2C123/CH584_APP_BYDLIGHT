@@ -258,6 +258,14 @@ typedef  enum{
 #define BYD_TEST_COLOR_CYCLE_ENABLE             0
 #endif
 
+/* SN 持久化存储：DataFlash 存储设备 SN，支持 BLE 三命令写入/锁定/查询。
+ * 1 = 启用（生产固件），0 = 禁用（使用编译宏 BYD_TOUCH_DEV_SN 作为 SN）。
+ * 禁用时 Event Service CHAR5 仍存在但只读，不影响 GATT handle 布局。 */
+#ifndef BYD_SN_STORE_ENABLE
+#define BYD_SN_STORE_ENABLE                 1
+#endif
+
+
 /* OTA 回滚测试开关（默认关闭，不影响正式功能）
  * OTA_ROLLBACK_TEST_ENABLE:
  *   0 = 关闭
@@ -692,6 +700,7 @@ typedef  enum{
 #define BYD_TEMP_PROTECT_ENABLE             1
 #endif
 
+
 #ifndef NTC_HOT_ADC_THRESHOLD
 #define NTC_HOT_ADC_THRESHOLD               55u//500//55u    /* ≤此值=过热 */
 #endif
@@ -734,7 +743,7 @@ typedef  enum{
 #define BYD_BRIGHT_MIN_RACE                 23u     /* 竞速模式最低亮度 */
 #endif
 #ifndef BYD_BRIGHT_MAX
-#define BYD_BRIGHT_MAX                      80u     /* 最大亮度（降低白色灯电流） */
+#define BYD_BRIGHT_MAX                      100u     /* 最大亮度（降低白色灯电流） */
 #endif
 
 /* 呼吸模式亮度增强系数（百分比）：

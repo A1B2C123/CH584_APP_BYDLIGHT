@@ -261,7 +261,7 @@ Total RAM used: ~39KB / 76KB (51%). Stack space: ~37KB.
 - **ModeState1** (0x300B): Char1 (0x0017) = Virtual Button (sleep_switch), Char3 (0x0018) = State2 sync, Char5 (0x0019) = Race Mode, Char6 (0x001A) = Flicker Frequency
 - **Event Service** (0x3004): Char1 (0x0021) = crypto handshake RX, Char3 (0x0022) = encrypted touch event TX
 - **OTA Service** (0x3004): Char1 (0x200C) = OTA data RX, Char2 (0x200D) = OTA response TX
-- **Device Info** (0x180A): manufacturer, model, firmware rev, serial
+- **Device Info** (0x180A): manufacturer, model, firmware rev, serial（BLE MAC 地址，如 `DC:04:5A:31:59:DD`，由 `DevInfoService_InitSerialNumber()` 初始化）
 
 ## Configuration system (CONFIG.h)
 
@@ -291,6 +291,7 @@ BYD_TEMP_ADC_NOTIFY_ENABLE=0       (测试用：通过MG1 CHAR20/0x1016 notify�
 BYD_OTA_REPORT_TRIGGER_REBOOT=1    (等0x13 REPORT再reboot，否则2s自动reboot)
 BYD_TEST_ENABLE=0                  (master test switch, gates BYD_TLOG_* macros)
 BYD_TEST_TOUCH_LOCAL_CONTROL=0     (1=触摸条直控灯光，测试用)
+BYD_TOUCH_DEV_SN="CH584-DEV-0001" (生产序列号，参与加密握手签名，量产需替换为设备唯一标识)
 ```
 
 ### Microphone parameters
@@ -344,6 +345,7 @@ Handshake: GW_INIT_CHL(0x2001) → DEV_AUTH_RESP(0x2002) → AUTH_RESULT(0x2006)
 - **HKDF:** HMAC-SHA256, RFC 5869 — salt=SHA256(Nonce_GW∥Nonce_DEV), PRK=HMAC(salt, shared_secret), k_enc=HKDF-Expand(PRK, "veh-iot-handshake-v1", 32)
 - **AES-256-GCM:** no padding, 12B IV, 16B TAG, empty AAD
 - **to_sign:** Nonce_GW∥Nonce_DEV∥PUB_GW_EPH∥PUB_DEV_EPH∥SN∥PID
+- **SN**：生产序列号，由 `BYD_TOUCH_DEV_SN`（CONFIG.h）定义，当前测试值 `CH584-DEV-0001`，量产需替换为设备唯一标识。**注意**：与 Device Info 的 serial（BLE MAC 地址）是两个不同的东西
 
 Frame format: A9 CE 31 ∥ Ver(0x10) ∥ BizID(0x02) ∥ Flags ∥ Seq ∥ Opcode(BE) ∥ PayLen(BE) ∥ TLV payload ∥ CRC16-Modbus(BE) ∥ 4E
 

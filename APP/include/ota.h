@@ -70,6 +70,25 @@
 #endif
 #endif
 
+/* SN 存储区地址（DataFlash 页地址，OTA 标志页之后 0x800 偏移） */
+#if (BYD_SN_STORE_ENABLE)
+#define SN_STORE_ADDR  (OTA_DATAFLASH_ADD + 0x0800)
+
+/* 页重叠检查：DataFlash 擦除粒度 256B，同页会互相擦掉 */
+#define DF_ADDR_TO_PAGE(addr)  ((addr) & ~(EEPROM_PAGE_SIZE - 1u))
+#if (DF_ADDR_TO_PAGE(SN_STORE_ADDR) == DF_ADDR_TO_PAGE(OTA_DATAFLASH_ADD))
+#error "SN_STORE_ADDR page overlaps with OTA_DATAFLASH_ADD"
+#endif
+#ifdef BYD_STATE_STORE_ADDR
+#if (DF_ADDR_TO_PAGE(SN_STORE_ADDR) == DF_ADDR_TO_PAGE(BYD_STATE_STORE_ADDR))
+#error "SN_STORE_ADDR page overlaps with BYD_STATE_STORE_ADDR"
+#endif
+#endif
+#if (DF_ADDR_TO_PAGE(SN_STORE_ADDR) == DF_ADDR_TO_PAGE(BLE_SNV_ADDR))
+#error "SN_STORE_ADDR page overlaps with BLE_SNV_ADDR"
+#endif
+#endif /* BYD_SN_STORE_ENABLE */
+
 /* 分区标志位定义（bit0=A区, bit1=B区） */
 #define PART_FLAG_A          0x01  // A 区标志
 #define PART_FLAG_B          0x02  // B 区标志

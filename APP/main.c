@@ -21,6 +21,7 @@
 #include "OTAprofile.h"
 #include "include/byd_ota.h"
 #include "devinfo_service.h"
+#include "sn_store.h"
 
 /* ????????Image */
 unsigned char CurrImageFlag = 0xff;
@@ -117,6 +118,7 @@ int main(void)
     PRINT("%s\n", VER_LIB);
     PRINT("APP Firmware Version: %s\n", devInfoFirmwareRev);
     ReadImageFlag();
+    SnStore_Init();
     CH58x_BLEInit();
     HAL_Init();		       
     GAPRole_PeripheralInit();

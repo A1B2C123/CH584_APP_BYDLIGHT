@@ -40,6 +40,9 @@ extern "C" {
 #define EVENT_CHAR2_UUID    0x1021
 #define EVENT_CHAR3_UUID    0x0022
 #define EVENT_CHAR4_UUID    0x1022
+#if (BYD_SN_STORE_ENABLE)
+#define EVENT_CHAR5_UUID    0x3022     /* 工厂用途，普通车机不使用 */
+#endif
 
 // Simple Keys Profile Services bit fields
 #define EVENT_SERVICE       0x00000001
@@ -54,7 +57,9 @@ extern "C" {
  * handshake/error frames and encrypted TV event frames. */
 #define EVENT_CHAR3_LEN     128
 #define EVENT_CHAR4_LEN     20
-#define EVENT_CHAR5_LEN     20
+#if (BYD_SN_STORE_ENABLE)
+#define EVENT_CHAR5_LEN     32        /* SN写入命令：[0x01][25B SN][6B padding] */
+#endif
 
 /*********************************************************************
  * TYPEDEFS
@@ -134,6 +139,10 @@ extern bStatus_t EVENT_Notify_CHAR2(uint16_t connHandle, attHandleValueNoti_t *p
 extern bStatus_t EVENT_Notify_CHAR3(uint16_t connHandle, attHandleValueNoti_t *pNoti);
 
 extern bStatus_t EVENT_Notify_CHAR4(uint16_t connHandle, attHandleValueNoti_t *pNoti);
+
+#if (BYD_SN_STORE_ENABLE)
+extern bStatus_t EVENT_Notify_CHAR5(uint16_t connHandle, attHandleValueNoti_t *pNoti);
+#endif
 
 extern uint16_t EVENT_GetChar3NotifyCfg(uint16_t connHandle);
 

@@ -27,6 +27,14 @@
 // Position of EVENTchar3 value in attribute array (after inserting CCCD for CHAR1 at index 3)
 #define EVENT_CHAR3_VALUE_POS    7
 
+#if (BYD_SN_STORE_ENABLE)
+// Position of EVENTchar5 value in attribute array
+// [0]Service [1]C1Decl [2]C1Val [3]C1CCCD [4]C2Decl [5]C2Val
+// [6]C3Decl [7]C3Val [8]C3CCCD [9]C4Decl [10]C4Val
+// [11]C5Decl [12]C5Val [13]C5CCCD
+#define EVENT_CHAR5_VALUE_POS    12
+#endif
+
 /*********************************************************************
  * TYPEDEFS
  */
@@ -53,6 +61,12 @@ const uint8_t EVENTchar3UUID[ATT_UUID_SIZE] = {
 // Characteristic 4 UUID: 0xFFF4
 const uint8_t EVENTchar4UUID[ATT_UUID_SIZE] = {
       0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x22,0x10,0x00,0x00 };
+
+#if (BYD_SN_STORE_ENABLE)
+// Characteristic 5 UUID: 0x3022 (工厂用途)
+const uint8_t EVENTchar5UUID[ATT_UUID_SIZE] = {
+      0x06,0x1C,0x38,0xFA,0xC1,0x7D,0x74,0x69,0x7D,0xEE,0x7D,0x42,0x22,0x30,0x00,0x00 };
+#endif
 
 /*********************************************************************
  * EXTERNAL VARIABLES
@@ -114,6 +128,16 @@ static uint8_t EVENTChar4[EVENT_CHAR4_LEN] = {0};
 
 // Simple Profile Characteristic 4 User Description
 static uint8_t EVENTChar4UserDesp[] = "Characteristic 4\0";
+
+#if (BYD_SN_STORE_ENABLE)
+// Simple Profile Characteristic 5 Properties (Write + Notify, 工厂SN写入)
+static uint8_t EVENTChar5Props = GATT_PROP_WRITE | GATT_PROP_WRITE_NO_RSP | GATT_PROP_NOTIFY;
+
+// Characteristic 5 Value
+static uint8_t EVENTChar5[EVENT_CHAR5_LEN] = {0};
+
+static gattCharCfg_t EVENTChar5Config[PERIPHERAL_MAX_CONNECTION];
+#endif
 
 /*********************************************************************
  * Profile Attributes - Table
@@ -225,6 +249,29 @@ static gattAttribute_t EVENTAttrTbl[] = {
     //     GATT_PERMIT_READ,
     //     0,
     //     EVENTChar4UserDesp},
+
+#if (BYD_SN_STORE_ENABLE)
+    // Characteristic 5 Declaration
+    {
+        {ATT_BT_UUID_SIZE, characterUUID},
+        GATT_PERMIT_READ,
+        0,
+        &EVENTChar5Props},
+
+    // Characteristic Value 5
+    {
+        {ATT_UUID_SIZE, EVENTchar5UUID},
+        GATT_PERMIT_WRITE,
+        0,
+        EVENTChar5},
+
+    // Characteristic 5 Client Characteristic Configuration Descriptor
+    {
+        {ATT_BT_UUID_SIZE, clientCharCfgUUID},
+        GATT_PERMIT_READ | GATT_PERMIT_WRITE,
+        0,
+        (uint8_t *)EVENTChar5Config},
+#endif
 };
 
 /*********************************************************************
@@ -270,6 +317,9 @@ bStatus_t EVENT_AddService(uint32_t services)
 
     GATTServApp_InitCharCfg(INVALID_CONNHANDLE, EVENTChar1Config);
     GATTServApp_InitCharCfg(INVALID_CONNHANDLE, EVENTChar3Config);
+#if (BYD_SN_STORE_ENABLE)
+    GATTServApp_InitCharCfg(INVALID_CONNHANDLE, EVENTChar5Config);
+#endif
 
 
     // Register with Link DB to receive link status change callback
@@ -374,6 +424,19 @@ bStatus_t EVENT_SetParameter(uint8_t param, uint8_t len, void *value)
             }
             break;
 
+#if (BYD_SN_STORE_ENABLE)
+        case EVENT_CHAR5:
+            if(len == EVENT_CHAR5_LEN)
+            {
+                tmos_memcpy(EVENTChar5, value, EVENT_CHAR5_LEN);
+            }
+            else
+            {
+                ret = bleInvalidRange;
+            }
+            break;
+#endif
+
         default:
             ret = INVALIDPARAMETER;
             break;
@@ -415,6 +478,12 @@ bStatus_t EVENT_GetParameter(uint8_t param, void *value)
         case EVENT_CHAR4:
             tmos_memcpy(value, EVENTChar4, EVENT_CHAR4_LEN);
             break;
+
+#if (BYD_SN_STORE_ENABLE)
+        case EVENT_CHAR5:
+            tmos_memcpy(value, EVENTChar5, EVENT_CHAR5_LEN);
+            break;
+#endif
 
         default:
             ret = INVALIDPARAMETER;
@@ -467,6 +536,31 @@ uint16_t EVENT_GetChar3NotifyCfg(uint16_t connHandle)
 {
     return GATTServApp_ReadCharCfg(connHandle, EVENTChar3Config);
 }
+
+#if (BYD_SN_STORE_ENABLE)
+/*********************************************************************
+ * @fn          EVENT_Notify_CHAR5
+ *
+ * @brief       Send notification for Characteristic 5 (0x3022).
+ *              工厂 SN 写入结果回传通道。
+ *
+ * @param       connHandle - connection handle
+ * @param       pNoti - pointer to notification data
+ *
+ * @return      Success or Failure
+ */
+bStatus_t EVENT_Notify_CHAR5(uint16_t connHandle, attHandleValueNoti_t *pNoti)
+{
+    uint16_t value = GATTServApp_ReadCharCfg(connHandle, EVENTChar5Config);
+
+    if(value & GATT_CLIENT_CFG_NOTIFY)
+    {
+        pNoti->handle = EVENTAttrTbl[EVENT_CHAR5_VALUE_POS].handle;
+        return GATT_Notification(connHandle, pNoti, FALSE);
+    }
+    return bleIncorrectMode;
+}
+#endif
 
 /*********************************************************************
  * @fn          EVENT_Notify_CHAR1
@@ -797,6 +891,28 @@ static bStatus_t EVENT_WriteAttrCB(uint16_t connHandle, gattAttribute_t *pAttr,
                 }
                 break;
 
+#if (BYD_SN_STORE_ENABLE)
+            case EVENT_CHAR5_UUID:
+                if(offset == 0)
+                {
+                    if(len > EVENT_CHAR5_LEN)
+                    {
+                        status = ATT_ERR_INVALID_VALUE_SIZE;
+                    }
+                }
+                else
+                {
+                    status = ATT_ERR_ATTR_NOT_LONG;
+                }
+
+                if(status == SUCCESS)
+                {
+                    tmos_memcpy(pAttr->pValue, pValue, len);
+                    notifyApp = EVENT_CHAR5;
+                }
+                break;
+#endif
+
             case GATT_CLIENT_CHAR_CFG_UUID:
                 status = GATTServApp_ProcessCCCWriteReq(connHandle, pAttr, pValue, len,
                                                         offset, GATT_CLIENT_CFG_NOTIFY);
@@ -860,6 +976,28 @@ static bStatus_t EVENT_WriteAttrCB(uint16_t connHandle, gattAttribute_t *pAttr,
                 }
                 break;
 
+#if (BYD_SN_STORE_ENABLE)
+            case EVENT_CHAR5_UUID:
+                if(offset == 0)
+                {
+                    if(len > EVENT_CHAR5_LEN)
+                    {
+                        status = ATT_ERR_INVALID_VALUE_SIZE;
+                    }
+                }
+                else
+                {
+                    status = ATT_ERR_ATTR_NOT_LONG;
+                }
+
+                if(status == SUCCESS)
+                {
+                    tmos_memcpy(pAttr->pValue, pValue, len);
+                    notifyApp = EVENT_CHAR5;
+                }
+                break;
+#endif
+
             case GATT_CLIENT_CHAR_CFG_UUID:
                 status = GATTServApp_ProcessCCCWriteReq(connHandle, pAttr, pValue, len,
                                                         offset, GATT_CLIENT_CFG_NOTIFY);
@@ -904,6 +1042,9 @@ static void EVENT_HandleConnStatusCB(uint16_t connHandle, uint8_t changeType)
 
             GATTServApp_InitCharCfg(connHandle, EVENTChar1Config);
             GATTServApp_InitCharCfg(connHandle, EVENTChar3Config);
+#if (BYD_SN_STORE_ENABLE)
+            GATTServApp_InitCharCfg(connHandle, EVENTChar5Config);
+#endif
 
         }
     }

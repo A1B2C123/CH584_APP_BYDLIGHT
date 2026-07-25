@@ -34,6 +34,7 @@
 #include "devinfo_service.h"
 #include "ota_service.h"
 #include "event_service.h"
+#include "sn_store.h"
 #include "modegroup1_service.h"
 #include "modestate1_service.h"
 #include "mode_control.h"
@@ -528,7 +529,8 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
 {
 #if (BYD_TOUCH_WCH_CRYPTO_ENABLE)
     uint8_t pid[3];
-    uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
+    const char *sn_ptr = SnStore_GetSn();
+    uint16_t sn_len = SnStore_GetSnLen();
     uint8_t sig_len = 0u;
     uint8_t k_enc[32];
     touch_fill_pid(pid);
@@ -538,7 +540,7 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
                                           g_touchDevLtskD,
                                           g_touchNonceGw,
                                           g_touchPubGwEph, g_touchPubGwEphLen,
-                                          BYD_TOUCH_DEV_SN, sn_len,
+                                          sn_ptr, sn_len,
                                           pid,
                                           g_touchNonceDev,
                                           g_touchPubDevId,
@@ -575,7 +577,8 @@ static uint8_t touch_crypto_generate_auth_material_local(void)
 static void touch_send_dev_auth_resp(uint8_t seq)
 {
     uint8_t pid[3];
-    uint16_t sn_len = (uint16_t)strlen(BYD_TOUCH_DEV_SN);
+    const char *sn_ptr = SnStore_GetSn();
+    uint16_t sn_len = SnStore_GetSnLen();
     uint8_t sig_len;
     uint8_t out[260];
     uint16_t n;
@@ -592,7 +595,7 @@ static void touch_send_dev_auth_resp(uint8_t seq)
 
     n = touch_sec_build_dev_auth_resp_frame(out, sizeof(out), seq,
                                            g_touchNonceDev,
-                                           BYD_TOUCH_DEV_SN, sn_len,
+                                           sn_ptr, sn_len,
                                            pid,
                                            g_touchPubDevId,
                                            g_touchPubDevEph,
@@ -2557,6 +2560,52 @@ static void EVENT_Char3Notify(uint8_t *pValue, uint16_t len)
     }
 }
 
+#if (BYD_SN_STORE_ENABLE)
+/* EVENT Char5 通知（工厂 SN 写入结果回传）
+ * 返回 0=成功, -1=MTU不足, -2=发送失败 */
+static int8_t EVENT_Char5Notify(uint8_t *pValue, uint16_t len)
+{
+    attHandleValueNoti_t noti;
+    uint16_t effMtu = ATT_MTU_SIZE;
+
+    if(peripheralConnList.connHandle != GAP_CONNHANDLE_INIT &&
+       peripheralConnList.connHandle != INVALID_CONNHANDLE)
+    {
+        uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
+        if(m >= ATT_MTU_SIZE)
+            effMtu = m;
+    }
+    else if(peripheralMTU >= ATT_MTU_SIZE)
+    {
+        effMtu = peripheralMTU;
+    }
+
+    if(len > (effMtu - 3u))
+    {
+        PRINT("SN CHAR5 notify drop: len=%u > max=%u (mtu=%u). "
+              "Production tool must negotiate MTU >= 31.\n",
+              (unsigned)len, (unsigned)(effMtu - 3u), (unsigned)effMtu);
+        return -1;
+    }
+
+    noti.len = len;
+    noti.pValue = GATT_bm_alloc(peripheralConnList.connHandle,
+                                 ATT_HANDLE_VALUE_NOTI, noti.len, NULL, 0);
+    if(noti.pValue)
+    {
+        tmos_memcpy(noti.pValue, pValue, noti.len);
+        if(EVENT_Notify_CHAR5(peripheralConnList.connHandle, &noti) != SUCCESS)
+        {
+            PRINT("EVENT CHAR5 notify fail len=%u\n", (unsigned)len);
+            GATT_bm_free((gattMsg_t *)&noti, ATT_HANDLE_VALUE_NOTI);
+            return -2;
+        }
+        return 0;
+    }
+    return -2;
+}
+#endif
+
 /* MODEGROUP1 Char1 通知（车机名称同步） */
 static void MODEGROUP1_Char1Notify(uint8_t *pValue, uint16_t len)
 {
@@ -2969,6 +3018,102 @@ static void EVENTChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             /* 触摸事件由 Peripheral_ReportTouchEvent() 独立处理，此处仅日志 */
             break;
         }
+#if (BYD_SN_STORE_ENABLE)
+        case EVENT_CHAR5:
+        {
+            PRINT("SN CMD: CHAR5 len=%u cmd=0x%02X\n", (unsigned)len,
+                  (unsigned)(len > 0 ? pValue[0] : 0xFF));
+
+            if(len < 1u)
+            {
+                uint8_t err = (uint8_t)SN_ERR_LEN;
+                EVENT_Char5Notify(&err, 1u);
+                break;
+            }
+
+            uint8_t cmd = pValue[0];
+
+            if(cmd == 0x01u)   /* ---- 写 SN ---- */
+            {
+                /* 严格长度：只接受 26 或 32 */
+                if(len != 1u + SN_LEN && len != EVENT_CHAR5_LEN)
+                {
+                    PRINT("SN WRITE: bad len=%u, expected 26 or 32\n", (unsigned)len);
+                    uint8_t err = (uint8_t)SN_ERR_LEN;
+                    EVENT_Char5Notify(&err, 1u);
+                    break;
+                }
+
+                /* len==32 时校验 padding 必须全 0x00 */
+                if(len == EVENT_CHAR5_LEN)
+                {
+                    uint8_t i;
+                    for(i = 1u + SN_LEN; i < EVENT_CHAR5_LEN; i++)
+                    {
+                        if(pValue[i] != 0x00)
+                        {
+                            PRINT("SN WRITE: padding[%u]=0x%02X\n",
+                                  (unsigned)i, (unsigned)pValue[i]);
+                            uint8_t fmt_err = (uint8_t)SN_ERR_FORMAT;
+                            EVENT_Char5Notify(&fmt_err, 1u);
+                            break;
+                        }
+                    }
+                    if(i < EVENT_CHAR5_LEN)
+                        break;
+                }
+
+                SnResult_t r = SnStore_Write((const char *)&pValue[1], SN_LEN);
+                uint8_t result = (uint8_t)r;
+                PRINT("SN WRITE: result=%u locked=%u\n",
+                      (unsigned)r, (unsigned)SnStore_IsLocked());
+                EVENT_Char5Notify(&result, 1u);
+            }
+            else if(cmd == 0x02u)   /* ---- 锁定 ---- */
+            {
+                if(len != 1u)
+                {
+                    PRINT("SN LOCK: bad len=%u, expected 1\n", (unsigned)len);
+                    uint8_t err = (uint8_t)SN_ERR_LEN;
+                    EVENT_Char5Notify(&err, 1u);
+                    break;
+                }
+                SnResult_t r = SnStore_Lock();
+                uint8_t result = (uint8_t)r;
+                PRINT("SN LOCK: result=%u\n", (unsigned)r);
+                EVENT_Char5Notify(&result, 1u);
+            }
+            else if(cmd == 0x03u)   /* ---- 查询状态 ---- */
+            {
+                if(len != 1u)
+                {
+                    PRINT("SN QUERY: bad len=%u, expected 1\n", (unsigned)len);
+                    uint8_t err = (uint8_t)SN_ERR_LEN;
+                    EVENT_Char5Notify(&err, 1u);
+                    break;
+                }
+                uint8_t resp[28];
+                tmos_memset(resp, 0, sizeof(resp));
+                SnResult_t r = SnStore_Query(&resp[1]);
+                resp[0] = (uint8_t)r;
+                PRINT("SN QUERY: result=%u lock=%u\n", (unsigned)r, (unsigned)resp[1]);
+                if(EVENT_Char5Notify(resp, 28u) != 0)
+                {
+                    /* MTU 不足，回退到 1 字节错误码 */
+                    uint8_t fallback = (uint8_t)SN_ERR_LEN;
+                    PRINT("SN QUERY: MTU too small, sending 1-byte fallback\n");
+                    EVENT_Char5Notify(&fallback, 1u);
+                }
+            }
+            else
+            {
+                PRINT("SN CMD: unknown cmd=0x%02X\n", (unsigned)cmd);
+                uint8_t err = (uint8_t)SN_ERR_FORMAT;
+                EVENT_Char5Notify(&err, 1u);
+            }
+            break;
+        }
+#endif
         default:
             // should not reach here!
             break;
