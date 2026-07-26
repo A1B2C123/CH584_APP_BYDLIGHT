@@ -1,56 +1,28 @@
-# Project Onboarding
+# Repository Guidelines
 
-Before analyzing or modifying this repository, read:
+## Project Structure & Module Organization
 
-- obj/project_master_guide.md
+This repository is a WCH CH584/CH585 embedded firmware project for BYD ambient light hardware. Core application code lives in `APP/`, including OTA, SN storage, DUT mode, crypto, and BLE peripheral logic. BLE GATT services are under `Profile/` and `Profile/include/`. Hardware abstraction and touch/RGB/temperature logic are under `HAL/` and `HAL/Touch_Key/`. Linker scripts are in `Ld/`; vendor libraries and drivers are in `LIB/`, `StdPeriphDriver/`, `RVMSIS/`, and `Startup/`. Product manuals, schematics, and extracted references belong in `Hardware/` or `docs/`. Build outputs are generated in `obj/` and `_build_check/`; avoid committing temporary logs or generated binaries unless they are deliberate release evidence.
 
-Use that document as the project map and handover entry point. Pay particular
-attention to its status terminology, evidence matrix, known risks, APP/IAP
-cross-repository constraints, and production checklist. The guide is not a
-replacement for source code, linker scripts, build configuration, current test
-logs, or the official BYD/WCH documents; verify task-specific facts against
-those primary sources before making changes.
+## Build, Test, and Development Commands
 
-<!-- gitnexus:start -->
-# GitNexus — Code Intelligence
+- `cd CH584_APP_BYDLIGHT_V00_SRC/obj && make clean && make all`: vendor make build, including post-build OTA image generation.
+- `powershell -ExecutionPolicy Bypass -File .\tools\utils\build_check.ps1 -Action link`: fast compile/link validation used during code review.
+- `python tools/patch_crc32.py APP_A.bin.tmp --link-base 0x4000`: patch image CRC/link-base metadata when reproducing OTA packaging manually.
+- `python tools/make_ota_image.py APP_A.bin.tmp APP_A.bin --prefix-size 0x4000`: create OTA payload with the expected prefix layout.
 
-This project is indexed by GitNexus as **CH584_APP_BYDLIGHT** (13396 symbols, 17324 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+## Coding Style & Naming Conventions
 
-> If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
+Use C99 style with 4-space indentation and braces on their own control blocks as existing files do. Prefer `uint8_t`, `uint16_t`, and explicit-width types. Macros use uppercase names, usually prefixed by `BYD_`, `OTA_`, or module names. Keep module-owned settings in that module's header where practical; keep only cross-cutting board/config switches in `HAL/include/CONFIG.h`.
 
-## Always Do
+## Testing Guidelines
 
-- **MUST run impact analysis before editing any symbol.** Before modifying a function, class, or method, run `gitnexus_impact({target: "symbolName", direction: "upstream"})` and report the blast radius (direct callers, affected processes, risk level) to the user.
-- **MUST run `gitnexus_detect_changes()` before committing** to verify your changes only affect expected symbols and execution flows.
-- **MUST warn the user** if impact analysis returns HIGH or CRITICAL risk before proceeding with edits.
-- When exploring unfamiliar code, use `gitnexus_query({query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
-- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `gitnexus_context({name: "symbolName"})`.
+There is no single unit-test framework. Use targeted Python tools in `tools/test_tools/` for BLE, crypto, OTA, touch FSM, and simulator checks. Hardware-sensitive changes must include serial/BLE logs and state what board, image bank, firmware version, and macro settings were used. OTA changes require A/B package validation, CRC/link-base checks, and rollback evidence where applicable.
 
-## Never Do
+## Commit & Pull Request Guidelines
 
-- NEVER edit a function, class, or method without first running `gitnexus_impact` on it.
-- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis.
-- NEVER rename symbols with find-and-replace — use `gitnexus_rename` which understands the call graph.
-- NEVER commit changes without running `gitnexus_detect_changes()` to check affected scope.
+History uses both Chinese summaries and conventional prefixes such as `feat:`, `docs:`, and `chore:`. Keep commits focused, for example `feat: add SN lock query flow` or `docs: update OTA acceptance checklist`. PRs should describe behavior changes, list touched modules, include build/test evidence, and call out production-impacting macros.
 
-## Resources
+## Security & Release Configuration
 
-| Resource | Use for |
-|----------|---------|
-| `gitnexus://repo/CH584_APP_BYDLIGHT/context` | Codebase overview, check index freshness |
-| `gitnexus://repo/CH584_APP_BYDLIGHT/clusters` | All functional areas |
-| `gitnexus://repo/CH584_APP_BYDLIGHT/processes` | All execution flows |
-| `gitnexus://repo/CH584_APP_BYDLIGHT/process/{name}` | Step-by-step execution trace |
-
-## CLI
-
-| Task | Read this skill file |
-|------|---------------------|
-| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
-| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
-| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
-| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
-| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
-| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
-
-<!-- gitnexus:end -->
+Before release, verify debug/test paths are disabled: `BYD_TEST_ENABLE`, rollback test hooks, GCM test trigger, verbose OTA logs, temperature ADC notify/logs, and any crypto key material printing. Do not expose secrets, session keys, SN provisioning data, or generated customer binaries in routine commits.

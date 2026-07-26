@@ -1,0 +1,24 @@
+# Local agent/editor state
+.claude/settings.local.json
+
+# Logs and temporary diagnostics
+*.log
+tmp/
+
+# Build outputs
+_build_check/
+obj/*.elf
+obj/*.map
+obj/*.lst
+obj/*.bin
+obj/*.hex
+obj/*.tmp
+obj/BackupUpgrade_OTA*
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Packaged desktop tool output
+tools/test_tools/**/build/
+tools/test_tools/**/dist/
