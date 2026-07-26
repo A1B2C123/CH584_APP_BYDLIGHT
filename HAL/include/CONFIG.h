@@ -266,6 +266,37 @@ typedef  enum{
 #endif
 
 
+/* DUT/DTM 模式：RF Direct Test Mode 入口控制
+ * 上电时检测 PB12(RXD1) 是否被治具短接到 GND。
+ * 1 = 启用 DUT 检测（量产/认证固件）
+ * 0 = 禁用（普通测试固件，跳过 PB12 检测直接启动 APP） */
+#ifndef BYD_DUT_MODE_ENABLE
+#define BYD_DUT_MODE_ENABLE                 1
+#endif
+#ifndef BYD_DUT_ENTER_PIN
+#define BYD_DUT_ENTER_PIN                   GPIO_Pin_12
+#endif
+#ifndef BYD_DUT_ENTER_PORT_READ
+#define BYD_DUT_ENTER_PORT_READ             GPIOB_ReadPortPin
+#endif
+#ifndef BYD_DUT_ENTER_SAMPLE_CNT
+#define BYD_DUT_ENTER_SAMPLE_CNT            10u
+#endif
+#ifndef BYD_DUT_ENTER_SAMPLE_MS
+#define BYD_DUT_ENTER_SAMPLE_MS             5u
+#endif
+#ifndef BYD_DUT_ENTER_BOOT_DELAY_MS
+#define BYD_DUT_ENTER_BOOT_DELAY_MS         30u
+#endif
+
+/* DUT 模式 RGB 灯珠提示：前一半红、后一半蓝，静态显示，不闪烁。
+ * 1 = 启用（产测/认证固件默认打开）
+ * 0 = 禁用（节省 ~200B 代码空间） */
+#ifndef BYD_DUT_RGB_HINT_ENABLE
+#define BYD_DUT_RGB_HINT_ENABLE             1
+#endif
+
+
 /* OTA 回滚测试开关（默认关闭，不影响正式功能）
  * OTA_ROLLBACK_TEST_ENABLE:
  *   0 = 关闭

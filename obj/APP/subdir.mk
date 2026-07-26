@@ -15,7 +15,10 @@ C_SRCS += \
 ../APP/touch_crypto.c \
 ../APP/touch_proto.c \
 ../APP/touch_security_proto.c \
-../APP/touch_utils.c 
+../APP/touch_utils.c \
+../APP/dut_mode.c \
+../APP/RF_dtm.c \
+../APP/RingMem.c 
 
 C_DEPS += \
 ./APP/access.d \
@@ -28,7 +31,10 @@ C_DEPS += \
 ./APP/touch_crypto.d \
 ./APP/touch_proto.d \
 ./APP/touch_security_proto.d \
-./APP/touch_utils.d 
+./APP/touch_utils.d \
+./APP/dut_mode.d \
+./APP/RF_dtm.d \
+./APP/RingMem.d 
 
 OBJS += \
 ./APP/access.o \
@@ -41,7 +47,10 @@ OBJS += \
 ./APP/touch_crypto.o \
 ./APP/touch_proto.o \
 ./APP/touch_security_proto.o \
-./APP/touch_utils.o 
+./APP/touch_utils.o \
+./APP/dut_mode.o \
+./APP/RF_dtm.o \
+./APP/RingMem.o 
 
 DIR_OBJS += \
 ./APP/*.o \

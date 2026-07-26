@@ -120,6 +120,21 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
     <div class="conn-info" id="L-connInfo">未连接</div>
     <div style="font-size:10px;color:#666" id="L-fwRev"></div>
     <div class="card" id="L-nameCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:4px">设备名称</div><div style="display:flex;gap:6px;align-items:center"><input type="text" id="L-deviceName" placeholder="自定义名称" style="flex:1;padding:4px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;border-radius:6px;font-size:12px;outline:none" maxlength="71"><button onclick="setDeviceName('L')" style="padding:4px 10px;border:1px solid rgba(96,165,250,.4);background:rgba(96,165,250,.1);color:#60a5fa;border-radius:6px;font-size:11px;cursor:pointer">写入</button></div></div>
+    <div class="card" id="L-snCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:11px;color:#666">SN 管理</span>
+        <span id="L-snStatus" style="font-size:10px;color:#888">--</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <input type="text" id="L-snInput" placeholder="25 位 SN" maxlength="25" style="flex:1;padding:4px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;border-radius:6px;font-size:11px;outline:none;font-family:monospace">
+        <button id="L-snQueryBtn" onclick="doSnQuery('L')" style="padding:4px 8px;border:1px solid rgba(96,165,250,.4);background:rgba(96,165,250,.1);color:#60a5fa;border-radius:6px;font-size:11px;cursor:pointer">查询</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button id="L-snWriteBtn" onclick="doSnWrite('L')" style="flex:1;padding:4px 8px;border:1px solid rgba(255,183,77,.4);background:rgba(255,183,77,.1);color:#ffb74d;border-radius:6px;font-size:11px;cursor:pointer">写入</button>
+        <button id="L-snLockBtn" onclick="doSnLock('L')" style="flex:1;padding:4px 8px;border:1px solid rgba(239,83,80,.4);background:rgba(239,83,80,.1);color:#ef5350;border-radius:6px;font-size:11px;cursor:pointer">锁定</button>
+      </div>
+      <div id="L-snInfo" style="font-size:10px;color:#666;margin-top:4px"></div>
+    </div>
     <div class="card">
       <div class="toggle-row"><span class="label">灯效开关</span><div class="toggle" id="L-sleep" onclick="toggleSleep('L')"></div></div>
     </div>
@@ -204,6 +219,21 @@ input[type="color"]{border:none;border-radius:8px;cursor:pointer;background:tran
     <div class="conn-info" id="R-connInfo">未连接</div>
     <div style="font-size:10px;color:#666" id="R-fwRev"></div>
     <div class="card" id="R-nameCard" style="display:none"><div style="font-size:11px;color:#666;margin-bottom:4px">设备名称</div><div style="display:flex;gap:6px;align-items:center"><input type="text" id="R-deviceName" placeholder="自定义名称" style="flex:1;padding:4px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;border-radius:6px;font-size:12px;outline:none" maxlength="71"><button onclick="setDeviceName('R')" style="padding:4px 10px;border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.1);color:#4ade80;border-radius:6px;font-size:11px;cursor:pointer">写入</button></div></div>
+    <div class="card" id="R-snCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:11px;color:#666">SN 管理</span>
+        <span id="R-snStatus" style="font-size:10px;color:#888">--</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:6px">
+        <input type="text" id="R-snInput" placeholder="25 位 SN" maxlength="25" style="flex:1;padding:4px 8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;border-radius:6px;font-size:11px;outline:none;font-family:monospace">
+        <button id="R-snQueryBtn" onclick="doSnQuery('R')" style="padding:4px 8px;border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.1);color:#4ade80;border-radius:6px;font-size:11px;cursor:pointer">查询</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button id="R-snWriteBtn" onclick="doSnWrite('R')" style="flex:1;padding:4px 8px;border:1px solid rgba(255,183,77,.4);background:rgba(255,183,77,.1);color:#ffb74d;border-radius:6px;font-size:11px;cursor:pointer">写入</button>
+        <button id="R-snLockBtn" onclick="doSnLock('R')" style="flex:1;padding:4px 8px;border:1px solid rgba(239,83,80,.4);background:rgba(239,83,80,.1);color:#ef5350;border-radius:6px;font-size:11px;cursor:pointer">锁定</button>
+      </div>
+      <div id="R-snInfo" style="font-size:10px;color:#666;margin-top:4px"></div>
+    </div>
     <div class="card">
       <div class="toggle-row"><span class="label">灯效开关</span><div class="toggle" id="R-sleep" onclick="toggleSleep('R')"></div></div>
     </div>
@@ -973,6 +1003,147 @@ window.addEventListener('resize', function() {
     updateSolidHandlePosition('R');
   }
 });
+
+// ============================================================
+// SN 工厂通道管理
+// ============================================================
+var SN_RESULT = {
+    0: 'OK',
+    1: '已锁定',
+    2: '长度错误',
+    3: '格式错误',
+    4: '供应商码错误',
+    5: '物料号错误',
+    6: '年月码错误',
+    7: '流水号错误',
+    8: 'Flash 写入失败',
+    9: '无有效 SN',
+    10: '未写入 SN'
+};
+
+function snValidate(sn, side) {
+    if (sn.length !== 25) return '长度必须 25 位';
+    if (!/^\d+$/.test(sn)) return '必须全数字';
+    if (sn.substring(0, 8) !== '00139601') return '供应商码错误';
+    var material = side === 'R' ? '20376373' : '20376372';
+    if (sn.substring(8, 16) !== material) return '物料号不匹配 (' + material + ')';
+    var month = parseInt(sn.substring(18, 20), 10);
+    if (month < 1 || month > 12) return '月份码必须 01-12';
+    if (sn.substring(20, 25) === '00000') return '流水号不能为 00000';
+    return null;
+}
+
+async function doSnQuery(side) {
+    var connInfo = document.getElementById(side + '-connInfo');
+    if (!connInfo || connInfo.textContent === '未连接') {
+        showToast('请先连接设备');
+        return;
+    }
+    setSnBusy(side, true);
+    updateSnInfo(side, '查询中...');
+    try {
+        var r = await pywebview.api.sn_query(side);
+        if (r.ok && r.sn) {
+            document.getElementById(side + '-snInput').value = r.sn;
+            var locked = r.lock_flag === 1;
+            setSnStatus(side, locked ? '已锁定' : '未锁定');
+            updateSnInfo(side, 'SN: ' + r.sn + ' | 锁定: ' + (locked ? '是' : '否'));
+            setSnButtons(side, locked);
+        } else if (r.result === 9 || r.result === 10) {
+            setSnStatus(side, '未写入');
+            updateSnInfo(side, 'Flash 中无有效 SN');
+        } else {
+            var msg = SN_RESULT[r.result] || ('错误码 ' + r.result);
+            setSnStatus(side, '错误');
+            updateSnInfo(side, '查询失败: ' + msg);
+        }
+    } catch (e) {
+        setSnStatus(side, '错误');
+        updateSnInfo(side, '查询异常: ' + e.message);
+    }
+    setSnBusy(side, false);
+}
+
+async function doSnWrite(side) {
+    var input = document.getElementById(side + '-snInput');
+    var sn = input.value.trim();
+    var err = snValidate(sn, side);
+    if (err) {
+        showToast(err);
+        return;
+    }
+    if (!confirm('确认将以下 SN 写入 ' + (side === 'L' ? '左灯' : '右灯') + '?\n\n' + sn)) return;
+    setSnBusy(side, true);
+    updateSnInfo(side, '写入中...');
+    try {
+        var r = await pywebview.api.sn_write(side, sn);
+        if (r.ok) {
+            setSnStatus(side, '写入成功');
+            updateSnInfo(side, '写入成功，建议查询确认');
+            showToast('SN 写入成功');
+            // 自动查询确认
+            setTimeout(function() { doSnQuery(side); }, 500);
+        } else {
+            var msg = SN_RESULT[r.result] || ('错误码 ' + r.result);
+            setSnStatus(side, '失败');
+            updateSnInfo(side, '写入失败: ' + msg);
+            showToast('写入失败: ' + msg);
+        }
+    } catch (e) {
+        setSnStatus(side, '错误');
+        updateSnInfo(side, '写入异常: ' + e.message);
+    }
+    setSnBusy(side, false);
+}
+
+async function doSnLock(side) {
+    if (!confirm('锁定后 SN 将不可修改！\n确认锁定 ' + (side === 'L' ? '左灯' : '右灯') + ' 的 SN 吗？')) return;
+    setSnBusy(side, true);
+    updateSnInfo(side, '锁定中...');
+    try {
+        var r = await pywebview.api.sn_lock(side);
+        if (r.ok) {
+            setSnStatus(side, '已锁定');
+            updateSnInfo(side, 'SN 已锁定');
+            setSnButtons(side, true);
+            showToast('SN 锁定成功');
+        } else {
+            var msg = SN_RESULT[r.result] || ('错误码 ' + r.result);
+            setSnStatus(side, '失败');
+            updateSnInfo(side, '锁定失败: ' + msg);
+            showToast('锁定失败: ' + msg);
+        }
+    } catch (e) {
+        setSnStatus(side, '错误');
+        updateSnInfo(side, '锁定异常: ' + e.message);
+    }
+    setSnBusy(side, false);
+}
+
+function setSnStatus(side, text) {
+    var el = document.getElementById(side + '-snStatus');
+    if (el) el.textContent = text;
+}
+
+function updateSnInfo(side, text) {
+    var el = document.getElementById(side + '-snInfo');
+    if (el) el.textContent = text;
+}
+
+function setSnBusy(side, busy) {
+    var els = [side + '-snQueryBtn', side + '-snWriteBtn', side + '-snLockBtn'];
+    els.forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.disabled = busy;
+    });
+}
+
+function setSnButtons(side, locked) {
+    var writeBtn = document.getElementById(side + '-snWriteBtn');
+    var lockBtn = document.getElementById(side + '-snLockBtn');
+    if (writeBtn) writeBtn.disabled = locked;
+    if (lockBtn) lockBtn.disabled = locked;
+}
 
 // ============================================================
 // OTA 升级功能

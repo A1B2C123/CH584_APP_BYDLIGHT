@@ -45,6 +45,7 @@ CHAR_STATE2_SYNC  = mg1_char(0x0018)
 CHAR_RACE_MODE    = mg1_char(0x0019)   # 协议: 00000019-427D-EE7D-6974-7DC1FA381C06
 CHAR_FLICKER_FREQ = mg1_char(0x001A)   # 协议: 0000001A-427D-EE7D-6974-7DC1FA381C06
 CHAR_CUSTOM_NAME  = mg1_char(0x000D)   # 自定义名称 (72B)
+CHAR_SN_FACTORY   = mg1_char(0x3022)   # Factory SN channel (write+notify)
 
 # JSON 描述符通道（Read 返回 JSON，含 values 字段）
 JSON_SLEEP_SWITCH = mg1_char(0x1017)   # CHAR2: sleep_switch JSON
@@ -251,6 +252,9 @@ class DeviceConn:
         self._confirm_events = {}   # param_name → {"event": Event, "matcher": fn}
         self._suppress_next_sync = {}  # param_name → True: skip next onStateSync after rollback
         self._last_write_time = 0  # Rate limit: last write timestamp
+        self._sn_event = None
+        self._sn_response = None
+        self.sn_supported = False
 
     def _eval(self, code):
         try: self.window.evaluate_js(code)
@@ -401,6 +405,59 @@ class DeviceConn:
             adc_val = data[0] | (data[1] << 8)  # 小端序
             self._log(f"[TEMP_ADC] ADC={adc_val} (0x{adc_val:04X}) raw={data.hex()}")
 
+    def _on_sn_notify(self, sender, data):
+        self._sn_response = data
+        if self._sn_event:
+            self._sn_event.set()
+        self._log(f"[SN] CHAR5 notify: {len(data)}B {data.hex()}")
+
+    async def sn_write(self, sn):
+        self._sn_event = asyncio.Event()
+        self._sn_response = None
+        payload = bytes([0x01]) + sn.encode('ascii')
+        await self.client.write_gatt_char(CHAR_SN_FACTORY, payload, response=True)
+        try:
+            await asyncio.wait_for(self._sn_event.wait(), timeout=5.0)
+            r = self._sn_response[0] if self._sn_response and len(self._sn_response) > 0 else 0xFF
+            return {"ok": r == 0, "result": r}
+        except asyncio.TimeoutError:
+            self._log("[SN] Write timeout")
+            return {"ok": False, "error": "timeout"}
+
+    async def sn_lock(self):
+        self._sn_event = asyncio.Event()
+        self._sn_response = None
+        await self.client.write_gatt_char(CHAR_SN_FACTORY, bytes([0x02]), response=True)
+        try:
+            await asyncio.wait_for(self._sn_event.wait(), timeout=5.0)
+            r = self._sn_response[0] if self._sn_response and len(self._sn_response) > 0 else 0xFF
+            return {"ok": r == 0, "result": r}
+        except asyncio.TimeoutError:
+            self._log("[SN] Lock timeout")
+            return {"ok": False, "error": "timeout"}
+
+    async def sn_query(self):
+        self._sn_event = asyncio.Event()
+        self._sn_response = None
+        await self.client.write_gatt_char(CHAR_SN_FACTORY, bytes([0x03]), response=True)
+        try:
+            await asyncio.wait_for(self._sn_event.wait(), timeout=5.0)
+            d = self._sn_response
+            if not d:
+                return {"ok": False, "error": "no response"}
+            if len(d) >= 28:
+                result = d[0]
+                lock_flag = d[1]
+                sn_len = d[2]
+                sn = d[3:3+25].decode('ascii', errors='replace').rstrip(chr(0))
+                return {"ok": result == 0, "result": result, "lock_flag": lock_flag, "sn_len": sn_len, "sn": sn}
+            if len(d) == 1:
+                return {"ok": False, "result": d[0]}
+            return {"ok": False, "error": f"unexpected len {len(d)}", "raw": d.hex()}
+        except asyncio.TimeoutError:
+            self._log("[SN] Query timeout")
+            return {"ok": False, "error": "timeout"}
+
     def write_state2_raw(self, data):
         """Write raw State2 frame to this device's CHAR3."""
         if self.client and self.client.is_connected:
@@ -416,31 +473,34 @@ class DeviceConn:
                 self.client = client
                 self.connected = True
                 self._log(f"[2] Connected! MTU={client.mtu_size}")
-                await asyncio.sleep(0.5)
+                # 等待 GATT 服务稳定（设备刚重启/OTA 后尤其需要）
+                await asyncio.sleep(1.0)
 
                 # DEBUG: dump all discovered characteristics
                 for svc in client.services:
                     for char in svc.characteristics:
                         self._log(f"[DUMP] svc={svc.uuid} char={char.uuid} handle=0x{char.handle:04X} props={char.properties}")
 
-                # Subscribe to Event Service CHAR3 notify (crypto events)
+                # 握手前只订阅 Event Service CHAR3 notify（加密事件通道），不订阅其他通道
                 await client.start_notify(CHAR3_NOTIFY, self.notification_handler)
                 self._log(f"[3] Subscribed to CHAR3 notify")
-                await asyncio.sleep(0.5)
+                # 等待 notify 订阅底层生效
+                await asyncio.sleep(1.0)
 
                 if mode == "encrypted":
-                    self._log(f"[4] Starting handshake...")
+                    self._log(f"[4] Starting handshake (max 3 retries)...")
                     await self._do_handshake()
                     self._log(f"[5] Handshake complete!")
                     await asyncio.sleep(0.5)
 
+                # 握手成功后，再订阅其他通道：State2、参数、温度、SN
                 # Subscribe to State2 CHAR3 notify
                 try:
                     await client.start_notify(CHAR_STATE2_SYNC, self._on_state2_notify)
                     self._log(f"[6] Subscribed to State2 notify")
                 except Exception as e:
                     self._log(f"[6] State2 subscribe failed: {e}")
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(0.3)
 
                 # Subscribe to 6 parameter channel notify
                 for uuid, name in SYNC_PARAM_CHARS:
@@ -454,7 +514,7 @@ class DeviceConn:
                         self._log(f"[6] Subscribed to {name} notify")
                     except Exception as e:
                         self._log(f"[6] {name} subscribe failed: {e}")
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(0.3)
 
                 # Subscribe to temperature ADC notify (ModeGroup1 CHAR20, 0x1016)
                 try:
@@ -462,7 +522,16 @@ class DeviceConn:
                     self._log(f"[6] Subscribed to temp ADC notify (MG1 CHAR20/0x1016)")
                 except Exception as e:
                     self._log(f"[6] temp ADC subscribe failed: {e}")
-                await asyncio.sleep(0.5)
+                await asyncio.sleep(0.3)
+
+                try:
+                    await client.start_notify(CHAR_SN_FACTORY, self._on_sn_notify)
+                    self.sn_supported = True
+                    self._log(f"[SN] Subscribed to factory CHAR5 notify")
+                except Exception as e:
+                    self.sn_supported = False
+                    self._log(f"[SN] Factory channel unavailable: {e}")
+                await asyncio.sleep(0.3)
 
                 # Read Model ID
                 try:
@@ -559,16 +628,27 @@ class DeviceConn:
 
     async def _do_handshake(self):
         gw_priv, gw_pub, gw_nonce = gen_keypair()
-        self._log(f"[HANDSHAKE] Sending GW_INIT (0x2001)")
         self._log(f"[HANDSHAKE] GW Nonce: {gw_nonce.hex()}")
         self._log(f"[HANDSHAKE] GW PubKey: {gw_pub[:8].hex()}...{gw_pub[-8:].hex()}")
         tlv = build_tlv(TLV_NONCE_GW, gw_nonce) + build_tlv(TLV_PUB_GW_EPH, gw_pub) + build_tlv(TLV_SUITES, bytes([0x01]))
         frame = build_frame(0, OP_GW_INIT, 0x00, tlv)
-        self._log(f"[HANDSHAKE] GW_INIT frame: {frame.hex()}")
-        await self.client.write_gatt_char(CHAR1_WRITE, frame, response=True)
-        self._log(f"[HANDSHAKE] Waiting for AUTH_RESP (timeout=15s)...")
-        try: await asyncio.wait_for(self.session["_auth_event"].wait(), timeout=15)
-        except: raise TimeoutError("Handshake timeout")
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            self.session["_auth_event"] = asyncio.Event()
+            self.session["_auth_resp"] = None
+            self._log(f"[HANDSHAKE] Sending GW_INIT (attempt {attempt}/{max_attempts})")
+            self._log(f"[HANDSHAKE] GW_INIT frame: {frame.hex()}")
+            self._log(f"[HANDSHAKE] Waiting for AUTH_RESP (timeout=5s, attempt {attempt}/{max_attempts})...")
+            try:
+                await self.client.write_gatt_char(CHAR1_WRITE, frame, response=True)
+                await asyncio.wait_for(self.session["_auth_event"].wait(), timeout=5)
+                break
+            except (asyncio.TimeoutError, Exception) as e:
+                if attempt < max_attempts:
+                    self._log(f"[HANDSHAKE] Attempt {attempt} failed: {type(e).__name__}, retrying...")
+                    await asyncio.sleep(0.5)
+                else:
+                    raise TimeoutError(f"Handshake failed after {max_attempts} attempts")
         frm = self.session["_auth_resp"]; tlvs = frm["tlvs"]
         self._log(f"[HANDSHAKE] Parsing AUTH_RESP TLVs...")
         dn=tlvs.get(TLV_NONCE_DEV); dp=tlvs.get(TLV_PUB_DEV_EPH)
@@ -810,6 +890,36 @@ class Backend:
                 except Exception as e:
                     dbg.info(f"read_custom_name failed: {e}")
             asyncio.run_coroutine_threadsafe(_read(), conn._loop)
+    def sn_write(self, side, sn):
+        dbg.info(f"sn_write({side}, {sn})")
+        conn = self._get_conn(side)
+        if not conn:
+            return {"ok": False, "error": "not connected"}
+        try:
+            future = asyncio.run_coroutine_threadsafe(conn.sn_write(sn), conn._loop)
+            return future.result(timeout=7)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+    def sn_lock(self, side):
+        dbg.info(f"sn_lock({side})")
+        conn = self._get_conn(side)
+        if not conn:
+            return {"ok": False, "error": "not connected"}
+        try:
+            future = asyncio.run_coroutine_threadsafe(conn.sn_lock(), conn._loop)
+            return future.result(timeout=7)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
+    def sn_query(self, side):
+        dbg.info(f"sn_query({side})")
+        conn = self._get_conn(side)
+        if not conn:
+            return {"ok": False, "error": "not connected"}
+        try:
+            future = asyncio.run_coroutine_threadsafe(conn.sn_query(), conn._loop)
+            return future.result(timeout=7)
+        except Exception as e:
+            return {"ok": False, "error": str(e)}
     def set_virtual_button(self, side, on):
         dbg.info(f"set_virtual_button({side}, {on})")
         v = int(on) & 1
@@ -1197,6 +1307,9 @@ def main():
     window.expose(backend.ota_select_dir)
     window.expose(backend.ota_start)
     window.expose(backend.ota_pack)
+    window.expose(backend.sn_write)
+    window.expose(backend.sn_lock)
+    window.expose(backend.sn_query)
 
     webview.start(debug=False)
 
