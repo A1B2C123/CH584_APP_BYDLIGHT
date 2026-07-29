@@ -3567,6 +3567,15 @@ static void notify_state2_sync_snapshot(uint8_t flag)
     if(peripheralConnList.connHandle == INVALID_CONNHANDLE)
         return;
 
+            /* 参数变化全量同步包发出时，本灯重置呼吸相位。 */
+    if((flag == 0x01u) &&
+       (frame.payload.run_mode == MODE_BREATH) &&
+       (frame.payload.race_mode == RACE_MODE_OFF) &&
+       (frame.payload.sleep_switch != 0u))
+    {
+        Effect_Breath_ResetPhase();
+    }
+
     {
         uint16_t m = ATT_GetMTU(peripheralConnList.connHandle);
         if(m >= ATT_MTU_SIZE)
@@ -4033,6 +4042,11 @@ static void MODEGROUP1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
             frame.payload.run_mode = MODE_CONSTANT_ON;
         MODEGROUP1Char5[0] = frame.payload.run_mode;
         PRINT("frame.payload.run_mode:%d\n", frame.payload.run_mode);
+        /* ★ 呼吸相位同步：BLE 单独写入运行模式为呼吸时，重置相位 */
+        if(frame.payload.run_mode == MODE_BREATH)
+        {
+            Effect_Breath_ResetPhase();
+        }
         MODEGROUP1_Char5Notify(pValue, len);
         //schedule_char_echo(MODEGROUP1_CHAR5, pValue, (uint8_t)len);
 
@@ -4359,7 +4373,18 @@ static void MODESTATE1ChangeCB(uint8_t paramID, uint8_t *pValue, uint16_t len)
 				    frame.payload.race_mode    = syncPayload[16];
 				    frame.payload.flicker_freq = syncPayload[17];
 
+
+
 				    ModeControl_SyncSettings(&frame, syncSeq);
+
+                    if (hadFrame &&
+                        (newValue[5] == 0x01u) && /* State2 flag: 参数变化/车机同步 */
+                        (frame.payload.run_mode == MODE_BREATH) &&
+                        (frame.payload.race_mode == RACE_MODE_OFF) &&
+                        (frame.payload.sleep_switch != 0u))
+                    {
+                        Effect_Breath_ResetPhase();
+                    }
 ///////////////////////////////////////////////////////////////////////////////////////////				               
             /* Build reply from actual runtime payload to keep car-side state
              * strictly consistent with what this lamp really applied.

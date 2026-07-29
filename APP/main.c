@@ -116,8 +116,6 @@ int main(void)
     GPIOB_ModeCfg(GPIO_Pin_13, GPIO_ModeOut_PP_5mA);
     UART1_DefInit();
 #endif   
-    PRINT("%s\n", VER_LIB);
-
     /* DUT/DTM 模式检测（必须放在 ReadImageFlag/SnStore_Init/业务日志之前） */
 #if (BYD_DUT_MODE_ENABLE)
     GPIOB_ModeCfg(GPIO_Pin_12, GPIO_ModeIN_PU);
@@ -127,6 +125,7 @@ int main(void)
     }
 #endif
 
+    PRINT("%s\n", VER_LIB);
     PRINT("APP Firmware Version: %s\n", devInfoFirmwareRev);
     ReadImageFlag();
     SnStore_Init();

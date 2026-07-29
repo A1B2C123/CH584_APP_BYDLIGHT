@@ -15,7 +15,7 @@
  */
 #include "CONFIG.h"
 #include "modestate1_service.h"
-
+#include "LED.h"
 /*********************************************************************
  * MACROS
  */
@@ -753,6 +753,17 @@ static bStatus_t MODESTATE1_ReadAttrCB(uint16_t connHandle, gattAttribute_t *pAt
                 }
                 else
                 {
+                    /* Read 0x0018 已成功发送全量 State2(flag=0x01)。
+                     * payload 从 notiBuf[11] 开始：
+                     * [0]=sleep_switch, [2]=run_mode, [16]=race_mode。
+                     */
+                    if ((notiBuf[11] != 0u) &&    /* sleep_switch */
+                        (notiBuf[13] == 0x01u) && /* run_mode: MODE_BREATH */
+                        (notiBuf[27] == 0u))      /* race_mode: OFF */
+                    {
+                        Effect_Breath_ResetPhase();
+                    }
+
                     PRINT("MODESTATE1 Read->Notify CHAR3 ok (flag=0x01)\n");
                 }
             }

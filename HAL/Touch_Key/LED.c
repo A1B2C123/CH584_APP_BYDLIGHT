@@ -580,48 +580,61 @@ void Setting_25Group_RGB(void)  //RGB
 ////////////////////////////////////////effect/////////////////////////////////////////////////////////////////
 
 
-//呼吸灯 - V5.2 统一步进版（保存原始值，步进统一 6，呼吸周期 850ms）
+/* 呼吸灯模块级变量 — 从 Effect_Breath() 内部 static 提升到文件作用域，
+ * 使 Effect_Breath_ResetPhase() 可从外部重置相位，实现左右灯同步。 */
+static uint8_t s_breath_val = 255;      /* 初始值设为最高，避免切换时闪烁 */
+static uint8_t s_breath_dir = 0;        /* 0=变暗，1=变亮 */
+static float s_breath_base = 0.0f;      /* 保存车机发的原始值（映射后） */
+
+/**
+ * @brief  重置呼吸相位到起始点（最亮开始变暗）。
+ *         用于左右灯同步场景：State2 同步、本地触摸切换、BLE 写入运行模式。
+ *         不修改 breath_base，保留用户亮度设置。
+ */
+void Effect_Breath_ResetPhase(void)
+{
+    s_breath_val = 255;
+    s_breath_dir = 0;
+}
+
+//呼吸灯 - V5.3 统一配置版（变量提升至文件作用域，步进使用 BYD_BREATH_STEP）
 __attribute__((section(".highcode")))
 void Effect_Breath(void)
 {
-  static uint8_t breath_val = 255;      /* 初始值设为最高，避免切换时闪烁 */
-  static uint8_t breath_dir = 0;        /* 0=变暗，1=变亮 */
-  static float breath_base = 0.0f;      /* 保存车机发的原始值（映射后） */
-
   const float MIN_BREATH_BRIGHTNESS = 0.02f;  /* 最低亮度 2% */
-  const uint8_t step = 6;                      /* 统一步进 6，周期 850ms */
+  const uint8_t step = (uint8_t)BYD_BREATH_STEP;  /* 步进由 CONFIG.h 统一管理 */
 
   /* ★ 核心修复：保存车机发的原始值，避免被呼吸修改后覆盖
    * 只在 RGB_Brightness 变化超过 5% 时更新（避免呼吸波动触发） */
-  if (RGB_Brightness > breath_base + 0.05f || RGB_Brightness < breath_base - 0.05f) {
-      breath_base = RGB_Brightness;
+  if (RGB_Brightness > s_breath_base + 0.05f || RGB_Brightness < s_breath_base - 0.05f) {
+      s_breath_base = RGB_Brightness;
   }
 
   /* 呼吸波形更新 */
-  if (breath_dir == 0)  /* 变暗 */
+  if (s_breath_dir == 0)  /* 变暗 */
   {
-      if (breath_val > step)
-          breath_val -= step;
+      if (s_breath_val > step)
+          s_breath_val -= step;
       else
       {
-          breath_val = 0;
-          breath_dir = 1;
+          s_breath_val = 0;
+          s_breath_dir = 1;
       }
   }
   else  /* 变亮 */
   {
-      if (breath_val < 255u - step)
-          breath_val += step;
+      if (s_breath_val < 255u - step)
+          s_breath_val += step;
       else
       {
-          breath_val = 255;
-          breath_dir = 0;
+          s_breath_val = 255;
+          s_breath_dir = 0;
       }
   }
 
   /* 呼吸亮度计算：使用保存的原始值，而不是 RGB_Brightness */
-  float wave = (float)breath_val / 255.0f;     /* 0.0 ~ 1.0 */
-  float breath_brightness = MIN_BREATH_BRIGHTNESS + (breath_base - MIN_BREATH_BRIGHTNESS) * wave;
+  float wave = (float)s_breath_val / 255.0f;     /* 0.0 ~ 1.0 */
+  float breath_brightness = MIN_BREATH_BRIGHTNESS + (s_breath_base - MIN_BREATH_BRIGHTNESS) * wave;
 
   /* 范围限制 */
   if (breath_brightness > 1.0f)

@@ -79,6 +79,7 @@ void HalLedUpdate(void);
 void Setting_25Group_RGB(void);
 
 void Effect_Breath(void);
+void Effect_Breath_ResetPhase(void);
 void Effect_Wave(void);
 void Audio_light_down_To_up(void);
 void Audio_light_up_To_down(void);

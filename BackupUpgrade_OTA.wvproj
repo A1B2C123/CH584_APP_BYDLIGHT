@@ -42,7 +42,7 @@
 				"stop_on_first_build_error": true,
 				"pre_script": "",
 				"pre_script_description": "",
-				"post_script": "riscv-wch-elf-objcopy -O binary --change-addresses -0x4000 BackupUpgrade_OTA.elf APP_A.bin.tmp && python ../tools/patch_crc32.py APP_A.bin.tmp --link-base 0x4000 && riscv-wch-elf-objcopy -I binary -O ihex --change-addresses 0x4000 APP_A.bin.tmp APP_A.hex && python ../tools/make_ota_image.py APP_A.bin.tmp APP_A.bin --prefix-size 0x4000 && riscv-wch-elf-gcc -march=rv32imc_zba_zbb_zbc_zbs_xw -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -mno-save-restore -fmax-errors=20 -Os -fmessage-length=0 -fsigned-char -ffunction-sections -fdata-sections -fno-common --param=highcode-gen-section-name=1 -g -T ../Ld/Link_B.ld -nostartfiles -Xlinker --gc-sections -L.. -L../LIB -L../StdPeriphDriver -Xlinker --print-memory-usage -Wl,-Map,BackupUpgrade_OTA_B.map --specs=nano.specs --specs=nosys.specs -o BackupUpgrade_OTA_B.elf APP/*.o HAL/*.o HAL/Touch_Key/*.o Profile/*.o StdPeriphDriver/*.o Startup/*.o LIB/*.o Enc/*.o -lISP585 -lm && riscv-wch-elf-objcopy -O binary --change-addresses -0x22000 BackupUpgrade_OTA_B.elf APP_B.bin.tmp && python ../tools/patch_crc32.py APP_B.bin.tmp --link-base 0x22000 && riscv-wch-elf-objcopy -I binary -O ihex --change-addresses 0x22000 APP_B.bin.tmp APP_B.hex && python ../tools/make_ota_image.py APP_B.bin.tmp APP_B.bin --prefix-size 0x4000",
+				"post_script": "riscv-wch-elf-objcopy -O binary --change-addresses -0x4000 BackupUpgrade_OTA.elf APP_A.bin.tmp && python ../tools/patch_crc32.py APP_A.bin.tmp --link-base 0x4000 && riscv-wch-elf-objcopy -I binary -O ihex --change-addresses 0x4000 APP_A.bin.tmp APP_A.hex && python ../tools/make_ota_image.py APP_A.bin.tmp APP_A.bin --prefix-size 0x4000 && riscv-wch-elf-gcc -march=rv32imc_zba_zbb_zbc_zbs_xw -mabi=ilp32 -mcmodel=medany -msmall-data-limit=8 -mno-save-restore -fmax-errors=20 -Os -fmessage-length=0 -fsigned-char -ffunction-sections -fdata-sections -fno-common --param=highcode-gen-section-name=1 -g -T ../Ld/Link_B.ld -nostartfiles -Xlinker --gc-sections -L.. -L../LIB -L../StdPeriphDriver -Xlinker --print-memory-usage -Wl,-Map,BackupUpgrade_OTA_B.map --specs=nano.specs --specs=nosys.specs -o BackupUpgrade_OTA_B.elf APP/*.o HAL/*.o HAL/Touch_Key/*.o Profile/*.o StdPeriphDriver/*.o Startup/*.o LIB/*.o Enc/*.o -lISP585 -lCH58xBLE -lm && riscv-wch-elf-objcopy -O binary --change-addresses -0x22000 BackupUpgrade_OTA_B.elf APP_B.bin.tmp && python ../tools/patch_crc32.py APP_B.bin.tmp --link-base 0x22000 && riscv-wch-elf-objcopy -I binary -O ihex --change-addresses 0x22000 APP_B.bin.tmp APP_B.hex && python ../tools/make_ota_image.py APP_B.bin.tmp APP_B.bin --prefix-size 0x4000 ",
 				"post_script_description": "Generating BIN with 0x4000 offset...",
 				"excludeResources": [
 					"${project}/StdPeriphDriver/CH58x_usbdev.c",
@@ -135,8 +135,7 @@
 						"defined_symbols": [
 							"BLE_BUFF_MAX_LEN=512",
 							"CH58xBLE_ROM=1",
-							"LIB_FLASH_BASE_ADDRESSS=0x00040000",
-							"DEBUG=1"
+							"LIB_FLASH_BASE_ADDRESSS=0x00040000"
 						],
 						"undefined_symbols": []
 					},
@@ -225,7 +224,8 @@
 					},
 					"libraries": {
 						"libraries": [
-							"ISP585"
+							"ISP585",
+							"CH58xBLE"
 						],
 						"library_search_path": [
 							"../",
@@ -267,7 +267,8 @@
 					},
 					"libraries": {
 						"libraries": [
-							"ISP585"
+							"ISP585",
+							"CH58xBLE"
 						],
 						"library_search_path": [
 							"../",
@@ -300,8 +301,8 @@
 					"libOutputPrefix": "lib"
 				},
 				"createFlash": {
-					"enabled": false,
-					"outputFileFormat": "ihex",
+					"enabled": true,
+					"outputFileFormat": "none",
 					"copy_only_section_text": false,
 					"copy_only_section_data": false,
 					"copy_only_sections": [],

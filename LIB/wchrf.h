@@ -21,7 +21,11 @@
 extern "C"
 {
 #endif
+#ifdef CH58xBLE_ROM
+#include "CH58xBLE_ROM.h"
+#else
 #include "CH58xBLE_LIB.h"
+#endif
 
 typedef uint32_t rfRole_States_t;
 // Define function type that rfRole process callback

@@ -239,7 +239,7 @@ typedef  enum{
 
 /* 固件版本号（唯一修改点，BLE Device Info + OTA 均从此处读取） */
 #ifndef BYD_FIRMWARE_VERSION
-#define BYD_FIRMWARE_VERSION                "1.7.9.20260724"
+#define BYD_FIRMWARE_VERSION                "1.8.1.20260729"
 #endif
 
 /* BYD pickup ambient light side (broadcast Model ID + Device Information):
@@ -289,13 +289,14 @@ typedef  enum{
 #define BYD_DUT_ENTER_BOOT_DELAY_MS         30u
 #endif
 
-/* DUT 模式 RGB 灯珠提示：前一半红、后一半蓝，静态显示，不闪烁。
- * 1 = 启用（产测/认证固件默认打开）
- * 0 = 禁用（节省 ~200B 代码空间） */
+/* DUT 模式 RGB 阶段提示。仅在 PB12 触发的 DUT 模式运行，
+ * 不向 UART/HCI 通道输出任何额外数据。 */
 #ifndef BYD_DUT_RGB_HINT_ENABLE
 #define BYD_DUT_RGB_HINT_ENABLE             1
 #endif
-
+#ifndef BYD_DUT_RGB_BLINK_INTERVAL_MS
+#define BYD_DUT_RGB_BLINK_INTERVAL_MS       500u
+#endif
 
 /* OTA 回滚测试开关（默认关闭，不影响正式功能）
  * OTA_ROLLBACK_TEST_ENABLE:

@@ -1,16 +1,14 @@
 /********************************** (C) COPYRIGHT *******************************
  * File Name          : RF_dtm.c
- * Author             : WCH (transplanted, USB removed)
- * Description        : Direct Test Mode — RF TX/RX + UART command processing
+ * Author             : WCH (UART-only transplant)
+ * Description        : Direct Test Mode, kept aligned with WCH Direct_Test_Mode.
  *******************************************************************************/
 
 #include "rf_test.h"
-#include "hal.h"
+#include "HAL.h"
 #include "RingMem.h"
+#include "dut_mode.h"
 
-/*********************************************************************
- * GLOBAL
- */
 tmosTaskID rfTaskID;
 rfRoleParam_t gParm;
 
@@ -23,15 +21,15 @@ __attribute__((__aligned__(4))) uint8_t RxBuf[264];
 uint8_t uartRingMemBuff[1024];
 RingMemParm uartRingParm = {0};
 
-static const uint8_t endTestCmd[4]       = {0x01, 0x1F, 0x20, 0x00};
-static const uint8_t resetCmd[4]          = {0x01, 0x03, 0x0C, 0x00};
-static const uint8_t receiverCmd[4]       = {0x01, 0x1D, 0x20, 0x01};
-static const uint8_t transmitterCmd[4]    = {0x01, 0x1E, 0x20, 0x03};
-static const uint8_t receiver2MCmd[4]     = {0x01, 0x33};
-static const uint8_t transmitter2MCmd[4]  = {0x01, 0x34};
-static const uint8_t setPowerCmd[4]       = {0x01, 0x01, 0xFF, 0x01};
-static const uint8_t pFCmd[4]             = {0x01, 0x02, 0xFF, 0x01};
-static const uint8_t SingleCarrierCmd[4]  = {0x01, 0x03, 0xFF, 0x01};
+static const uint8_t endTestCmd[4]      = {0x01, 0x1F, 0x20, 0x00};
+static const uint8_t resetCmd[4]        = {0x01, 0x03, 0x0C, 0x00};
+static const uint8_t receiverCmd[4]     = {0x01, 0x1D, 0x20, 0x01};
+static const uint8_t transmitterCmd[4]  = {0x01, 0x1E, 0x20, 0x03};
+static const uint8_t receiver2MCmd[4]   = {0x01, 0x33};
+static const uint8_t transmitter2MCmd[4]= {0x01, 0x34};
+static const uint8_t setPowerCmd[4]     = {0x01, 0x01, 0xFF, 0x01};
+static const uint8_t pFCmd[4]           = {0x01, 0x02, 0xFF, 0x01};
+static const uint8_t SingleCarrierCmd[4]= {0x01, 0x03, 0xFF, 0x01};
 
 static uint8_t cmdCompleteEvt[23] = {0x04, 0x0E};
 static uint8_t TEST_MODE = 0xFF;
@@ -39,10 +37,10 @@ static uint8_t ttflag = 0;
 static uint8_t ch;
 static rfRoleConfig_t rf_cfg = {0};
 
-#define  MODE_RX     0
-#define  MODE_TX     1
-#define  WHITE_ON    0
-#define  WHITE_OFF   1
+#define MODE_RX     0
+#define MODE_TX     1
+#define WHITE_ON    0
+#define WHITE_OFF   1
 
 int8_t gRssi;
 int8_t gRssiAverage;
@@ -50,9 +48,6 @@ uint32_t gTxCount;
 uint32_t gRxCount;
 static uint8_t single = 0;
 
-/*******************************************************************************
- * RF TX helpers
- */
 __HIGH_CODE
 void rf_tx_set_channel(uint8_t channel_num)
 {
@@ -69,14 +64,10 @@ __HIGH_CODE
 void rf_tx_start(uint8_t *pBuf)
 {
     RFIP_SetTxStart();
-    mDelayuS(1);
     gTxParam.txDMA = (uint32_t)pBuf;
     RFIP_SetTxParm(&gTxParam);
 }
 
-/*******************************************************************************
- * RF RX helpers
- */
 __HIGH_CODE
 void rf_rx_set_sync_word(uint32_t sync_word)
 {
@@ -96,13 +87,11 @@ void rf_rx_start(void)
     RFIP_SetRx(&gRxParam);
 }
 
-/*******************************************************************************
- * UART send/recv
- */
 __HIGH_CODE
 void m_UART_SendString(uint8_t *buf, uint16_t l)
 {
     uint16_t len = l;
+
     while(len)
     {
         if(R8_UART1_TFC != UART_FIFO_SIZE)
@@ -117,20 +106,21 @@ __HIGH_CODE
 uint16_t m_UART_RecvString(uint8_t *buf)
 {
     uint16_t len = 0;
+
     while(R8_UART1_RFC)
     {
         *buf++ = R8_UART1_RBR;
         len++;
     }
+
     return len;
 }
 
-/*******************************************************************************
- * RF interrupt callback
- */
 __HIGH_CODE
 void RF_ProcessCallBack(rfRole_States_t sta, uint8_t id)
 {
+    (void)id;
+
     if(sta & RF_STATE_RX)
     {
         gRxCount++;
@@ -157,30 +147,28 @@ void RF_ProcessCallBack(rfRole_States_t sta, uint8_t id)
     }
 }
 
-/*******************************************************************************
- * TMOS task event handler
- */
 __HIGH_CODE
 tmosEvents RFRole_ProcessEvent(tmosTaskID task_id, tmosEvents events)
 {
     if(events & SYS_EVENT_MSG)
     {
         uint8_t *msgPtr;
+
         msgPtr = tmos_msg_receive(task_id);
         if(msgPtr)
+        {
             tmos_msg_deallocate(msgPtr);
+        }
         return events ^ SYS_EVENT_MSG;
     }
     if(events & RF_START_RX_EVENT)
     {
         rf_rx_start();
     }
+
     return 0;
 }
 
-/*******************************************************************************
- * RFRole_Init — DTM role initialization
- */
 __HIGH_CODE
 void RFRole_Init(void)
 {
@@ -189,6 +177,7 @@ void RFRole_Init(void)
 
     {
         rfRoleConfig_t conf = {0};
+
         rf_cfg.TxPower = BLE_TX_POWER;
         conf.TxPower = BLE_TX_POWER;
         conf.rfProcessCB = RF_ProcessCallBack;
@@ -197,34 +186,29 @@ void RFRole_Init(void)
     }
     {
         gParm.accessAddress = 0x71764129;
-        gParm.crcInit       = 0x555555;
-        gParm.properties    = WHITE_OFF | LLE_MODE_PHY_1M;
-        gParm.sendTime      = 20 * 2;
+        gParm.crcInit = 0x555555;
+        gParm.properties = WHITE_OFF | LLE_MODE_PHY_1M;
+        gParm.sendTime = 20 * 2;
         RFRole_SetParam(&gParm);
     }
-    /* TX params */
     {
         gTxParam.accessAddress = gParm.accessAddress;
-        gTxParam.crcInit       = gParm.crcInit;
-        gTxParam.properties    = gParm.properties;
-        gTxParam.sendCount     = 1;
-        gTxParam.txDMA         = (uint32_t)TxBuf;
+        gTxParam.crcInit = gParm.crcInit;
+        gTxParam.properties = gParm.properties;
+        gTxParam.sendCount = 1;
+        gTxParam.txDMA = (uint32_t)TxBuf;
     }
-    /* RX params */
     {
         gRxParam.accessAddress = gParm.accessAddress;
-        gRxParam.crcInit       = gParm.crcInit;
-        gRxParam.properties    = gParm.properties;
-        gRxParam.rxDMA         = (uint32_t)RxBuf;
-        gRxParam.rxMaxLen      = 255;
+        gRxParam.crcInit = gParm.crcInit;
+        gRxParam.properties = gParm.properties;
+        gRxParam.rxDMA = (uint32_t)RxBuf;
+        gRxParam.rxMaxLen = 255;
     }
     PFIC_EnableIRQ(BLEB_IRQn);
     PFIC_EnableIRQ(BLEL_IRQn);
 }
 
-/*******************************************************************************
- * UART1 IRQ — receive bytes into ring buffer
- */
 __INTERRUPT
 __HIGH_CODE
 void UART1_IRQHandler(void)
@@ -238,6 +222,7 @@ void UART1_IRQHandler(void)
             {
                 uint8_t uartRecBuff[10];
                 uint8_t uartRecLen;
+
                 uartRecLen = m_UART_RecvString(uartRecBuff);
                 if(RingMemWrite(&uartRingParm, uartRecBuff, uartRecLen))
                 {
@@ -245,15 +230,17 @@ void UART1_IRQHandler(void)
                 }
                 break;
             }
+            case UART_II_LINE_STAT:
+                /* Reading LSR acknowledges line errors; RGB is updated in the loop. */
+                (void)R8_UART1_LSR;
+                DutMode_RgbSignalUartError();
+                break;
             default:
                 break;
         }
     }
 }
 
-/*******************************************************************************
- * Channel mapping
- */
 __HIGH_CODE
 uint8_t Choose_CH(uint8_t cch)
 {
@@ -271,9 +258,6 @@ uint8_t Choose_CH(uint8_t cch)
         return 0;
 }
 
-/*******************************************************************************
- * UART command processing
- */
 __HIGH_CODE
 void UART_Process_Data(void)
 {
@@ -281,6 +265,7 @@ void UART_Process_Data(void)
     {
         uint8_t pData[23];
         uint8_t dataLen;
+
         if(RingReturnSingleData(&uartRingParm, 0) != 0x01)
         {
             RingMemDelete(&uartRingParm, 1);
@@ -288,8 +273,11 @@ void UART_Process_Data(void)
         }
         dataLen = RingReturnSingleData(&uartRingParm, 3);
         if(uartRingParm.CurrentLen < dataLen + 4)
+        {
             return;
+        }
         RingMemCopy(&uartRingParm, pData, dataLen + 4);
+        DutMode_RgbSignalUartCommand();
 
         if(__wrap_memcmp(pData, endTestCmd, 4) == 0)
         {
@@ -405,7 +393,6 @@ void UART_Process_Data(void)
             cmdCompleteEvt[5] = pData[2];
             cmdCompleteEvt[6] = 0x00;
             m_UART_SendString(cmdCompleteEvt, 7);
-            /* 电容调节 */
             R8_SAFE_ACCESS_SIG = SAFE_ACCESS_SIG1;
             R8_SAFE_ACCESS_SIG = SAFE_ACCESS_SIG2;
             R8_XT32M_TUNE &= ~RB_XT32M_C_LOAD;
@@ -466,9 +453,6 @@ void UART_Process_Data(void)
     }
 }
 
-/*******************************************************************************
- * PRBS9
- */
 static uint16_t PRBS9_INIT = 0x01FF;
 
 __HIGH_CODE
@@ -476,6 +460,7 @@ void PRBS9_Get(uint8_t *pData, uint16_t len)
 {
     uint8_t outData = 0;
     uint8_t i, j;
+
     for(j = 0; j < len; j++)
     {
         outData = 0;
@@ -488,9 +473,6 @@ void PRBS9_Get(uint8_t *pData, uint16_t len)
     }
 }
 
-/*******************************************************************************
- * PRBS15
- */
 static uint16_t PRBS15_INIT = 0x7FFF;
 
 __HIGH_CODE
@@ -498,6 +480,7 @@ void PRBS15_Get(uint8_t *pData, uint16_t len)
 {
     uint8_t outData = 0;
     uint8_t i, j;
+
     for(j = 0; j < len; j++)
     {
         outData = 0;
@@ -510,9 +493,6 @@ void PRBS15_Get(uint8_t *pData, uint16_t len)
     }
 }
 
-/*******************************************************************************
- * TX_DATA — data pattern selection
- */
 __HIGH_CODE
 void TX_DATA(uint8_t *buf, uint8_t len)
 {
@@ -526,19 +506,20 @@ void TX_DATA(uint8_t *buf, uint8_t len)
         case 5: __wrap_memset(&buf[2], 0x00, len + 4); break;
         case 6: __wrap_memset(&buf[2], 0x0F, len + 4); break;
         case 7: __wrap_memset(&buf[2], 0x55, len + 4); break;
+        default: break;
     }
     buf[1] = len;
 }
 
-/*******************************************************************************
- * DtmProcess — main DTM processing loop
- */
 __HIGH_CODE
 void DtmProcess(void)
 {
     while(1)
     {
         UART_Process_Data();
+#if (BYD_DUT_RGB_HINT_ENABLE)
+        DutMode_RgbBlinkPoll();
+#endif
         if(ttflag)
         {
             mDelayuS(150);

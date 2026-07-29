@@ -23,4 +23,11 @@ uint8_t DutMode_ShouldEnter(void);
 /* 进入 DTM 模式主循环（永不返回） */
 void DutMode_Main(void);
 
+/* Called from the DTM loop; it never writes to the DTM UART. */
+void DutMode_RgbBlinkPoll(void);
+
+/* IRQ/parser-safe event latches. RGB frames are sent only by BlinkPoll. */
+void DutMode_RgbSignalUartCommand(void);
+void DutMode_RgbSignalUartError(void);
+
 #endif /* DUT_MODE_H */

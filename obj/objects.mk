@@ -6,4 +6,4 @@ USER_OBJS :=
 
 USER_OBJS_ESCAPE := 
 
-LIBS := -lISP585 -lm
+LIBS := -lISP585 -lCH58xBLE -lm
